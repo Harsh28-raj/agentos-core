@@ -37,11 +37,13 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Scroll the message list only: scrollIntoView also scrolled the window and hid the header
+    const list = listRef.current
+    if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [messages, status, pending])
 
   // Load the stored conversation (and any action still waiting for approval)
@@ -57,8 +59,11 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
         setPending(actionsOf(res.pending?.interrupts, res.pending?.interrupt_data))
         if (res.busy) setMessages((prev) => [...prev, msg('system', 'A previous request is still running. Refresh in a moment to see its result.')])
       })
-      .catch(() => {
-        if (!cancelled) setMessages([msg('system', 'Could not load history. Is the backend running?')])
+      .catch((err) => {
+        if (cancelled) return
+        // A server answer (e.g. 503 "model not configured") is more useful than a generic guess
+        const text = err instanceof ApiError ? err.message : 'Could not load history. Is the backend running?'
+        setMessages([msg('system', text)])
       })
     return () => {
       cancelled = true
@@ -179,7 +184,8 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
   return (
     <Card
       title={<span className={panelTitle}>TERMINAL</span>}
-      className={`${panel} flex flex-col`}
+      className={panel}
+      bodyClassName="flex flex-col overflow-hidden"
       headerAction={
         <div className="flex items-center gap-1">
           <button className={headerButton} onClick={onNewThread} disabled={busy} title="New conversation" aria-label="New conversation">
@@ -191,7 +197,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
         </div>
       }
     >
-      <div className="flex-1 overflow-y-auto space-y-4 mb-4">
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto space-y-4 mb-4 pr-1">
         {messages.length === 0 && !pending && (
           <div className={`${muted} text-sm font-mono text-center mt-10`}>Awaiting command...</div>
         )}
@@ -214,7 +220,6 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
         {status && (
           <div className="border-l-2 border-emerald-500 p-3 text-emerald-600 dark:text-emerald-500 animate-pulse font-mono text-xs">{status}</div>
         )}
-        <div ref={bottomRef} />
       </div>
       <form
         onSubmit={handleSubmit}
@@ -229,7 +234,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={pending ? 'Reply "yes" / "no", or use the buttons above...' : 'Execute task...'}
-          className="flex-1 px-2 py-2 bg-transparent text-neutral-900 dark:text-white outline-none focus:outline-none focus:ring-0 font-mono text-sm placeholder:text-neutral-500"
+          className="flex-1 min-w-0 px-2 py-2 bg-transparent text-neutral-900 dark:text-white outline-none focus:outline-none focus:ring-0 font-mono text-sm placeholder:text-neutral-500"
           disabled={busy}
           maxLength={8000}
         />

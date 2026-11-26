@@ -9,10 +9,10 @@ export function AppShell() {
   const { theme, toggleTheme } = useTheme()
 
   return (
-    <div className="min-h-screen flex flex-col bg-paper text-ink transition-colors duration-200">
-      <header className="border-b border-hairline px-6 py-4 flex items-center justify-between shrink-0 bg-surface">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-white dark:bg-[#0d0d0d] text-ink transition-colors duration-200">
+      <header className="border-b border-hairline px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0 bg-surface">
         <SystemStatusBar />
-        <div className="flex items-center space-x-6">
+        <div className="flex items-center gap-4 sm:gap-6 shrink-0">
           <button
             onClick={toggleTheme}
             className="text-slate hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal rounded-full p-1"
@@ -29,7 +29,7 @@ export function AppShell() {
           </button>
         </div>
       </header>
-      <main className="flex-1 overflow-hidden p-6">
+      <main className="flex-1 min-h-0 p-3 sm:p-4">
         <Outlet />
       </main>
     </div>

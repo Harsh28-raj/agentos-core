@@ -24,6 +24,13 @@ async def lifespan(app: FastAPI):
     await init_db()
     async with open_checkpointer() as (saver, kind):
         app.state.checkpointer_kind = kind
+        if not config.GROQ_API_KEY:
+            # Without a key every message would wait through the client's retries and then fail
+            # with a vague error. Answer 503 with a clear reason instead (see routers/chat.get_graph).
+            logger.warning("GROQ_API_KEY is not set: chat is disabled until it is configured.")
+            app.state.graph = None
+            yield
+            return
         try:
             from app.ai.agents.supervisor import build_supervisor_graph
             app.state.graph = build_supervisor_graph(checkpointer=saver)

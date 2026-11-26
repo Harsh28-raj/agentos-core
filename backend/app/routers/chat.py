@@ -75,7 +75,10 @@ def graph_config(user: CurrentUser, thread_id: str) -> dict:
 def get_graph(request: Request):
     graph = getattr(request.app.state, "graph", None)
     if graph is None:
-        raise HTTPException(status_code=503, detail="Agent engine is not available (check GROQ_API_KEY).")
+        detail = ("The AI model is not configured: set GROQ_API_KEY in the backend environment and restart it."
+                  if not config.GROQ_API_KEY else
+                  "The agent engine failed to start. Check the backend logs.")
+        raise HTTPException(status_code=503, detail=detail)
     return graph
 
 
@@ -167,6 +170,11 @@ def friendly_error(error: Exception) -> str:
         return "I got a bit confused while trying to use my tools. Could you please rephrase your request?"
     if "recursion" in text.lower():
         return "I tried to process your request but needed too many steps. Could you be more specific?"
+    name = type(error).__name__
+    if name == "AuthenticationError" or "invalid_api_key" in text or "Invalid API Key" in text:
+        return "⚠️ The AI provider rejected the API key. Check GROQ_API_KEY on the server."
+    if name in {"APIConnectionError", "APITimeoutError"} or "Connection error" in text:
+        return "⚠️ Could not reach the AI provider. Check the server's internet connection and try again."
     return "⚠️ Something went wrong while processing your request. Please try again."
 
 

@@ -562,3 +562,30 @@ def test_62_no_full_mail_scope():
     from app.core.config import GOOGLE_SCOPES
     assert "https://mail.google.com/" not in GOOGLE_SCOPES
     assert "https://www.googleapis.com/auth/gmail.compose" in GOOGLE_SCOPES
+
+
+# ------------------------------------------------------------ local review: missing / bad LLM key
+
+def test_review_missing_groq_key_gives_clear_503(client, make_user, monkeypatch):
+    from app.core import config
+    from app.main import app
+    monkeypatch.setattr(config, "GROQ_API_KEY", None)
+    monkeypatch.setattr(app.state, "graph", None)
+    user = make_user()
+    res = client.post("/api/v1/chat", json={"message": "hi"}, headers=user["headers"])
+    assert res.status_code == 503 and "GROQ_API_KEY" in res.json()["detail"]
+    res = client.post("/api/v1/chat/stream", json={"message": "hi"}, headers=user["headers"])
+    assert res.status_code == 503
+
+
+def test_review_provider_errors_are_explained():
+    from app.routers.chat import friendly_error
+
+    class AuthenticationError(Exception):
+        pass
+
+    class APIConnectionError(Exception):
+        pass
+    assert "API key" in friendly_error(AuthenticationError("Error code: 401 - invalid_api_key"))
+    assert "Could not reach" in friendly_error(APIConnectionError("Connection error."))
+    assert "Something went wrong" in friendly_error(ValueError("boom"))
