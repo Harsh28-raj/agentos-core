@@ -41,6 +41,10 @@ async def open_checkpointer():
                 conninfo=PSYCOPG_URL,
                 max_size=10,
                 open=False,
+                # Neon/managed Postgres drop idle connections: test each one before handing it
+                # out, and retire idle ones, so the first chat after a quiet period works.
+                check=AsyncConnectionPool.check_connection,
+                max_idle=240,
                 # prepare_threshold=0 is required behind PgBouncer (Neon pooled endpoints)
                 kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
             )

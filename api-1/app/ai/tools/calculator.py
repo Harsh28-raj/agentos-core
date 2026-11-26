@@ -22,6 +22,9 @@ MAX_MAGNITUDE = 10 ** 100
 
 
 def _check(value):
+    if isinstance(value, complex):
+        # e.g. (-8) ** 0.5: Python returns a complex number, which is not a useful answer here
+        raise ValueError("The result is not a real number")
     if isinstance(value, (int, float)) and abs(value) > MAX_MAGNITUDE:
         raise ValueError("Result is too large")
     return value
@@ -45,7 +48,7 @@ def _eval_ast(node):
         op = type(node.op)
         if op not in _allowed_operators:
             raise ValueError(f"Unsupported operator: {op.__name__}")
-        return _allowed_operators[op](_eval_ast(node.operand))
+        return _check(_allowed_operators[op](_eval_ast(node.operand)))
     raise ValueError(f"Unsupported expression component: {type(node).__name__}")
 
 

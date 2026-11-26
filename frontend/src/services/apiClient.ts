@@ -22,6 +22,13 @@ export function authHeaders(extra: HeadersInit = {}): Headers {
   return headers
 }
 
+/** Ends the session everywhere (AuthContext listens for this event). */
+export function notifyUnauthorized(response: Response, endpoint = ''): void {
+  if (response.status === 401 && getToken() && !endpoint.startsWith('/auth/login')) {
+    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
+  }
+}
+
 /** FastAPI errors look like {detail: "..."} or, for validation errors, {detail: [{msg: "..."}]}. */
 export async function errorMessage(response: Response): Promise<string> {
   try {
@@ -46,10 +53,8 @@ async function request<T>(method: string, endpoint: string, body?: unknown): Pro
     headers,
     body: body === undefined ? undefined : isForm ? (body as BodyInit) : JSON.stringify(body),
   })
-  if (response.status === 401 && getToken() && !endpoint.startsWith('/auth/login')) {
-    // Token expired or was revoked: end the session everywhere
-    window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT))
-  }
+  // Token expired or was revoked: end the session everywhere
+  notifyUnauthorized(response, endpoint)
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return response.json() as Promise<T>
 }

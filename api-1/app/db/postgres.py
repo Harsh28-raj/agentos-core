@@ -1,5 +1,5 @@
 import logging
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -11,18 +11,32 @@ from app.db.models import Base, EpisodicLog  # noqa: F401  (EpisodicLog is re-ex
 logger = logging.getLogger(__name__)
 
 
-def _base_postgres_url(url: str) -> str:
-    """Returns the URL as plain postgresql://user:pass@host/db, without driver or query string."""
-    url = url.split("?")[0]
-    for prefix in ("postgresql+asyncpg://", "postgresql+psycopg://", "postgresql+psycopg2://", "postgres://"):
-        if url.startswith(prefix):
-            return "postgresql://" + url[len(prefix):]
-    return url
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "db", "postgres"}
+_ASYNCPG_SSLMODES = {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
 
 
-def _needs_ssl(url: str) -> bool:
-    host = urlsplit(url).hostname or ""
-    return host not in {"localhost", "127.0.0.1", "db", "postgres"}
+def postgres_urls(raw: str) -> dict:
+    """Derives every Postgres URL the app needs from DATABASE_URL.
+
+    Query parameters (sslmode, channel_binding, options, ...) are kept for the libpq/psycopg
+    URLs. asyncpg rejects unknown query parameters, so its URL has none and only `sslmode` is
+    passed on, as connect_args. Without an explicit sslmode, remote hosts use `require`.
+    """
+    parts = urlsplit(raw)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True))
+    netloc_path = urlunsplit(("", parts.netloc, parts.path, "", ""))  # "//user:pass@host:port/db"
+    base = "postgresql:" + netloc_path
+    if "sslmode" not in query and (parts.hostname or "") not in _LOCAL_HOSTS:
+        query["sslmode"] = "require"
+    sslmode = query.get("sslmode")
+    qs = f"?{urlencode(query)}" if query else ""
+    return {
+        "async_url": base.replace("postgresql://", "postgresql+asyncpg://", 1),
+        "async_args": {"ssl": sslmode} if sslmode in _ASYNCPG_SSLMODES and sslmode != "disable" else {},
+        "sync_url": base.replace("postgresql://", "postgresql+psycopg://", 1) + qs,
+        # libpq-style URL used by psycopg directly (checkpointer, PGVector)
+        "psycopg_url": base + qs,
+    }
 
 
 RAW_URL = config.DATABASE_URL
@@ -30,14 +44,9 @@ IS_POSTGRES = RAW_URL.startswith(("postgresql", "postgres://"))
 IS_SQLITE = RAW_URL.startswith("sqlite")
 
 if IS_POSTGRES:
-    _base = _base_postgres_url(RAW_URL)
-    _ssl = _needs_ssl(_base)
-    ASYNC_URL = _base.replace("postgresql://", "postgresql+asyncpg://", 1)
-    SYNC_URL = _base.replace("postgresql://", "postgresql+psycopg://", 1)
-    # libpq-style URL used by psycopg directly (checkpointer, PGVector)
-    PSYCOPG_URL = _base + ("?sslmode=require" if _ssl else "")
-    _async_args = {"ssl": "require"} if _ssl else {}
-    _sync_args = {"sslmode": "require"} if _ssl else {}
+    _urls = postgres_urls(RAW_URL)
+    ASYNC_URL, SYNC_URL, PSYCOPG_URL = _urls["async_url"], _urls["sync_url"], _urls["psycopg_url"]
+    _async_args, _sync_args = _urls["async_args"], {}
 elif IS_SQLITE:
     # Used by the test-suite and quick local runs.
     ASYNC_URL = RAW_URL if "+aiosqlite" in RAW_URL else RAW_URL.replace("sqlite://", "sqlite+aiosqlite://", 1)

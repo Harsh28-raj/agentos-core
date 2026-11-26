@@ -2,9 +2,9 @@ import io
 import logging
 import uuid
 
-import PyPDF2
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from pypdf import PdfReader
 
 from app.ai.tools.vision import IMAGE_EXTENSIONS, describe_image_bytes, user_upload_dir
 from app.core import config
@@ -15,12 +15,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["Upload"])
 
 IMAGE_MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+# Bounds the parsing work one upload can cause
+MAX_PDF_PAGES = 300
 
 
 def _extract_pdf(data: bytes) -> str:
-    reader = PyPDF2.PdfReader(io.BytesIO(data))
-    # extract_text() returns None for image-only pages
+    # pypdf: PyPDF2 is unmaintained and has a known infinite-loop bug on crafted files
+    reader = PdfReader(io.BytesIO(data))
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise ValueError(f"PDF has more than {MAX_PDF_PAGES} pages")
+    # extract_text() can return an empty string for image-only pages
     return "\n".join((page.extract_text() or "") for page in reader.pages)
+
+
+def _save_image(user_id: str, ext: str, data: bytes) -> str:
+    folder = user_upload_dir(user_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    (folder / stored_name).write_bytes(data)
+    return stored_name
 
 
 async def _read_limited(file: UploadFile) -> bytes:
@@ -45,11 +58,6 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
         if ext == ".pdf":
             text = await run_in_threadpool(_extract_pdf, data)
         else:
-            # Keep the image so the vision agent can look at it again later
-            folder = user_upload_dir(user.id)
-            folder.mkdir(parents=True, exist_ok=True)
-            stored_name = f"{uuid.uuid4().hex}{ext}"
-            (folder / stored_name).write_bytes(data)
             text = await run_in_threadpool(
                 describe_image_bytes, data, IMAGE_MIME[ext],
                 "Extract and summarize the text and visual content of this image.",
@@ -61,11 +69,16 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
     if not (text or "").strip():
         raise HTTPException(status_code=400, detail="No readable text/content found in the file.")
 
+    if ext != ".pdf":
+        # Saved only after it was read successfully: a failed upload leaves no file behind
+        # for the vision agent to list. Disk I/O runs off the event loop.
+        stored_name = await run_in_threadpool(_save_image, user.id, ext, data)
+
     metadata = {"source": name}
     if stored_name:
         metadata["stored_file"] = stored_name
     try:
-        await run_in_threadpool(add_to_memory, text, user.id, metadata)
+        chunks = await run_in_threadpool(add_to_memory, text, user.id, metadata)
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"File was read but could not be saved to memory: {e}")
 
@@ -73,5 +86,6 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
         "status": "success",
         "message": f"File '{name}' processed and saved to memory!",
         "content_length": len(text),
+        "chunks": chunks,
         "stored_file": stored_name,
     }

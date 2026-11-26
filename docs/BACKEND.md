@@ -28,15 +28,15 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Responsibility |
 |---|---|
 | `llm.py` | `get_llm()`, `get_vision_llm()`, `now_context()` (date/timezone line for prompts), `context_window()` (safe history tail), `agent_prompt()` (prompt callable for workers) |
-| `llm_wrapper.py` | `FallbackLLMWrapper`: converts tool calls that small Llama models print as JSON text into real tool calls |
+| `llm_wrapper.py` | `FallbackLLMWrapper`: converts tool calls that small Llama models print as JSON text into real tool calls (only for names of tools bound to that model) |
 | `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / MemorySaver, with fallback to memory |
 | `agents/supervisor.py` | `build_supervisor_graph(checkpointer, llm=None, worker_llm=None)`, router prompt, hop limit, `MEMBERS` |
 | `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_react_agent` with tools + system prompt |
-| `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact`, `recall_fact` (user-scoped), re-exports calculator/weather |
+| `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact` (approval), `recall_fact` (user-scoped), re-exports calculator/weather |
 | `tools/gmail.py` | `search_emails`, `read_email_content`, `draft_email`, `send_email` (**interrupt**), `extract_body()` |
 | `tools/calendar_tools.py` | `check_calendar_availability`, `create_calendar_event` (**interrupt**) |
 | `tools/google_auth.py` | Loads/refreshes a user's encrypted Google credentials; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
-| `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; no secrets in env, rlimits |
+| `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; approval of the exact code, no secrets in env, rlimits incl. process count, capped output files, process-group kill |
 | `tools/vision.py` | `analyze_image(file_name)` — only files in `UPLOAD_DIR/<user_id>/`; `describe_image_bytes()` |
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
@@ -45,11 +45,11 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Endpoints (all under `/api/v1`) |
 |---|---|
 | `auth.py` | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
-| `chat.py` | `POST /chat`, `POST /chat/stream`, `POST /chat/approve`, `GET/DELETE /chat/history/{thread_id}`. Helpers: `session_key`, `graph_config`, `pending_interrupts`, `resume_command`, `iter_events`, `run_turn`, `resolve_input` |
+| `chat.py` | `POST /chat`, `POST /chat/stream`, `POST /chat/approve`, `GET/DELETE /chat/history/{thread_id}`. Helpers: `session_key`, `graph_config`, `thread_guard` (one run per thread → 409), `run_detached`, `pending_interrupts`, `resume_command`, `pause_payload`, `TokenGate`, `tool_failed`, `iter_events`, `run_turn`, `resolve_input` |
 | `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent) |
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
-| `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback`, `DELETE /integrations/google` |
+| `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
 
 ### Other
 | File | Purpose |

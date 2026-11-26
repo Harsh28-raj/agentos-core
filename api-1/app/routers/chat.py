@@ -2,10 +2,19 @@
 
 Every endpoint is authenticated. The LangGraph thread key is always built from the
 authenticated user id, so one user can never read, resume or delete another user's thread.
+
+Concurrency: one run per thread at a time. A second request for a thread that is still
+running gets 409, so a double click, a second tab or a retry can never resume the same
+approval twice (which would execute the side effect twice). Runs are detached from the HTTP
+connection: if the browser goes away mid-run, the run still finishes and is checkpointed.
+The lock is per process - run a single worker process (see docs/DEPLOYMENT.md).
 """
 import asyncio
 import json
 import logging
+import re
+import weakref
+from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -27,6 +36,11 @@ router = APIRouter(prefix="/api/v1", tags=["Chat"])
 
 THREAD_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 _background_tasks: set[asyncio.Task] = set()
+# Locks are dropped automatically once no request holds them
+_thread_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+BUSY_DETAIL = "This conversation is still working on a previous request. Wait for it to finish."
+STALE_DETAIL = "The actions waiting for approval have changed. Reload the conversation and review them again."
 
 
 class ChatRequest(BaseModel):
@@ -38,6 +52,10 @@ class ApproveRequest(BaseModel):
     thread_id: str = Field("default", pattern=THREAD_ID_PATTERN)
     action: Literal["CONFIRM", "REJECT", "EDIT"]
     updated_args: dict[str, Any] | None = None
+    # Which pending action `updated_args` applies to. Required for EDIT when several are pending.
+    interrupt_id: str | None = Field(None, max_length=128)
+    # The pending actions the user was shown. If given and no longer current -> 409.
+    interrupt_ids: list[str] | None = Field(None, max_length=50)
     feedback_message: str | None = Field(None, max_length=2000)
 
 
@@ -61,6 +79,38 @@ def get_graph(request: Request):
     return graph
 
 
+class ThreadBusy(Exception):
+    pass
+
+
+def thread_busy(key: str) -> bool:
+    lock = _thread_locks.get(key)
+    return lock is not None and lock.locked()
+
+
+@asynccontextmanager
+async def thread_guard(key: str):
+    """Exclusive access to one thread. Raises ThreadBusy instead of queueing behind a running
+    request: a queued duplicate approval would otherwise run as soon as the first finished."""
+    lock = _thread_locks.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _thread_locks[key] = lock
+    if lock.locked():
+        raise ThreadBusy(key)
+    async with lock:  # no await between the check and the acquire: atomic in asyncio
+        yield
+
+
+async def run_detached(coro):
+    """Runs `coro` in its own task so a client disconnect cannot cancel a run half-way
+    (e.g. after a tool acted but before its result was checkpointed)."""
+    task = asyncio.create_task(coro)
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+    return await asyncio.shield(task)
+
+
 async def pending_interrupts(graph, cfg: dict) -> list:
     """All interrupt() calls waiting for a human, including ones inside subgraphs."""
     state = await graph.aget_state(cfg, subgraphs=True)
@@ -73,20 +123,30 @@ async def pending_interrupts(graph, cfg: dict) -> list:
     return list(found.values())
 
 
-def resume_command(interrupts: list, value: Any) -> Command:
+def _data(item) -> dict:
+    return item.value if isinstance(item.value, dict) else {}
+
+
+def resume_command(interrupts: list, decide) -> Command:
+    """`decide(interrupt_id)` returns the resume value for one pending action. Every pending
+    action is answered in the same resume, so none is left half-resumed."""
     if len(interrupts) <= 1:
-        return Command(resume=value)
-    # Several tools paused in parallel: answer every one of them, not just the first
-    return Command(resume={item.id: value for item in interrupts})
+        return Command(resume=decide(interrupts[0].id if interrupts else None))
+    return Command(resume={item.id: decide(item.id) for item in interrupts})
 
 
 def pause_payload(interrupts: list, reply: str | None = None) -> dict:
-    data = interrupts[0].value if interrupts and isinstance(interrupts[0].value, dict) else {}
+    actions = [{"id": item.id, "data": _data(item)} for item in interrupts]
+    if not reply:
+        names = ", ".join(a["data"].get("action", "action") for a in actions)
+        reply = (f"⏸️ Awaiting your approval before executing: {names}" if len(actions) <= 1 else
+                 f"⏸️ {len(actions)} actions are waiting for your approval: {names}. Review all of them below.")
     return {
-        "reply": reply or f"⏸️ Awaiting your approval before executing: {data.get('action', 'action')}",
+        "reply": reply,
         "hitl_interrupt": True,
-        "interrupt_data": data,
-        "pending_count": len(interrupts),
+        "interrupt_data": actions[0]["data"] if actions else {},  # first action (backwards compatible)
+        "interrupts": actions,  # every pending action, each with its id
+        "pending_count": len(actions),
     }
 
 
@@ -110,24 +170,78 @@ def friendly_error(error: Exception) -> str:
     return "⚠️ Something went wrong while processing your request. Please try again."
 
 
-async def audit_decision(user, thread_id, interrupts, decision, updated_args=None, feedback=None):
-    data = interrupts[0].value if interrupts and isinstance(interrupts[0].value, dict) else None
-    await log_episodic_event(
-        thread_id=session_key(user, thread_id),
-        run_id=interrupts[0].id if interrupts else decision.lower(),
-        tool_name=f"HITL_{decision}",
-        action_taken=decision,
-        original_args=data,
-        modified_args=updated_args,
-        human_feedback=feedback,
-        status="completed",
-    )
+async def audit_decisions(user, thread_id, interrupts, decide, feedback=None):
+    """One audit row per answered action, with that action's own decision and arguments."""
+    for item in interrupts:
+        value = decide(item.id)
+        decision = value["decision"] if isinstance(value, dict) else value
+        await log_episodic_event(
+            thread_id=session_key(user, thread_id),
+            run_id=item.id,
+            tool_name=f"HITL_{decision}",
+            action_taken=decision,
+            original_args=_data(item) or None,
+            modified_args=value.get("args") if isinstance(value, dict) else None,
+            human_feedback=feedback,
+            status="completed",
+        )
 
 
 def _log_in_background(**kwargs):
     task = asyncio.create_task(log_episodic_event(**kwargs))
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
+
+
+# Tool results that report a failure (tools return errors as text, never raise)
+_FAILED_RE = re.compile(r"^\s*(error\b|[\w ]{0,40}\berror:|failed\b|.*\bwas cancelled by the user)", re.IGNORECASE)
+
+
+def tool_failed(output: str) -> bool:
+    return bool(_FAILED_RE.match(output or ""))
+
+
+class TokenGate:
+    """Filters one model run's streamed text. Small models sometimes print a tool call as
+    JSON/XML text, which the fallback parser turns into a real call only after the model has
+    finished, so those tokens must never reach the user. Text from the first `{`/`<` is held
+    while it could still be such a payload; it is released if it turns out not to be one and
+    dropped (for the rest of the run) if it is. The final `done` reply is always complete."""
+
+    PREFIXES = ('{"name"', '{"type"', '{"function"', '{"tool', "<function", "<tool")
+
+    def __init__(self):
+        self.pending = ""
+        self.blocked = False
+
+    def feed(self, text: str) -> str:
+        if self.blocked:
+            return ""
+        self.pending += text
+        out = ""
+        while self.pending:
+            starts = [i for i in (self.pending.find("{"), self.pending.find("<")) if i >= 0]
+            if not starts:
+                out, self.pending = out + self.pending, ""
+                break
+            idx = min(starts)
+            out, self.pending = out + self.pending[:idx], self.pending[idx:]
+            compact = re.sub(r"\s+", "", self.pending).lower()
+            if any(compact.startswith(p) for p in self.PREFIXES):
+                self.blocked, self.pending = True, ""
+                break
+            if any(p.startswith(compact) for p in self.PREFIXES):
+                break  # could still become a tool payload: wait for more text
+            out, self.pending = out + self.pending[0], self.pending[1:]
+        return out
+
+    def finish(self) -> str:
+        text, self.pending = ("" if self.blocked else self.pending), ""
+        return text
+
+
+# Tokens from these nodes are internal: routing JSON, and models called inside tools (vision)
+_SILENT_NODES = {"supervisor", "tools"}
 
 
 async def iter_events(graph, cfg: dict, graph_input, key: str):
@@ -137,10 +251,12 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
     input_tokens = output_tokens = 0
     last_route = None
     open_tools: dict[str, str] = {}  # run_id -> tool name, for tools that started but did not finish
+    gates: dict[str, TokenGate] = {}
     async for event in graph.astream_events(graph_input, config=cfg, version="v2"):
         kind = event.get("event")
         name = event.get("name", "")
         node = event.get("metadata", {}).get("langgraph_node")
+        run_id = str(event.get("run_id"))
         if kind == "on_chain_start" and name in MEMBERS and node == name and name != last_route:
             last_route = name
             yield {"type": "route", "agent": name, "content": f"Routing task to {name.replace('_', ' ').title()}"}
@@ -148,31 +264,38 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
             last_route = None
         elif kind == "on_tool_start":
             tool_input = event.get("data", {}).get("input", {})
-            open_tools[str(event.get("run_id"))] = name
+            open_tools[run_id] = name
             _log_in_background(thread_id=key, run_id=event.get("run_id", "unknown"), status="started",
                                tool_name=name, tool_input=tool_input)
             yield {"type": "tool_start", "tool": name, "content": f"Executing tool: {name}", "input": tool_input}
         elif kind == "on_tool_end":
             output = str(getattr(event.get("data", {}).get("output", ""), "content", event.get("data", {}).get("output", "")))
-            open_tools.pop(str(event.get("run_id")), None)
-            _log_in_background(thread_id=key, run_id=event.get("run_id", "unknown"), status="completed",
+            open_tools.pop(run_id, None)
+            status = "failed" if tool_failed(output) else "completed"
+            _log_in_background(thread_id=key, run_id=event.get("run_id", "unknown"), status=status,
                                tool_name=name, tool_output={"output": output[:5000]})
-            yield {"type": "tool_end", "tool": name, "content": f"Finished executing {name}", "output": output[:150]}
+            yield {"type": "tool_end", "tool": name, "content": f"Finished executing {name}", "output": output[:150],
+                   "status": status}
         elif kind == "on_chat_model_end":
             usage = getattr(event.get("data", {}).get("output"), "usage_metadata", None) or {}
             input_tokens += usage.get("input_tokens", 0)
             output_tokens += usage.get("output_tokens", 0)
-        elif kind == "on_chat_model_stream" and node != "supervisor":
-            # The supervisor's routing JSON is internal - never stream it to the user
+            gate = gates.pop(run_id, None)
+            if gate and (rest := gate.finish()):
+                yield {"type": "token", "content": rest}
+        elif kind == "on_chat_model_stream" and node not in _SILENT_NODES:
             chunk = event.get("data", {}).get("chunk")
-            if chunk is not None and getattr(chunk, "content", None) and not getattr(chunk, "tool_call_chunks", None):
-                yield {"type": "token", "content": chunk.content}
+            content = getattr(chunk, "content", None) if chunk is not None else None
+            if content and isinstance(content, str) and not getattr(chunk, "tool_call_chunks", None):
+                text = gates.setdefault(run_id, TokenGate()).feed(content)
+                if text:
+                    yield {"type": "token", "content": text}
 
     interrupts = await pending_interrupts(graph, cfg)
     if interrupts:
         # A tool paused by interrupt() never emits on_tool_end; it is re-run on resume
-        for run_id, tool_name in open_tools.items():
-            _log_in_background(thread_id=key, run_id=run_id, status="awaiting_approval", tool_name=tool_name)
+        for open_run_id, tool_name in open_tools.items():
+            _log_in_background(thread_id=key, run_id=open_run_id, status="awaiting_approval", tool_name=tool_name)
         yield _pause_event(pause_payload(interrupts))
         return
     state = await graph.aget_state(cfg)
@@ -182,22 +305,28 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
 
 def _pause_event(pause: dict) -> dict:
     return {"type": "hitl_pause", "content": pause["reply"], "tool": pause["interrupt_data"].get("tool"),
-            "pending_args": pause["interrupt_data"], "pending_count": pause["pending_count"]}
+            "pending_args": pause["interrupt_data"], "interrupts": pause["interrupts"],
+            "pending_count": pause["pending_count"]}
+
+
+def _reply_from_event(final: dict) -> dict:
+    if final["type"] == "hitl_pause":
+        return {"reply": final["content"], "hitl_interrupt": True, "interrupt_data": final["pending_args"],
+                "interrupts": final["interrupts"], "pending_count": final["pending_count"]}
+    return {"reply": final["reply"]}
 
 
 async def run_turn(graph, cfg: dict, graph_input, key: str) -> dict:
     final = None
     async for event in iter_events(graph, cfg, graph_input, key):
         final = event
-    if final["type"] == "hitl_pause":
-        return {"reply": final["content"], "hitl_interrupt": True, "interrupt_data": final["pending_args"],
-                "pending_count": final["pending_count"]}
-    return {"reply": final["reply"]}
+    return _reply_from_event(final)
 
 
 async def resolve_input(graph, cfg, user, thread_id, message):
     """Returns (graph_input, early_response). A pending approval is answered from the message;
-    an unclear answer re-asks instead of guessing. State is never edited while paused."""
+    an unclear answer re-asks instead of guessing. State is never edited while paused.
+    A chat "yes"/"no" answers every pending action - all of them were shown in the preview."""
     interrupts = await pending_interrupts(graph, cfg)
     if not interrupts:
         return {"messages": [HumanMessage(content=message)]}, None
@@ -206,10 +335,12 @@ async def resolve_input(graph, cfg, user, thread_id, message):
         return None, pause_payload(
             interrupts,
             '⏸️ An action is waiting for your approval. Reply "yes" to approve or "no" to cancel, '
-            "or use the Approve / Reject buttons.",
+            "or use the Approve / Reject buttons." if len(interrupts) == 1 else
+            f'⏸️ {len(interrupts)} actions are waiting for your approval. Reply "yes" to approve all of them, '
+            '"no" to cancel all of them, or use the buttons.',
         )
-    await audit_decision(user, thread_id, interrupts, decision, feedback=message)
-    return resume_command(interrupts, decision), None
+    await audit_decisions(user, thread_id, interrupts, lambda _id: decision, feedback=message)
+    return resume_command(interrupts, lambda _id: decision), None
 
 
 # ---------------------------------------------------------------- endpoints
@@ -218,11 +349,19 @@ async def resolve_input(graph, cfg, user, thread_id, message):
 async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_current_user),
                         graph=Depends(get_graph)):
     cfg = graph_config(user, request.thread_id)
+    key = session_key(user, request.thread_id)
+
+    async def work():
+        async with thread_guard(key):
+            graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+            if early:
+                return early
+            return await run_turn(graph, cfg, graph_input, key)
+
     try:
-        graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
-        if early:
-            return early
-        return await run_turn(graph, cfg, graph_input, session_key(user, request.thread_id))
+        return await run_detached(work())
+    except ThreadBusy:
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
     except Exception as e:
         logger.exception("Chat error")
         return {"reply": friendly_error(e), "error": True}
@@ -231,22 +370,48 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_cu
 @router.post("/chat/approve")
 async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(get_current_user),
                        graph=Depends(get_graph)):
-    """Confirms, rejects, or edits the arguments of the action that is waiting for approval."""
-    cfg = graph_config(user, request.thread_id)
-    interrupts = await pending_interrupts(graph, cfg)
-    if not interrupts:
-        raise HTTPException(status_code=409, detail="No action is waiting for approval.")
-    if request.action == "EDIT" and not request.updated_args:
-        raise HTTPException(status_code=400, detail="updated_args is required for EDIT action")
+    """Confirms, rejects, or edits the action(s) waiting for approval.
 
-    value = {"decision": "EDIT", "args": request.updated_args} if request.action == "EDIT" else request.action
-    await audit_decision(user, request.thread_id, interrupts, request.action,
-                         updated_args=request.updated_args, feedback=request.feedback_message)
+    CONFIRM / REJECT apply to every pending action. EDIT applies `updated_args` to the action
+    named by `interrupt_id` and confirms the others (all of them are shown in the preview)."""
+    cfg = graph_config(user, request.thread_id)
+    key = session_key(user, request.thread_id)
+
+    async def work():
+        async with thread_guard(key):
+            interrupts = await pending_interrupts(graph, cfg)
+            if not interrupts:
+                raise HTTPException(status_code=409, detail="No action is waiting for approval.")
+            ids = [item.id for item in interrupts]
+            if request.interrupt_ids is not None and set(request.interrupt_ids) != set(ids):
+                raise HTTPException(status_code=409, detail=STALE_DETAIL)
+            target = None
+            if request.action == "EDIT":
+                if not request.updated_args:
+                    raise HTTPException(status_code=400, detail="updated_args is required for EDIT action")
+                target = request.interrupt_id or (ids[0] if len(ids) == 1 else None)
+                if target is None:
+                    raise HTTPException(status_code=400,
+                                        detail="Several actions are pending: interrupt_id says which one to edit.")
+                if target not in ids:
+                    raise HTTPException(status_code=409, detail=STALE_DETAIL)
+
+            def decide(interrupt_id):
+                if request.action != "EDIT":
+                    return request.action
+                return {"decision": "EDIT", "args": request.updated_args} if interrupt_id == target else "CONFIRM"
+
+            await audit_decisions(user, request.thread_id, interrupts, decide, feedback=request.feedback_message)
+            try:
+                return await run_turn(graph, cfg, resume_command(interrupts, decide), key)
+            except Exception as e:
+                logger.exception("Approve error")
+                raise HTTPException(status_code=500, detail=friendly_error(e))
+
     try:
-        result = await run_turn(graph, cfg, resume_command(interrupts, value), session_key(user, request.thread_id))
-    except Exception as e:
-        logger.exception("Approve error")
-        raise HTTPException(status_code=500, detail=friendly_error(e))
+        result = await run_detached(work())
+    except ThreadBusy:
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
 
     status = "rejected" if request.action == "REJECT" else "resumed"
     message = {"CONFIRM": "Action approved and resumed.", "EDIT": "Action edited and resumed.",
@@ -261,22 +426,40 @@ async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends
     thinking, route, tool_start, tool_end, token, hitl_pause, done, error."""
     cfg = graph_config(user, request.thread_id)
     key = session_key(user, request.thread_id)
+    if thread_busy(key):
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
 
     def sse(payload: dict) -> str:
         return f"data: {json.dumps(payload, default=str)}\n\n"
 
-    async def event_generator():
+    queue: asyncio.Queue = asyncio.Queue()
+
+    async def produce():
+        # Runs in its own task: closing the tab stops the event stream, not the agent run
         try:
-            graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
-            if early:
-                yield sse(_pause_event(early))
-                return
-            yield sse({"type": "thinking", "content": "Analyzing query and planning multi-agent steps..."})
-            async for event in iter_events(graph, cfg, graph_input, key):
-                yield sse(event)
+            async with thread_guard(key):
+                graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+                if early:
+                    await queue.put(_pause_event(early))
+                    return
+                await queue.put({"type": "thinking", "content": "Analyzing query and planning multi-agent steps..."})
+                async for event in iter_events(graph, cfg, graph_input, key):
+                    await queue.put(event)
+        except ThreadBusy:
+            await queue.put({"type": "error", "content": BUSY_DETAIL})
         except Exception as e:
             logger.exception("Stream error")
-            yield sse({"type": "error", "content": friendly_error(e)})
+            await queue.put({"type": "error", "content": friendly_error(e)})
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(produce())
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
+    async def event_generator():
+        while (event := await queue.get()) is not None:
+            yield sse(event)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -295,23 +478,27 @@ async def get_chat_history(thread_id: str, user: CurrentUser = Depends(get_curre
         elif isinstance(message, AIMessage) and message.content and not message.tool_calls:
             history.append({"role": "assistant", "content": str(message.content)})
     interrupts = await pending_interrupts(graph, cfg)
-    return {"history": history, "pending": pause_payload(interrupts) if interrupts else None}
+    return {"history": history, "pending": pause_payload(interrupts) if interrupts else None,
+            "busy": thread_busy(session_key(user, thread_id))}
 
 
 @router.delete("/chat/history/{thread_id}")
 async def delete_chat_history(thread_id: str, user: CurrentUser = Depends(get_current_user), graph=Depends(get_graph)):
     _validate_thread(thread_id)
     key = session_key(user, thread_id)
-    # Deletes exactly this thread (all checkpoints and subgraph namespaces) - no key patterns
-    await graph.checkpointer.adelete_thread(key)
-    if AsyncSessionLocal:
-        async with AsyncSessionLocal() as session:
-            await session.execute(delete(EpisodicLog).where(EpisodicLog.thread_id == key))
-            await session.commit()
+    try:
+        async with thread_guard(key):  # never delete under a running turn
+            # Deletes exactly this thread (all checkpoints and subgraph namespaces) - no key patterns
+            await graph.checkpointer.adelete_thread(key)
+            if AsyncSessionLocal:
+                async with AsyncSessionLocal() as session:
+                    await session.execute(delete(EpisodicLog).where(EpisodicLog.thread_id == key))
+                    await session.commit()
+    except ThreadBusy:
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
     return {"status": "success", "message": f"Deleted thread {thread_id}"}
 
 
 def _validate_thread(thread_id: str):
-    import re
     if not re.fullmatch(THREAD_ID_PATTERN, thread_id):
         raise HTTPException(status_code=422, detail="Invalid thread_id")

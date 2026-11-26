@@ -15,9 +15,14 @@ function toolRuns(logs: LogEntry[]): ToolRun[] {
   const runs = new Map<string, ToolRun>()
   for (const log of logs) {
     if (!log.tool_name || log.tool_name.startsWith('HITL_')) continue
-    const output = log.tool_output?.output ?? ''
-    const failed = /error|failed|cancelled/i.test(output.slice(0, 120))
-    const status = log.status === 'completed' ? (failed ? 'failed' : 'completed') : log.status === 'awaiting_approval' ? 'pending' : 'in_progress'
+    // The server decides failure from the tool result, so an email subject that merely
+    // contains the word "error" is not shown as a failed tool call
+    const status =
+      log.status === 'completed' || log.status === 'failed'
+        ? log.status
+        : log.status === 'awaiting_approval'
+          ? 'pending'
+          : 'in_progress'
     runs.set(log.run_id, { id: log.run_id, tool: log.tool_name, status, at: log.created_at })
   }
   // A tool paused for approval is re-run on resume: hide the paused attempt once a later run exists

@@ -6,7 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.core.deps import CurrentUser, get_current_user, get_db
-from app.core.security import MAX_PASSWORD_BYTES, create_access_token, get_password_hash, verify_password
+from app.core.security import (
+    MAX_PASSWORD_BYTES,
+    burn_password_check,
+    create_access_token,
+    get_password_hash,
+    verify_password,
+)
 from app.db.models import User
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
@@ -57,6 +63,8 @@ async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db))
 async def login(request: AuthRequest, db: AsyncSession = Depends(get_db)):
     email = _normalize(request.email)
     user = (await db.execute(select(User).where(func.lower(User.email) == email))).scalars().first()
+    if not user:
+        burn_password_check(request.password)
     if not user or not verify_password(request.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

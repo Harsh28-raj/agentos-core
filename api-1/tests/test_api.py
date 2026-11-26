@@ -210,7 +210,7 @@ def test_stream_new_request_pauses(client, llms, make_user, calendar):
 def test_users_cannot_see_or_approve_each_other(client, llms, make_user, calendar):
     alice, bob = make_user(), make_user()
     start_calendar_request(client, llms, alice, thread="shared")
-    assert client.get("/api/v1/chat/history/shared", headers=bob["headers"]).json() == {"history": [], "pending": None}
+    assert client.get("/api/v1/chat/history/shared", headers=bob["headers"]).json() == {"history": [], "pending": None, "busy": False}
     assert client.post("/api/v1/chat/approve", json={"thread_id": "shared", "action": "CONFIRM"},
                        headers=bob["headers"]).status_code == 409
     assert client.get("/api/v1/logs/shared", headers=bob["headers"]).json()["logs"] == []

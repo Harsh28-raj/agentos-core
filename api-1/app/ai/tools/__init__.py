@@ -1,14 +1,21 @@
 """Tools available to the agents. Long-term memory tools are scoped to the calling user."""
+import logging
+
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from app.ai.tools.calculator import calculator_tool
 from app.ai.tools.weather import get_current_weather
 from app.core import config as app_config
+from app.core.hitl import resolve_approval
 from app.db.vector_store import add_to_memory, search_memory
 
+logger = logging.getLogger(__name__)
+
+# Plain ASCII through logging: an emoji print() crashed the import on non-UTF-8 consoles.
 if not app_config.TAVILY_API_KEY:
-    print("⚠️ WARNING: TAVILY_API_KEY is missing - web search will report itself unavailable.")
+    logger.warning("TAVILY_API_KEY is missing - web search will report itself unavailable.")
 
 _tavily = None
 
@@ -38,10 +45,21 @@ def _user_id(config: RunnableConfig | None) -> str | None:
 
 @tool
 def remember_fact(fact: str, config: RunnableConfig = None) -> str:
-    """Save important information, user preferences, or facts permanently into the user's long-term memory."""
+    """Save important information, user preferences, or facts permanently into the user's long-term memory.
+    Requires human approval: stored memories are fed back into later conversations."""
     user_id = _user_id(config)
     if not user_id:
         return "Failed to save memory: no authenticated user."
+    # Approval stops text injected by a web page or email from being persisted as a "fact".
+    approved, edits = resolve_approval(interrupt({
+        "message": "Awaiting approval to save to long-term memory",
+        "tool": "remember_fact",
+        "action": "remember_fact",
+        "fact": fact,
+    }))
+    if not approved:
+        return "Saving to memory was cancelled by the user."
+    fact = str(edits.get("fact") or fact)
     try:
         add_to_memory(text=fact, user_id=user_id, metadata={"source": "user_chat_memory"})
         return f"Successfully remembered: '{fact}'"

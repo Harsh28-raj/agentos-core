@@ -69,6 +69,44 @@ Full-project audit of v1.0 (commit `d114c30`) and the fixes that followed. "Veri
 | Pause message contained markdown the UI does not render | Plain text |
 | Landing page kept its own theme state | Uses the shared theme |
 
+## Second audit (2026-11-27)
+
+Full re-audit after the fixes above. Each fix has a regression test in `api-1/tests/test_fixes.py` named
+`test_<#>_…` (**T**). **P** = the bug was first reproduced with a probe test before fixing. Frontend changes are
+checked by `npm run check` (lint + types + build), **L**.
+
+| # | Sev | Bug | Fix | Verified |
+|---|---|---|---|---|
+| 50 | 🔴 | Two concurrent resumes of one approval (double click, two tabs, retry) executed the side effect twice | One run per thread (`thread_guard`); a second request gets 409 | P, T |
+| 51 | 🔴 | Several parallel pending actions: only one was shown, but Approve/"yes" approved all and EDIT args were applied to every action | All actions returned (`interrupts`) and shown; EDIT targets `interrupt_id`; stale `interrupt_ids` → 409; one audit row per action | P, T, L |
+| 52 | 🔴 | `send_email(draft_id, recipient=…)` previewed the model's recipient but sent the stored draft to its own recipient | Differing args → merged content previewed and sent as a new message; blank edits refused | P, T |
+| 53 | 🔴 | OAuth callback stored tokens for whoever `state` named: a victim consenting to an attacker's link gave the attacker their Gmail | Callback stores nothing; `POST /integrations/google/complete` with the user's JWT must match `state.uid` | T, L |
+| 54 | 🔴 | Code interpreter ran without approval (prompt injection via email → server code execution); no process limit; unbounded stdout in memory | Approval of the exact code; NPROC limit via in-child bootstrap (no `preexec_fn`); output to capped files; process-group kill | T |
+| 55 | 🟠 | Fallback parser turned any JSON answer with a `"name"` key into a bogus tool call and erased the text | Only names of tools bound to the model are converted | P, T |
+| 56 | 🟠 | Text-printed tool-call JSON (and tokens of models called inside tools) were streamed to the user | `TokenGate` holds back possible payloads; tokens from the `tools` node are silent | P, T |
+| 57 | 🟠 | Uploaded documents stored as one embedding (only the first ~512 tokens searchable); recall dumped whole documents into the prompt | ~1200-char overlapping chunks; recall results capped | T |
+| 58 | 🟠 | `PyPDF2==3.0.1` unmaintained, infinite-loop CVE-2023-36464 | `pypdf==7.2.0`, 300-page cap | T |
+| 59 | 🟠 | A client disconnect cancelled the run mid-way (possibly after a tool acted, before checkpointing) | Runs detached from the connection (`run_detached`, SSE producer task) | T |
+| 60 | 🟠 | One failed vector-store start disabled memory until restart, while status still said ONLINE | Retry after 60 s; status reports the failure; `pool_pre_ping` | T |
+| 61 | 🟠 | Checkpoint pool never checked connections; Neon idle disconnects failed the first chat after a quiet period | `check=AsyncConnectionPool.check_connection`, `max_idle` | R |
+| 62 | 🟠 | Full-mailbox scope `https://mail.google.com/` (includes permanent delete) | `gmail.readonly`, `gmail.compose`, `calendar.events`, `calendar.freebusy`; old tokens keep their grant on refresh | T |
+| 63 | 🟠 | `remember_fact` wrote without approval: injected web/email text could be persisted and resurface later | Approval (all workers are now direct subgraph nodes so any can pause) | T |
+| 64 | 🟠 | Frontend deleted the session on any `/auth/me` failure (network, 5xx, cold start) | Only 401 logs out; retries with back-off, then Retry / Sign out screen | L |
+| 65 | 🟠 | Emoji `print()` at import crashed on non-UTF-8 stdout → graph not built, misleading "check GROQ_API_KEY" | `logger.warning`, ASCII | P, T |
+| 66 | 🟡 | "yes, no problem", "sure, why not" were read as REJECT | Fixed approving idioms removed before the negative check (other negatives still reject) | P, T |
+| 67 | 🔵 | Code interpreter env lacked `SYSTEMROOT` on Windows | Added. *Not reproduced on Python 3.14 — defensive* | — |
+| 68 | 🔵 | Calculator returned complex numbers (`(-8) ** 0.5`) | Rejected | P, T |
+| 69 | 🔵 | Image saved before analysis: a failed upload left a file the vision agent listed; blocking write on the event loop | Saved after success, in a thread | T |
+| 70 | 🔵 | Wrapped worker with empty final content showed a Python repr | Wrapper removed (direct subgraph nodes) | T (suite) |
+| 71 | 🔵 | 401 on the SSE stream did not log out | `notifyUnauthorized` shared by stream and requests | L |
+| 72 | 🔵 | Disconnect Google errors were unhandled | Caught and shown | L |
+| 73 | 🔵 | Activity panel marked results as failed when the text merely contained "error"/"failed" | Server sets status `failed` from the result's start (`tool_failed`) | T, L |
+| 74 | 🔵 | `DATABASE_URL` query string dropped (`sslmode=disable`, `channel_binding` lost) | `postgres_urls()` keeps options; asyncpg gets only `ssl` | T |
+| 75 | 🔵 | Invalid `DEFAULT_TIMEZONE`: prompt fell back to UTC but Calendar got the invalid name | Validated once in config, UTC everywhere | T |
+| 76 | 🔵 | Login for an unknown email skipped bcrypt (timing reveals registered emails) | `burn_password_check` | T |
+| 77 | 🔵 | ApprovalCard could not fill empty fields (no description/attendees) | Per-tool `EDITABLE` fields | L |
+| 78 | 🔵 | Both `package-lock.json` and `pnpm-lock.yaml` committed | `pnpm-lock.yaml` removed (docs use npm) | — |
+
 ## Partially fixed / open
 
 | # | Item | Status |
@@ -79,4 +117,5 @@ Full-project audit of v1.0 (commit `d114c30`) and the fixes that followed. "Veri
 | — | Rate limiting, JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" |
 | — | No endpoint to list a user's threads | Open — UI remembers the current thread only |
 | — | Uploaded images on local disk | Lost on Render redeploys unless `UPLOAD_DIR` is a persistent disk |
-| — | Real-provider behaviour (Groq 8B routing quality, Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging |
+| — | Real-provider behaviour (Groq 8B routing quality, Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |
+| 50 | One-run-per-thread lock | Per process: with several uvicorn workers or instances it needs a shared lock (Postgres advisory lock / Redis) |

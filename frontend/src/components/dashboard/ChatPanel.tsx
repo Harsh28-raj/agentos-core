@@ -3,8 +3,10 @@ import type { FormEvent } from 'react'
 import { Paperclip, Plus, Send, Trash2 } from 'lucide-react'
 import { Card } from '../common/Card'
 import { ApprovalCard } from './ApprovalCard'
+import type { Decision } from './ApprovalCard'
 import { chatService } from '../../services/chatService'
-import type { ApprovalAction, ChatReply, InterruptData, StreamEvent } from '../../types'
+import { ApiError } from '../../services/apiClient'
+import type { ChatReply, InterruptData, PendingAction, StreamEvent } from '../../types'
 import { muted, panel, panelTitle } from './styles'
 
 interface Message {
@@ -13,9 +15,10 @@ interface Message {
   content: string
 }
 
-interface Pending {
-  data: InterruptData
-  count: number
+/** Every pending action. Older servers only sent the first one as `interrupt_data`. */
+function actionsOf(interrupts: PendingAction[] | undefined, first: InterruptData | undefined): PendingAction[] | null {
+  if (interrupts && interrupts.length) return interrupts
+  return first && Object.keys(first).length ? [{ id: '', data: first }] : null
 }
 
 interface Props {
@@ -29,7 +32,8 @@ const msg = (role: Message['role'], content: string): Message => ({ id: `${Date.
 
 export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
-  const [pending, setPending] = useState<Pending | null>(null)
+  const [pending, setPending] = useState<PendingAction[] | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -50,7 +54,8 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
       .then((res) => {
         if (cancelled) return
         setMessages(res.history.map((h) => msg(h.role === 'user' ? 'user' : 'agent', h.content)))
-        if (res.pending?.interrupt_data) setPending({ data: res.pending.interrupt_data, count: res.pending.pending_count ?? 1 })
+        setPending(actionsOf(res.pending?.interrupts, res.pending?.interrupt_data))
+        if (res.busy) setMessages((prev) => [...prev, msg('system', 'A previous request is still running. Refresh in a moment to see its result.')])
       })
       .catch(() => {
         if (!cancelled) setMessages([msg('system', 'Could not load history. Is the backend running?')])
@@ -58,11 +63,11 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
     return () => {
       cancelled = true
     }
-  }, [threadId])
+  }, [threadId, reloadKey])
 
   const applyReply = useCallback((reply: ChatReply) => {
     setMessages((prev) => [...prev, msg('agent', reply.reply)])
-    setPending(reply.hitl_interrupt && reply.interrupt_data ? { data: reply.interrupt_data, count: reply.pending_count ?? 1 } : null)
+    setPending(reply.hitl_interrupt ? actionsOf(reply.interrupts, reply.interrupt_data) : null)
   }, [])
 
   const handleSubmit = async (e: FormEvent) => {
@@ -93,7 +98,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
           break
         case 'hitl_pause':
           setMessages((prev) => [...prev.filter((m) => m.id !== agentMsg.id), msg('agent', event.content)])
-          setPending({ data: event.pending_args, count: event.pending_count ?? 1 })
+          setPending(actionsOf(event.interrupts, event.pending_args))
           break
         case 'done':
           // The final answer replaces the live tokens (which can include intermediate agent steps)
@@ -117,13 +122,23 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
     }
   }
 
-  const decide = async (action: ApprovalAction, updatedArgs?: Record<string, unknown>) => {
+  const decide = async ({ action, updatedArgs, interruptId }: Decision) => {
     setBusy(true)
     setStatus(action === 'REJECT' ? 'Cancelling...' : 'Executing approved action...')
+    // The ids of the actions on screen: the server refuses if the pending set changed meanwhile
+    const shown = (pending ?? []).map((a) => a.id).filter(Boolean)
     try {
-      applyReply(await chatService.approve(threadId, action, updatedArgs))
+      applyReply(
+        await chatService.approve(threadId, action, {
+          updatedArgs,
+          interruptId: interruptId || undefined,
+          interruptIds: shown.length ? shown : undefined,
+        }),
+      )
     } catch (err) {
       setMessages((prev) => [...prev, msg('system', err instanceof Error ? err.message : 'Approval failed')])
+      // Already handled elsewhere, still running, or changed: show the current state
+      if (err instanceof ApiError && err.status === 409) setReloadKey((k) => k + 1)
     } finally {
       setBusy(false)
       setStatus('')
@@ -195,7 +210,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
             </div>
           </div>
         ))}
-        {pending && <ApprovalCard key={JSON.stringify(pending.data)} data={pending.data} pendingCount={pending.count} busy={busy} onDecide={decide} />}
+        {pending && <ApprovalCard key={JSON.stringify(pending)} actions={pending} busy={busy} onDecide={decide} />}
         {status && (
           <div className="border-l-2 border-emerald-500 p-3 text-emerald-600 dark:text-emerald-500 animate-pulse font-mono text-xs">{status}</div>
         )}

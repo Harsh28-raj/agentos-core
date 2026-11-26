@@ -38,7 +38,9 @@ def get_credentials(user_id: str) -> Credentials:
                 "Google account is not connected. Ask the user to click 'Connect Google' in the dashboard."
             )
 
-        creds = Credentials.from_authorized_user_info(decrypt_token(record.encrypted_data), config.GOOGLE_SCOPES)
+        # scopes=None keeps the scopes this token was granted: refreshing with a different
+        # scope list than the stored one can fail for accounts connected before a scope change.
+        creds = Credentials.from_authorized_user_info(decrypt_token(record.encrypted_data))
         if creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())

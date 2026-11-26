@@ -8,10 +8,18 @@ export interface InterruptData {
   [key: string]: unknown
 }
 
+/** One action waiting for approval. `id` identifies it when approving or editing. */
+export interface PendingAction {
+  id: string
+  data: InterruptData
+}
+
 export interface ChatReply {
   reply: string
   hitl_interrupt?: boolean
   interrupt_data?: InterruptData
+  /** Every pending action. Approve / Reject applies to all of them, so all must be shown. */
+  interrupts?: PendingAction[]
   pending_count?: number
   error?: boolean
 }
@@ -19,15 +27,23 @@ export interface ChatReply {
 export interface HistoryResponse {
   history: { role: 'user' | 'assistant'; content: string }[]
   pending: ChatReply | null
+  busy?: boolean
 }
 
 export type StreamEvent =
   | { type: 'thinking' | 'error'; content: string }
   | { type: 'route'; content: string; agent: string }
   | { type: 'tool_start'; tool: string; content: string; input: unknown }
-  | { type: 'tool_end'; tool: string; content: string; output: string }
+  | { type: 'tool_end'; tool: string; content: string; output: string; status?: 'completed' | 'failed' }
   | { type: 'token'; content: string }
-  | { type: 'hitl_pause'; content: string; tool?: string; pending_args: InterruptData; pending_count?: number }
+  | {
+      type: 'hitl_pause'
+      content: string
+      tool?: string
+      pending_args: InterruptData
+      interrupts?: PendingAction[]
+      pending_count?: number
+    }
   | { type: 'done'; reply: string; tokens: { input: number; output: number; total: number } }
 
 export interface LogEntry {

@@ -1,10 +1,7 @@
 import os
 from google_auth_oauthlib.flow import InstalledAppFlow
 
-SCOPES = [
-    'https://mail.google.com/',
-    'https://www.googleapis.com/auth/calendar'
-]
+from app.core.config import GOOGLE_SCOPES as SCOPES  # same least-privilege scopes as the app
 
 def generate_gmail_token():
     base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -12,7 +9,7 @@ def generate_gmail_token():
     token_path = os.path.join(base_dir, 'token.json')
     
     if not os.path.exists(credentials_path):
-        print("❌ Error: credentials.json missing in api-1 folder!")
+        print("Error: credentials.json missing in api-1 folder!")
         return
 
     flow = InstalledAppFlow.from_client_secrets_file(credentials_path, SCOPES)

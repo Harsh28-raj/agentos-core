@@ -162,10 +162,16 @@ def send_email(
     try:
         service = gmail_service(user_id_from(config))
         if draft_id:
-            preview = _draft_preview(service, draft_id)
-            recipient = recipient or preview["recipient"]
-            subject = subject or preview["subject"]
-            body = body or preview["body"]
+            stored = _draft_preview(service, draft_id)
+            given = {"recipient": recipient, "subject": subject, "body": body}
+            # The preview must be exactly what is sent. drafts().send() sends the stored draft,
+            # so if the model passed different content, send that merged content as a new
+            # message instead of showing one thing and sending another.
+            if any(v is not None and v.strip() != (stored[k] or "").strip() for k, v in given.items()):
+                draft_id = None
+            recipient = recipient if recipient is not None else stored["recipient"]
+            subject = subject if subject is not None else stored["subject"]
+            body = body if body is not None else stored["body"]
     except Exception as e:
         return f"Gmail API Error: {e}"
 
@@ -186,10 +192,12 @@ def send_email(
 
     if any(k in edits for k in ("recipient", "subject", "body")):
         # The user changed the content: send their edited version, not the stale draft.
-        recipient = edits.get("recipient", recipient)
-        subject = edits.get("subject", subject)
-        body = edits.get("body", body)
+        recipient = str(edits.get("recipient", recipient) or "").strip()
+        subject = str(edits.get("subject", subject) or "").strip()
+        body = str(edits.get("body", body) or "")
         draft_id = None
+        if not (recipient and subject and body.strip()):
+            return "Error: the edited email needs a recipient, a subject and a body. Nothing was sent."
 
     try:
         if draft_id:

@@ -32,22 +32,25 @@ pgvector is available on Neon (`CREATE EXTENSION vector` runs at startup).
 
 **Backend (Render, Web Service)**
 - Root directory `api-1`, build `pip install -r requirements.txt`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+  Keep **one** worker process: the one-run-per-thread lock that prevents double execution of approvals is per process.
 - Env: everything marked required in [CONFIGURATION.md](CONFIGURATION.md), plus
   `CORS_ORIGINS=https://<your-vercel-domain>`, `FRONTEND_URL=https://<your-vercel-domain>`, `DEFAULT_TIMEZONE`.
 - Uploaded images live on local disk (`UPLOAD_DIR`); on Render free tier they vanish on redeploy (text is still in memory).
   Attach a persistent disk and point `UPLOAD_DIR` at it if you need them.
 
-**Frontend (Vercel)**: root `frontend`, build `npm run build`, output `dist`, env `VITE_API_BASE_URL=https://<render-backend>`.
+**Frontend (Vercel)**: root `frontend`, build `npm run build` (npm; `package-lock.json` is the only lockfile), output `dist`, env `VITE_API_BASE_URL=https://<render-backend>`.
 
 ## Google OAuth (Gmail + Calendar), per user
 
 1. Google Cloud console → enable **Gmail API** and **Google Calendar API**.
-2. OAuth consent screen: add scopes `https://mail.google.com/` and `https://www.googleapis.com/auth/calendar`;
+2. OAuth consent screen: add scopes `gmail.readonly`, `gmail.compose`, `calendar.events`, `calendar.freebusy`
+   (`https://www.googleapis.com/auth/<name>`; least privilege — see `GOOGLE_SCOPES` in `app/core/config.py`);
    while in "Testing", add each user's Google address as a test user.
 3. Credentials → OAuth client ID → **Web application**; authorized redirect URI =
    `https://<backend>/api/v1/integrations/google/callback` (local: `http://localhost:10000/api/v1/integrations/google/callback`).
 4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `ENCRYPTION_KEY`, `FRONTEND_URL`.
-5. In the dashboard click **Connect Google** → consent → redirected back with `?google=connected`.
+5. In the dashboard click **Connect Google** → consent → redirected back to the dashboard, which finishes the
+   connection with `POST /integrations/google/complete` (only for the account that started it).
 
 Fallback for the owner without OAuth configured: `python generate_token.py` (needs `credentials.json`, desktop client),
 then `python migrate_token.py --email you@example.com`.
@@ -63,3 +66,11 @@ then `python migrate_token.py --email you@example.com`.
 - **Checkpoints move to Postgres** automatically when `DATABASE_URL` is set (tables created on startup).
 - Set `GROQ_VISION_MODEL` if the default vision model is not available on your Groq account.
 - Old long-term memories have no `user_id` and are therefore not returned to anyone.
+
+## Upgrading to the second audit fixes (#50–#78)
+
+- `pip install -r requirements.txt` (PyPDF2 → `pypdf`).
+- Google: accounts connected earlier keep working with their old (broader) grant. Click **Disconnect** then
+  **Connect Google** to move them to the least-privilege scopes. Update the scopes on the OAuth consent screen.
+- Approvals for `remember_fact` and (if enabled) the code interpreter now appear in the dashboard.
+- Documents uploaded earlier are stored as one record each; re-upload long PDFs to get chunked, searchable memory.

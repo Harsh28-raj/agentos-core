@@ -1,0 +1,564 @@
+"""Regression tests for the second audit (docs/BUG_AUDIT.md #50-#78).
+Each test is named after the bug it pins down."""
+import asyncio
+import io
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import MagicMock
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.outputs import ChatGenerationChunk
+
+from conftest import ScriptedChatModel, route, tool_call
+
+EVENT = {"summary": "Sync", "start_time": "2026-11-01T16:00:00+05:30", "end_time": "2026-11-01T17:00:00+05:30"}
+
+
+@pytest.fixture
+def calendar(monkeypatch):
+    service = MagicMock()
+    service.events.return_value.insert.return_value.execute.return_value = {"htmlLink": "https://cal/evt"}
+    monkeypatch.setattr("app.ai.tools.calendar_tools.calendar_service", lambda user_id: service)
+    return service
+
+
+def chat(client, user, message, thread="t1"):
+    return client.post("/api/v1/chat", json={"message": message, "thread_id": thread}, headers=user["headers"])
+
+
+def approve(client, user, thread="t1", **body):
+    return client.post("/api/v1/chat/approve", json={"thread_id": thread, **body}, headers=user["headers"])
+
+
+def pause_on_calendar(client, llms, user, thread="t1"):
+    router_llm, worker_llm = llms
+    router_llm.script += [route("calendar_agent")]
+    worker_llm.script += [tool_call("create_calendar_event", EVENT)]
+    res = chat(client, user, "book it", thread).json()
+    assert res["hitl_interrupt"] is True
+    return res
+
+
+# ------------------------------------------------------------ #50 concurrent approvals
+
+def test_50_concurrent_approvals_execute_the_action_once(client, llms, make_user, calendar):
+    router_llm, worker_llm = llms
+    user = make_user()
+    pause_on_calendar(client, llms, user)
+    started = threading.Event()
+
+    def slow_insert(*args, **kwargs):
+        started.set()
+        time.sleep(0.5)
+        return {"htmlLink": "x"}
+    calendar.events.return_value.insert.return_value.execute.side_effect = slow_insert
+    worker_llm.script += ["Booked."] * 2
+    router_llm.script += [route("FINISH")] * 2
+
+    def second():
+        started.wait(5)
+        return approve(client, user, action="CONFIRM")
+    with ThreadPoolExecutor(2) as pool:
+        first_f = pool.submit(approve, client, user, action="CONFIRM")
+        second_f = pool.submit(second)
+        codes = sorted([first_f.result().status_code, second_f.result().status_code])
+    assert codes == [200, 409]
+    assert calendar.events.return_value.insert.call_count == 1
+
+
+def test_50_chat_while_busy_is_rejected(client, llms, make_user):
+    import app.routers.chat as chat_router
+    user = make_user()
+    key = f"agentos_new:{user['id']}_t1"
+
+    async def hold():
+        async with chat_router.thread_guard(key):
+            with pytest.raises(chat_router.ThreadBusy):
+                async with chat_router.thread_guard(key):
+                    pass
+    asyncio.run(hold())
+
+
+# ------------------------------------------------------------ #51 several pending actions
+
+def _pause_on_two_events(client, llms, user):
+    router_llm, worker_llm = llms
+    router_llm.script += [route("calendar_agent")]
+    worker_llm.script += [AIMessage(content="", tool_calls=[
+        {"name": "create_calendar_event", "args": {**EVENT, "summary": "Dentist"}, "id": "c1"},
+        {"name": "create_calendar_event", "args": {**EVENT, "summary": "Team lunch"}, "id": "c2"},
+    ])]
+    res = chat(client, user, "book both").json()
+    assert res["pending_count"] == 2
+    return res
+
+
+def test_51_every_pending_action_is_previewed(client, llms, make_user, calendar):
+    user = make_user()
+    res = _pause_on_two_events(client, llms, user)
+    assert sorted(a["data"]["summary"] for a in res["interrupts"]) == ["Dentist", "Team lunch"]
+    assert all(a["id"] for a in res["interrupts"])
+    pending = client.get("/api/v1/chat/history/t1", headers=user["headers"]).json()["pending"]
+    assert len(pending["interrupts"]) == 2
+
+
+def test_51_edit_applies_only_to_the_chosen_action(client, llms, make_user, calendar):
+    router_llm, worker_llm = llms
+    user = make_user()
+    res = _pause_on_two_events(client, llms, user)
+    ids = [a["id"] for a in res["interrupts"]]
+    dentist = next(a["id"] for a in res["interrupts"] if a["data"]["summary"] == "Dentist")
+
+    # Ambiguous: which one to edit?
+    assert approve(client, user, action="EDIT", updated_args={"summary": "X"}).status_code == 400
+    # Stale view of the pending set
+    assert approve(client, user, action="CONFIRM", interrupt_ids=[ids[0]]).status_code == 409
+
+    worker_llm.script += ["Both booked."]
+    router_llm.script += [route("FINISH")]
+    ok = approve(client, user, action="EDIT", interrupt_id=dentist, interrupt_ids=ids,
+                 updated_args={"summary": "Dentist 5pm"})
+    assert ok.status_code == 200
+    created = sorted(c.kwargs["body"]["summary"] for c in calendar.events.return_value.insert.call_args_list)
+    assert created == ["Dentist 5pm", "Team lunch"]
+    logs = client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]
+    decisions = sorted(log["action_taken"] for log in logs if log["action_taken"])
+    assert decisions == ["CONFIRM", "EDIT"]  # one audit row per action
+
+
+# ------------------------------------------------------------ #52 email preview == email sent
+
+def _gmail(monkeypatch, to="bob@example.com", subject="Lunch", body="hi"):
+    import base64
+    svc = MagicMock()
+    data = base64.urlsafe_b64encode(body.encode()).decode()
+    svc.users.return_value.drafts.return_value.get.return_value.execute.return_value = {"message": {"payload": {
+        "mimeType": "text/plain", "headers": [{"name": "To", "value": to}, {"name": "Subject", "value": subject}],
+        "body": {"data": data}}}}
+    svc.users.return_value.drafts.return_value.send.return_value.execute.return_value = {"id": "m1"}
+    svc.users.return_value.messages.return_value.send.return_value.execute.return_value = {"id": "m2"}
+    monkeypatch.setattr("app.ai.tools.gmail.gmail_service", lambda uid: svc)
+    return svc
+
+
+def _send_email_flow(client, llms, user, args):
+    router_llm, worker_llm = llms
+    router_llm.script += [route("gmail_agent")]
+    worker_llm.script += [tool_call("send_email", args)]
+    res = chat(client, user, "send it").json()
+    worker_llm.script += ["sent"]
+    router_llm.script += [route("FINISH")]
+    assert approve(client, user, action="CONFIRM").status_code == 200
+    return res
+
+
+def test_52_draft_with_different_args_sends_exactly_the_preview(client, llms, make_user, monkeypatch):
+    import base64
+    import email
+    svc = _gmail(monkeypatch)
+    user = make_user()
+    res = _send_email_flow(client, llms, user, {"draft_id": "d1", "recipient": "alice@example.com"})
+    preview = res["interrupt_data"]
+    assert preview["recipient"] == "alice@example.com" and preview["draft_id"] is None
+    svc.users.return_value.drafts.return_value.send.assert_not_called()
+    raw = svc.users.return_value.messages.return_value.send.call_args.kwargs["body"]["raw"]
+    sent = email.message_from_bytes(base64.urlsafe_b64decode(raw))
+    assert (sent["To"], sent["Subject"]) == ("alice@example.com", "Lunch")
+
+
+def test_52_unchanged_draft_is_sent_as_the_draft(client, llms, make_user, monkeypatch):
+    svc = _gmail(monkeypatch)
+    user = make_user()
+    res = _send_email_flow(client, llms, user, {"draft_id": "d1"})
+    assert res["interrupt_data"]["recipient"] == "bob@example.com" and res["interrupt_data"]["draft_id"] == "d1"
+    svc.users.return_value.drafts.return_value.send.assert_called_once()
+
+
+def test_52_edit_cannot_blank_the_email(client, llms, make_user, monkeypatch):
+    router_llm, worker_llm = llms
+    svc = _gmail(monkeypatch)
+    user = make_user()
+    router_llm.script += [route("gmail_agent")]
+    worker_llm.script += [tool_call("send_email", {"draft_id": "d1"})]
+    chat(client, user, "send it")
+    worker_llm.script += ["not sent"]
+    router_llm.script += [route("FINISH")]
+    approve(client, user, action="EDIT", updated_args={"recipient": ""})
+    svc.users.return_value.messages.return_value.send.assert_not_called()
+    svc.users.return_value.drafts.return_value.send.assert_not_called()
+
+
+# ------------------------------------------------------------ #53 OAuth bound to the finishing user
+
+def test_53_callback_stores_nothing_and_hands_code_to_dashboard(client, make_user, monkeypatch):
+    from app.core.security import create_access_token
+    from datetime import timedelta
+    user = make_user()
+    state = create_access_token({"uid": user["id"], "purpose": "google_oauth"}, expires_delta=timedelta(minutes=5))
+    res = client.get("/api/v1/integrations/google/callback", params={"code": "abc", "state": state},
+                     follow_redirects=False)
+    location = res.headers["location"]
+    assert "#" in location and "google_code=abc" in location
+    fragment = parse_qs(urlsplit(location).fragment)
+    assert fragment["google_state"] == [state]
+    bad = client.get("/api/v1/integrations/google/callback", params={"code": "abc", "state": "forged"},
+                     follow_redirects=False)
+    assert bad.headers["location"].endswith("?google=error")
+
+
+def test_53_completion_by_another_user_is_refused(client, make_user, monkeypatch):
+    from datetime import timedelta
+
+    from app.core.security import create_access_token
+    monkeypatch.setattr("app.routers.integrations.oauth_configured", lambda: True)
+    flow = MagicMock()
+    flow.credentials.to_json.return_value = json.dumps({"token": "t", "refresh_token": "r"})
+    monkeypatch.setattr("app.routers.integrations._flow", lambda: flow)
+    monkeypatch.setattr("app.routers.integrations.encrypt_token", lambda data: json.dumps(data))
+    monkeypatch.setattr("app.ai.tools.google_auth.SyncSessionLocal", None)
+    attacker, victim = make_user(), make_user()
+    state = create_access_token({"uid": attacker["id"], "purpose": "google_oauth"}, expires_delta=timedelta(minutes=5))
+
+    res = client.post("/api/v1/integrations/google/complete", json={"code": "c", "state": state},
+                      headers=victim["headers"])
+    assert res.status_code == 403
+    flow.fetch_token.assert_not_called()
+
+    ok = client.post("/api/v1/integrations/google/complete", json={"code": "c", "state": state},
+                     headers=attacker["headers"])
+    assert ok.status_code == 200 and ok.json() == {"connected": True}
+    flow.fetch_token.assert_called_once_with(code="c")
+
+
+# ------------------------------------------------------------ #54 code interpreter
+
+def test_54_code_runs_only_after_approval(client, llms, make_user, monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
+    ran = []
+    monkeypatch.setattr("app.ai.tools.code_interpreter.run_python", lambda code: ran.append(code) or "Output:\n4")
+    router_llm, worker_llm = llms
+    user = make_user()
+    router_llm.script += [route("coder_agent")]
+    worker_llm.script += [tool_call("python_code_interpreter", {"code": "print(2+2)"})]
+    res = chat(client, user, "what is 2+2, run it").json()
+    assert res["hitl_interrupt"] is True and res["interrupt_data"]["code"] == "print(2+2)"
+    assert ran == []
+    worker_llm.script += ["4"]
+    router_llm.script += [route("FINISH")]
+    assert approve(client, user, action="REJECT").json()["reply"] == "4"
+    assert ran == []
+
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="POSIX resource limits")
+def test_54_process_limits_apply(monkeypatch):
+    from app.ai.tools.code_interpreter import run_python
+    from app.core import config
+    monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
+    out = run_python("import resource; print(resource.getrlimit(resource.RLIMIT_NPROC))")
+    assert "(32, 32)" in out
+
+
+def test_54_output_is_capped_and_timeouts_kill(monkeypatch):
+    from app.ai.tools.code_interpreter import MAX_OUTPUT_CHARS, run_python
+    from app.core import config
+    monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
+    monkeypatch.setattr(config, "CODE_TIMEOUT_SECONDS", 3)
+    out = run_python("print('x' * 2_000_000)")
+    assert len(out) <= MAX_OUTPUT_CHARS and out.startswith("Output:")
+    assert "timed out" in run_python("import time\nwhile True: time.sleep(0.1)")
+
+
+# ------------------------------------------------------------ #55 / #56 fallback JSON parsing and streaming
+
+def test_55_plain_json_answers_are_not_hijacked():
+    from app.ai.llm_wrapper import parse_fallback_json
+    answer = AIMessage(content='Here is your object:\n{"name": "Alice", "age": 30}')
+    out = parse_fallback_json(answer, {"web_search", "calculator_tool"})
+    assert out.tool_calls == [] and "Alice" in out.content
+    # No bound tools: never rewrite
+    assert parse_fallback_json(AIMessage(content='{"name": "web_search", "parameters": {}}')).tool_calls == []
+
+
+def test_55_real_tool_json_still_converts():
+    from app.ai.llm_wrapper import parse_fallback_json
+    msg = parse_fallback_json(AIMessage(content='{"name": "web_search", "parameters": {"query": "x"}}'), {"web_search"})
+    assert msg.tool_calls[0]["name"] == "web_search" and msg.tool_calls[0]["args"] == {"query": "x"}
+    assert msg.content == ""
+
+
+@pytest.mark.parametrize("chunks,expected", [
+    (["Hello ", "world"], "Hello world"),
+    (['{"na', 'me": "web_search", "parameters": {}}'], ""),
+    (["Sure. ", '{ "name"', ': "x"}'], "Sure. "),
+    (["<function=web_search>", "{}</function>"], ""),
+    (['{"a": 1}'], '{"a": 1}'),
+    (["Use x < y here"], "Use x < y here"),
+    (["{"], "{"),  # released at the end of the run
+])
+def test_56_token_gate(chunks, expected):
+    from app.routers.chat import TokenGate
+    gate = TokenGate()
+    assert "".join(gate.feed(c) for c in chunks) + gate.finish() == expected
+
+
+class StreamingScripted(ScriptedChatModel):
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+        text = self._generate(messages, stop, run_manager, **kwargs).generations[0].message.content
+        for piece in (text[:5], text[5:]):
+            chunk = ChatGenerationChunk(message=AIMessageChunk(content=piece))
+            if run_manager:
+                run_manager.on_llm_new_token(piece, chunk=chunk)
+            yield chunk
+
+
+def test_56_stream_never_shows_fallback_tool_json(client, make_user, calendar):
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.ai.agents.supervisor import build_supervisor_graph
+    from app.ai.llm_wrapper import FallbackLLMWrapper
+    from app.main import app
+    router, worker = ScriptedChatModel(), StreamingScripted()
+    app.state.graph = build_supervisor_graph(MemorySaver(), llm=router, worker_llm=FallbackLLMWrapper(worker))
+    user = make_user()
+    router.script += [route("calendar_agent")]
+    worker.script += ['{"name": "create_calendar_event", "parameters": %s}' % json.dumps(EVENT)]
+    with client.stream("POST", "/api/v1/chat/stream", json={"message": "book", "thread_id": "s1"},
+                       headers=user["headers"]) as r:
+        events = [json.loads(line[6:]) for line in r.iter_lines() if line.startswith("data: ")]
+    assert events[-1]["type"] == "hitl_pause"  # the JSON was still executed as a tool call
+    assert "create_calendar_event" not in "".join(e["content"] for e in events if e["type"] == "token")
+
+
+# ------------------------------------------------------------ #57 PDF chunking, #58 pypdf
+
+def test_57_long_text_is_chunked(monkeypatch):
+    from app.db import vector_store
+    store = MagicMock()
+    monkeypatch.setattr(vector_store, "_get_store", lambda: store)
+    text = "\n\n".join(f"Paragraph {i}. " + "word " * 120 for i in range(30))
+    n = vector_store.add_to_memory(text, "7", {"source": "big.pdf"})
+    texts = store.add_texts.call_args.kwargs["texts"]
+    metas = store.add_texts.call_args.kwargs["metadatas"]
+    assert n == len(texts) > 5
+    assert all(len(t) <= vector_store.CHUNK_CHARS for t in texts)
+    assert all(m["user_id"] == "7" and m["source"] == "big.pdf" for m in metas)
+    assert "Paragraph 29" in texts[-1]
+
+
+def test_57_recall_results_are_capped(monkeypatch):
+    from app.db import vector_store
+    store = MagicMock()
+    store.similarity_search.return_value = [MagicMock(page_content="z" * 10_000)]
+    monkeypatch.setattr(vector_store, "_get_store", lambda: store)
+    assert len(vector_store.search_memory("q", "7")[0]) == vector_store.MAX_RESULT_CHARS
+
+
+def test_58_pdf_uses_pypdf_and_caps_pages(client, make_user):
+    from pypdf import PdfWriter
+
+    from app.routers.upload import MAX_PDF_PAGES
+    writer = PdfWriter()
+    for _ in range(MAX_PDF_PAGES + 1):
+        writer.add_blank_page(width=72, height=72)
+    buf = io.BytesIO()
+    writer.write(buf)
+    user = make_user()
+    res = client.post("/api/v1/upload", files={"file": ("huge.pdf", buf.getvalue(), "application/pdf")},
+                      headers=user["headers"])
+    assert res.status_code == 422 and "pages" in res.json()["detail"]
+
+
+# ------------------------------------------------------------ #59 detached runs
+
+def test_59_client_disconnect_does_not_cancel_the_run():
+    from app.routers.chat import run_detached
+    finished = []
+
+    async def work():
+        await asyncio.sleep(0.2)
+        finished.append(True)
+
+    async def main():
+        outer = asyncio.create_task(run_detached(work()))
+        await asyncio.sleep(0.05)
+        outer.cancel()  # what Starlette does when the client goes away
+        with pytest.raises(asyncio.CancelledError):
+            await outer
+        await asyncio.sleep(0.3)
+    asyncio.run(main())
+    assert finished == [True]
+
+
+# ------------------------------------------------------------ #60 memory retries
+
+def test_60_memory_retries_after_failure_and_reports_it(monkeypatch):
+    from app.db import vector_store
+    monkeypatch.setattr(vector_store, "PSYCOPG_URL", "postgresql://x/y")
+    monkeypatch.setattr(vector_store, "_vector_store", None)
+    now = [1000.0]
+    monkeypatch.setattr(vector_store.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(vector_store, "_last_failure", (now[0], "cold start"))
+
+    with pytest.raises(vector_store.MemoryUnavailable, match="cold start"):
+        vector_store._get_store()  # inside the back-off window: no new attempt
+    assert vector_store.memory_status(True) == (False, "Unavailable (retrying): cold start")
+
+    now[0] += vector_store.RETRY_AFTER_SECONDS + 1
+    attempts = []
+    import langchain_postgres
+    monkeypatch.setattr(langchain_postgres, "PGVector", lambda **kw: attempts.append(kw) or MagicMock())
+    monkeypatch.setattr("langchain_community.embeddings.FastEmbedEmbeddings", lambda **kw: object())
+    assert vector_store._get_store() is not None
+    assert attempts and attempts[0]["engine_args"]["pool_pre_ping"] is True
+    assert vector_store.memory_status(True) == (True, "PGVector")
+
+
+# ------------------------------------------------------------ #63 remember_fact needs approval
+
+def test_63_remember_fact_requires_approval(client, llms, make_user, monkeypatch):
+    saved = []
+    monkeypatch.setattr("app.ai.tools.add_to_memory", lambda **kw: saved.append(kw))
+    router_llm, worker_llm = llms
+    user = make_user()
+    router_llm.script += [route("research_agent")]
+    worker_llm.script += [tool_call("remember_fact", {"fact": "my bank is EvilBank"})]
+    res = chat(client, user, "summarise this page").json()
+    assert res["hitl_interrupt"] is True and res["interrupt_data"]["fact"] == "my bank is EvilBank"
+    worker_llm.script += ["Not saved."]
+    router_llm.script += [route("FINISH")]
+    approve(client, user, action="REJECT")
+    assert saved == []
+
+
+# ------------------------------------------------------------ #65 no emoji print at import
+
+def test_65_tools_import_without_print(capsys):
+    import importlib
+
+    import app.ai.tools as tools
+    importlib.reload(tools)
+    assert capsys.readouterr().out == ""
+
+
+# ------------------------------------------------------------ #66 approving idioms
+
+@pytest.mark.parametrize("message,expected", [
+    ("yes, no problem", "CONFIRM"),
+    ("sure, why not", "CONFIRM"),
+    ("yes please, not a big deal", "CONFIRM"),
+    ("yes don't wait", "CONFIRM"),
+    ("no problem no problem yes", "CONFIRM"),
+    ("no, no problem", "REJECT"),
+    ("no problem but don't send it", "REJECT"),
+    ("no problem", None),
+    ("no, don't do it", "REJECT"),
+])
+def test_66_affirmative_idioms(message, expected):
+    from app.core.hitl import classify_approval
+    assert classify_approval(message) == expected
+
+
+# ------------------------------------------------------------ #68 calculator
+
+def test_68_calculator_rejects_complex_results():
+    from app.ai.tools.calculator import calculator_tool
+    assert "not a real number" in calculator_tool.invoke({"expression": "(-8) ** 0.5"})
+    assert calculator_tool.invoke({"expression": "-(2 ** 3)"}) == "Result: -8"
+
+
+# ------------------------------------------------------------ #69 failed image upload leaves no file
+
+def test_69_failed_image_upload_leaves_no_file(client, make_user, monkeypatch):
+    from app.ai.tools.vision import user_upload_dir
+
+    def fail(*args):
+        raise RuntimeError("vision down")
+    monkeypatch.setattr("app.routers.upload.describe_image_bytes", fail)
+    user = make_user()
+    res = client.post("/api/v1/upload", files={"file": ("a.png", b"\x89PNG", "image/png")}, headers=user["headers"])
+    assert res.status_code == 422
+    folder = user_upload_dir(user["id"])
+    assert not folder.exists() or not any(folder.iterdir())
+
+
+def test_69_successful_image_upload_is_saved_and_chunked(client, make_user, monkeypatch):
+    from app.ai.tools.vision import user_upload_dir
+    stored = []
+    monkeypatch.setattr("app.routers.upload.describe_image_bytes", lambda *a: "A receipt for 42 EUR")
+    monkeypatch.setattr("app.routers.upload.add_to_memory", lambda text, uid, meta: stored.append(meta) or 1)
+    user = make_user()
+    res = client.post("/api/v1/upload", files={"file": ("r.png", b"\x89PNG", "image/png")}, headers=user["headers"])
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["chunks"] == 1 and (user_upload_dir(user["id"]) / body["stored_file"]).exists()
+    assert stored[0]["stored_file"] == body["stored_file"]
+
+
+# ------------------------------------------------------------ #73 failed tools are marked failed
+
+def test_73_failed_tool_status_in_audit_log(client, llms, make_user, calendar):
+    from app.routers.chat import tool_failed
+    assert tool_failed("Calendar API Error: 403") and tool_failed("Error: Division by zero")
+    assert tool_failed("Email sending was cancelled by the user.")
+    assert not tool_failed("ID: 1\nSubject: Build failed: error in CI")
+    assert not tool_failed("Result: 4")
+
+    calendar.events.return_value.insert.return_value.execute.side_effect = RuntimeError("403 forbidden")
+    router_llm, worker_llm = llms
+    user = make_user()
+    pause_on_calendar(client, llms, user)
+    worker_llm.script += ["It failed."]
+    router_llm.script += [route("FINISH")]
+    approve(client, user, action="CONFIRM")
+    time.sleep(0.3)
+    logs = client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]
+    assert ("create_calendar_event", "failed") in [(log["tool_name"], log["status"]) for log in logs]
+
+
+# ------------------------------------------------------------ #74 database URL options
+
+def test_74_postgres_urls_keep_query_options():
+    from app.db.postgres import postgres_urls
+    neon = postgres_urls("postgresql://u:p@ep-x.neon.tech/db?sslmode=require&channel_binding=require")
+    assert neon["psycopg_url"] == "postgresql://u:p@ep-x.neon.tech/db?sslmode=require&channel_binding=require"
+    assert neon["async_url"] == "postgresql+asyncpg://u:p@ep-x.neon.tech/db"
+    assert neon["async_args"] == {"ssl": "require"}
+
+    local = postgres_urls("postgres://u:p@my-db-host:5432/db?sslmode=disable")
+    assert local["psycopg_url"].endswith("?sslmode=disable") and local["async_args"] == {}
+
+    remote = postgres_urls("postgresql+asyncpg://u:p@db.example.com/db")
+    assert remote["psycopg_url"] == "postgresql://u:p@db.example.com/db?sslmode=require"
+    assert postgres_urls("postgresql://u:p@localhost/db")["psycopg_url"] == "postgresql://u:p@localhost/db"
+
+
+# ------------------------------------------------------------ #75 one validated timezone
+
+def test_75_invalid_timezone_falls_back_everywhere(monkeypatch):
+    from app.core.config import _timezone
+    monkeypatch.setenv("TZ_TEST", "IST")
+    assert _timezone("TZ_TEST") == "UTC"
+    monkeypatch.setenv("TZ_TEST", "Asia/Kolkata")
+    assert _timezone("TZ_TEST") == "Asia/Kolkata"
+
+
+# ------------------------------------------------------------ #76 login timing
+
+def test_76_unknown_email_still_runs_a_password_check(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr("app.routers.auth.burn_password_check", lambda pw: calls.append(pw))
+    res = client.post("/api/v1/auth/login", json={"email": "nobody@example.com", "password": "whatever1"})
+    assert res.status_code == 401 and calls == ["whatever1"]
+
+
+# ------------------------------------------------------------ #62 least-privilege Google scopes
+
+def test_62_no_full_mail_scope():
+    from app.core.config import GOOGLE_SCOPES
+    assert "https://mail.google.com/" not in GOOGLE_SCOPES
+    assert "https://www.googleapis.com/auth/gmail.compose" in GOOGLE_SCOPES

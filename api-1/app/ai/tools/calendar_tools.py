@@ -78,7 +78,9 @@ def create_calendar_event(
     attendees = edits.get("attendees", attendees) or []
     if isinstance(attendees, str):
         attendees = [a.strip() for a in attendees.split(",") if a.strip()]
-    description = edits.get("description", description)
+    description = edits.get("description", description) or ""
+    if not (str(summary).strip() and str(start_time).strip() and str(end_time).strip()):
+        return "Error: the event needs a title, a start time and an end time. Nothing was created."
 
     try:
         service = calendar_service(user_id_from(config))

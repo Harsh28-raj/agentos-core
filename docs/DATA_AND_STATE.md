@@ -8,7 +8,7 @@
 | Conversation + paused approvals | LangGraph checkpointer (Postgres tables created by `AsyncPostgresSaver.setup()`) | thread key `agentos_new:<user_id>_<thread_id>` |
 | Audit trail (tool calls, approvals) | Postgres `episodic_logs` | `thread_id` column = the same thread key |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
-| Long-term memory (facts, uploaded docs) | pgvector collection `agent_memory` (langchain-postgres tables) | metadata `user_id`; every search filters on it |
+| Long-term memory (facts, uploaded docs) | pgvector collection `agent_memory` (langchain-postgres tables), text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
 | Uploaded images | Local disk `UPLOAD_DIR/<user_id>/<uuid>.<ext>` | per user folder |
 | Frontend session | `localStorage`: `access_token`, `theme`, `agentos_thread_<user_id>` | per browser |
 
@@ -33,6 +33,10 @@ for the HITL columns. Timestamps are naive UTC (`created_at + 'Z'` when displayi
 - **Redis**: `AsyncRedisSaver` — needs **Redis Stack** (RediSearch/RedisJSON). Plain Redis fails `FT.INFO` and falls back to memory.
 - **Memory**: development only; everything is lost on restart. Logged as a warning.
 - If the chosen store is unreachable at startup the app logs an error and falls back to memory (it does not crash).
+- The checkpoint pool checks each connection before use and retires idle ones (`max_idle=240`), so connections
+  closed by Neon while idle do not fail the next chat. The pgvector engine uses `pool_pre_ping`.
+- Long-term memory: if the vector store fails to start (e.g. database cold start), it is retried after 60 s instead of
+  staying off until restart; `/system/status` shows it OFFLINE meanwhile.
 
 ## Thread model
 

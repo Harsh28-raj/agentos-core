@@ -53,6 +53,18 @@ def get_password_hash(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
+_dummy_hash: str | None = None
+
+
+def burn_password_check(plain_password: str) -> None:
+    """Runs one bcrypt check against a throw-away hash so a login for an unknown email takes
+    as long as one with a wrong password (otherwise response time reveals which emails exist)."""
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = get_password_hash(secrets.token_urlsafe(16))
+    verify_password(plain_password, _dummy_hash)
+
+
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS))

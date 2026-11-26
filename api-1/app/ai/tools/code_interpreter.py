@@ -1,62 +1,115 @@
 """Python code interpreter tool.
 
 SECURITY: this runs model-written code on the API server. It is disabled unless
-ENABLE_CODE_INTERPRETER=true. When enabled, the child process gets no secrets in its
-environment, an isolated interpreter (-I), a throw-away working directory, and CPU,
-memory, file-size and process limits. That reduces the blast radius but it is NOT a
-real sandbox (no network or filesystem isolation) - see docs/SECURITY.md.
+ENABLE_CODE_INTERPRETER=true. When enabled:
+  - every run pauses for human approval with the exact code (interrupt), because a prompt
+    injected through an email or web page could otherwise get code executed;
+  - the child gets no secrets in its environment, an isolated interpreter (-I) and a
+    throw-away working directory;
+  - on POSIX it gets CPU, memory, file-size and process-count limits, set by a bootstrap
+    inside the child (no preexec_fn, which is unsafe in a threaded server), and the whole
+    process group is killed on timeout;
+  - stdout/stderr go to files capped by the file-size limit, never to unbounded pipes.
+That reduces the blast radius but it is NOT a real sandbox (no network or filesystem
+isolation) - see docs/SECURITY.md.
 """
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 
 from langchain_core.tools import tool
+from langgraph.types import interrupt
 
 from app.core import config
+from app.core.hitl import resolve_approval
 
 MAX_OUTPUT_CHARS = 4000
-_SAFE_ENV = {"PATH": "/usr/bin:/bin", "PYTHONIOENCODING": "utf-8", "HOME": "/tmp", "LANG": "C.UTF-8"}
+MAX_CODE_CHARS = 20_000
+MEMORY_LIMIT_BYTES = 512 * 1024 * 1024
+FILE_LIMIT_BYTES = 10 * 1024 * 1024
+MAX_PROCESSES = 32
+
+# Applies the limits inside the child, then runs the user's script as __main__.
+_BOOTSTRAP = """
+import resource, runpy, sys
+cpu, mem, fsize, nproc = (int(v) for v in sys.argv[2:6])
+for res, value in ((resource.RLIMIT_CPU, cpu), (resource.RLIMIT_AS, mem),
+                   (resource.RLIMIT_FSIZE, fsize), (resource.RLIMIT_NPROC, nproc)):
+    resource.setrlimit(res, (value, value))
+script = sys.argv[1]
+sys.argv = [script]
+runpy.run_path(script, run_name="__main__")
+"""
 
 
-def _limit_resources():  # runs in the child before exec (POSIX only)
-    import resource
-    cpu = config.CODE_TIMEOUT_SECONDS
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu))
-    resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024, 512 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (10 * 1024 * 1024, 10 * 1024 * 1024))
-    os.setsid()
+def _safe_env() -> dict:
+    env = {"PYTHONIOENCODING": "utf-8", "LANG": "C.UTF-8"}
+    if os.name == "nt":
+        # Windows Python cannot even start without SYSTEMROOT
+        for key in ("SYSTEMROOT", "WINDIR", "TEMP", "TMP"):
+            if os.environ.get(key):
+                env[key] = os.environ[key]
+        env["PATH"] = os.environ.get("SYSTEMROOT", r"C:\Windows")
+    else:
+        env.update({"PATH": "/usr/bin:/bin", "HOME": "/tmp"})
+    return env
+
+
+def _command(script: str) -> list[str]:
+    if os.name == "posix":
+        limits = [config.CODE_TIMEOUT_SECONDS, MEMORY_LIMIT_BYTES, FILE_LIMIT_BYTES, MAX_PROCESSES]
+        return [sys.executable, "-I", "-c", _BOOTSTRAP, script, *map(str, limits)]
+    return [sys.executable, "-I", script]
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)  # the child and anything it spawned
+        else:
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    proc.wait()
+
+
+def _read(path: str) -> str:
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        return f.read(MAX_OUTPUT_CHARS + 1)
 
 
 def run_python(code: str) -> str:
+    """Executes already-approved code. Callers must have obtained human approval."""
     if not config.ENABLE_CODE_INTERPRETER:
         return ("The code interpreter is disabled on this server (ENABLE_CODE_INTERPRETER is off). "
                 "Explain the solution or compute it step by step instead.")
     with tempfile.TemporaryDirectory(prefix="agentos_code_") as workdir:
         script = os.path.join(workdir, "main.py")
+        out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
         with open(script, "w", encoding="utf-8") as f:
             f.write(code)
         try:
-            result = subprocess.run(
-                [sys.executable, "-I", script],
-                capture_output=True,
-                text=True,
-                timeout=config.CODE_TIMEOUT_SECONDS,
-                cwd=workdir,
-                env=_SAFE_ENV,
-                stdin=subprocess.DEVNULL,
-                preexec_fn=_limit_resources if os.name == "posix" else None,
-            )
-        except subprocess.TimeoutExpired:
-            return f"Error: Code execution timed out after {config.CODE_TIMEOUT_SECONDS} seconds."
+            with open(out_path, "wb") as out, open(err_path, "wb") as err:
+                proc = subprocess.Popen(
+                    _command(script), cwd=workdir, env=_safe_env(), stdin=subprocess.DEVNULL,
+                    stdout=out, stderr=err, start_new_session=(os.name == "posix"),
+                )
+                try:
+                    proc.wait(timeout=config.CODE_TIMEOUT_SECONDS)
+                except subprocess.TimeoutExpired:
+                    _kill(proc)
+                    return f"Error: Code execution timed out after {config.CODE_TIMEOUT_SECONDS} seconds."
+            stdout, stderr = _read(out_path), _read(err_path)
         except Exception as e:
             return f"Error executing code: {e}"
 
     output = ""
-    if result.stdout:
-        output += f"Output:\n{result.stdout}\n"
-    if result.stderr:
-        output += f"Error:\n{result.stderr}\n"
+    if stdout:
+        output += f"Output:\n{stdout}\n"
+    if stderr:
+        output += f"Error:\n{stderr}\n"
     output = output or "Code executed successfully with no output."
     return output[:MAX_OUTPUT_CHARS]
 
@@ -64,5 +117,18 @@ def run_python(code: str) -> str:
 @tool
 def python_code_interpreter(code: str) -> str:
     """Executes the given Python code snippet and returns its output (stdout/stderr).
-    Useful for math, data processing, and logical reasoning. Print the values you need."""
-    return run_python(code)
+    Useful for math, data processing, and logical reasoning. Print the values you need.
+    Requires human approval of the exact code before it runs."""
+    if not config.ENABLE_CODE_INTERPRETER:
+        return run_python(code)
+    if len(code) > MAX_CODE_CHARS:
+        return f"Error: code is longer than {MAX_CODE_CHARS} characters."
+    approved, edits = resolve_approval(interrupt({
+        "message": "Awaiting approval to run Python code on the server",
+        "tool": "python_code_interpreter",
+        "action": "run_code",
+        "code": code,
+    }))
+    if not approved:
+        return "Running the code was cancelled by the user."
+    return run_python(str(edits.get("code") or code))

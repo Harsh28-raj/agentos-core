@@ -1,9 +1,13 @@
 """Central configuration. Every environment variable the backend reads is defined here."""
+import logging
 import os
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from dotenv import load_dotenv
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -18,6 +22,18 @@ def _int(name: str, default: int) -> int:
         return int(os.getenv(name, default))
     except (TypeError, ValueError):
         return default
+
+
+def _timezone(name: str, default: str = "UTC") -> str:
+    """Validated IANA zone name. The prompt clock and Google Calendar must use the same zone,
+    so an invalid value falls back to UTC everywhere instead of only in the prompt."""
+    value = (os.getenv(name) or default).strip()
+    try:
+        ZoneInfo(value)
+        return value
+    except (ZoneInfoNotFoundError, ValueError):
+        logger.warning(f"{name}={value!r} is not a valid IANA timezone; using UTC.")
+        return "UTC"
 
 
 # --- LLM ---
@@ -45,7 +61,7 @@ CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if 
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 # --- Agent behaviour ---
-DEFAULT_TIMEZONE = os.getenv("DEFAULT_TIMEZONE", "UTC")
+DEFAULT_TIMEZONE = _timezone("DEFAULT_TIMEZONE")
 CONTEXT_WINDOW_MESSAGES = _int("CONTEXT_WINDOW_MESSAGES", 12)
 MAX_AGENT_HOPS = _int("MAX_AGENT_HOPS", 3)
 RECURSION_LIMIT = _int("RECURSION_LIMIT", 25)
@@ -63,7 +79,11 @@ UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", Path(__file__).resolve().parents[2] / 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI")
+# Least privilege: read mail, create/send drafts and messages, see free/busy, manage events.
+# (The old full-access scope https://mail.google.com/ also allowed permanent deletion.)
 GOOGLE_SCOPES = [
-    "https://mail.google.com/",
-    "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.compose",
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/calendar.freebusy",
 ]

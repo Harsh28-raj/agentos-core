@@ -8,7 +8,7 @@ Template: `api-1/.env.example`.
 | Variable | Default | Required | Purpose |
 |---|---|:---:|---|
 | `GROQ_API_KEY` | — | ✅ | Groq inference. Without it the graph is not built and chat returns 503 |
-| `DATABASE_URL` (or `NEON_DATABASE_URL`) | — | ✅ prod | Postgres URL (any of `postgres://`, `postgresql://`, `+asyncpg`, `+psycopg`; query string ignored; SSL required unless host is localhost). `sqlite:///...` works for tests. Without it auth is unavailable |
+| `DATABASE_URL` (or `NEON_DATABASE_URL`) | — | ✅ prod | Postgres URL (any of `postgres://`, `postgresql://`, `+asyncpg`, `+psycopg`). Query options such as `sslmode` and `channel_binding` are honoured; without `sslmode`, SSL is required unless the host is local (`localhost`, `127.0.0.1`, `db`, `postgres`). `sqlite:///...` works for tests. Without it auth is unavailable |
 | `JWT_SECRET_KEY` | random per process | ✅ prod | JWT signing key (≥32 chars). If unset, every restart logs everyone out |
 | `ENCRYPTION_KEY` | — | ✅ for Google | Fernet key encrypting Google tokens (`Fernet.generate_key()`) |
 | `TAVILY_API_KEY` | — | | Web search; tool reports itself unavailable without it |
@@ -17,10 +17,10 @@ Template: `api-1/.env.example`.
 | `CHECKPOINTER` | `auto` | | `auto` \| `postgres` \| `redis` \| `memory` |
 | `REDIS_URL` | — | | Only for `CHECKPOINTER=redis` (needs Redis Stack) |
 | `CORS_ORIGINS` | `*` | | Comma-separated allowed origins, e.g. `https://app.vercel.app,http://localhost:5173`. Credentials are never allowed |
-| `FRONTEND_URL` | `http://localhost:5173` | for OAuth | Where the Google callback redirects (`/dashboard?google=...`) |
+| `FRONTEND_URL` | `http://localhost:5173` | for OAuth | Where the Google callback redirects (`/dashboard#google_code=…`, or `?google=error`); the dashboard then finishes the connection |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client |
 | `GOOGLE_REDIRECT_URI` | — | for Google | `https://<backend>/api/v1/integrations/google/callback` (must match Google console) |
-| `DEFAULT_TIMEZONE` | `UTC` | | IANA zone for "today/tomorrow", calendar events and free/busy (e.g. `Asia/Kolkata`) |
+| `DEFAULT_TIMEZONE` | `UTC` | | IANA zone for "today/tomorrow", calendar events and free/busy (e.g. `Asia/Kolkata`). An invalid name logs a warning and falls back to `UTC` everywhere |
 | `ENABLE_CODE_INTERPRETER` | `false` | | Let the coder agent run Python on the server. Read [SECURITY.md](SECURITY.md) first |
 | `CODE_TIMEOUT_SECONDS` | `15` | | Wall/CPU limit for interpreter runs |
 | `CONTEXT_WINDOW_MESSAGES` | `12` | | History messages sent to models (window always starts at a user message) |

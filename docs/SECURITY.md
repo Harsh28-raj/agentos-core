@@ -10,28 +10,40 @@
 - **Secrets**: only from environment variables. Google tokens are Fernet-encrypted at rest (`ENCRYPTION_KEY`).
   No hardcoded fallback JWT secret: an unset `JWT_SECRET_KEY` produces a random per-process key.
 - **CORS**: `CORS_ORIGINS` (default `*`) with `allow_credentials=False`; auth never uses cookies.
-- **OAuth state**: a 10-minute JWT `{uid, purpose: "google_oauth"}`; the callback rejects anything else.
+- **OAuth state**: a 10-minute JWT `{uid, purpose: "google_oauth"}`. The callback stores nothing; the signed-in
+  dashboard posts the code to `/integrations/google/complete`, which stores tokens only when the JWT user equals
+  `state.uid`. (Storing in the callback let an attacker send a victim their own consent link and receive the victim's
+  Google access.) The code travels in the URL fragment, which is not sent to servers or in `Referer`.
+- **Google scopes** are least-privilege: `gmail.readonly`, `gmail.compose`, `calendar.events`, `calendar.freebusy`
+  (no full-mailbox `https://mail.google.com/`, which also allows permanent deletion).
+- **Login timing**: an unknown email still runs one bcrypt check, so response time does not reveal registered emails.
 - **Input validation**: pydantic models (message ≤ 8000 chars, thread id regex, password 8–72 bytes),
   upload type and size checks, calculator exponent/magnitude caps, weather location URL-encoded.
 
 ## Human approval for side effects
 
-Sending email and creating calendar events always pause for approval (see [HITL.md](HITL.md)). Free-text
-answers are parsed conservatively (any negative word rejects, anything unclear re-asks). Every decision is audited.
+Sending email, creating calendar events, saving to long-term memory and running code always pause for approval
+(see [HITL.md](HITL.md)). The preview is exactly what will happen, every pending action is shown, and only one run
+per thread can execute at a time (no double execution from double clicks). Free-text answers are parsed
+conservatively (any negative word rejects, anything unclear re-asks). Every decision is audited.
 
 ## Prompt injection
 
 Emails, web results and memories are untrusted. Mitigations: email bodies are labelled untrusted in the tool
-result, the research/gmail prompts tell the model not to follow instructions in web pages, memories or emails, risky tools require human approval with a full preview (recipient/subject/body are shown even
-when sending a draft), and the code interpreter is off by default. This reduces but does not eliminate the risk —
+result, the research/gmail prompts tell the model not to follow instructions in web pages, memories or emails, risky tools require human approval with a full preview (what is shown is what is sent, also for drafts),
+`remember_fact` needs approval so injected text cannot be persisted into long-term memory, and the code interpreter
+is off by default and asks for approval of the exact code when on. This reduces but does not eliminate the risk —
 a manipulated agent can still *propose* a harmful email; the human approval is the real control.
 
 ## Code interpreter (`ENABLE_CODE_INTERPRETER`)
 
-**Off by default.** When enabled, model-written Python runs as a subprocess of the API server with:
-`python -I` (isolated mode), an environment containing only `PATH/HOME/LANG` (no API keys), a throw-away
-working directory, `RLIMIT_CPU` = timeout, 512 MB address space, 10 MB max file size, its own session, stdin closed,
-output truncated to 4000 chars.
+**Off by default.** When enabled, every run first pauses for human approval of the exact code (an email or web
+page could otherwise inject code). Approved code runs as a subprocess of the API server with:
+`python -I` (isolated mode), an environment containing only `PATH/HOME/LANG` (no API keys; `SYSTEMROOT` on Windows),
+a throw-away working directory, and on POSIX `RLIMIT_CPU` = timeout, 512 MB address space, 10 MB max file size,
+32 processes (set by a bootstrap inside the child — no thread-unsafe `preexec_fn`), its own process group which is
+killed as a whole on timeout, stdin closed. stdout/stderr go to files capped by the file-size limit (never unbounded
+pipes) and are truncated to 4000 chars.
 
 **It is not a sandbox**: the code can still use the network and read any file the server user can read
 (including `/proc/<pid>/environ` of the server process and a `.env` file on disk). Enable it only for trusted,
@@ -40,7 +52,8 @@ single-user deployments, or replace `run_python()` with an isolated runner (cont
 ## Uploads and vision
 
 `analyze_image` accepts only a bare file name and resolves it inside `UPLOAD_DIR/<user_id>/`; traversal and
-other extensions are rejected (tested). Uploads are limited to `MAX_UPLOAD_MB` and to PDF/PNG/JPG/WEBP.
+other extensions are rejected (tested). Uploads are limited to `MAX_UPLOAD_MB` and to PDF/PNG/JPG/WEBP; PDFs to
+300 pages and parsed with maintained `pypdf` (PyPDF2 had an infinite-loop CVE).
 
 ## Known gaps (not yet addressed)
 

@@ -17,14 +17,40 @@ export function ToolStatus() {
   })
 
   useEffect(() => {
-    chatService.googleStatus().then(setGoogle).catch(() => setGoogle(null))
     const params = new URLSearchParams(window.location.search)
-    if (params.has('google')) {
+    const fragment = new URLSearchParams(window.location.hash.slice(1))
+    const code = fragment.get('google_code')
+    const state = fragment.get('google_state')
+    if (params.has('google') || code) {
+      // Remove the one-time code from the address bar and history straight away
       params.delete('google')
       const query = params.toString()
       window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
     }
-  }, [])
+    let cancelled = false
+    const finish = async () => {
+      if (code && state) {
+        // The server stores the Google tokens only for the account that started the sign-in
+        try {
+          await chatService.googleComplete(code, state)
+          if (!cancelled) setNotice('Google account connected.')
+          reload()
+        } catch (err) {
+          if (!cancelled) setNotice(err instanceof Error ? err.message : 'Google connection failed. Please try again.')
+        }
+      }
+      try {
+        const next = await chatService.googleStatus()
+        if (!cancelled) setGoogle(next)
+      } catch {
+        if (!cancelled) setGoogle(null)
+      }
+    }
+    finish()
+    return () => {
+      cancelled = true
+    }
+  }, [reload])
 
   const connect = async () => {
     setBusy(true)
@@ -39,8 +65,12 @@ export function ToolStatus() {
   const disconnect = async () => {
     setBusy(true)
     try {
-      setGoogle(await chatService.googleDisconnect().then((r) => ({ configured: google?.configured ?? true, connected: r.connected })))
+      const res = await chatService.googleDisconnect()
+      setGoogle({ configured: google?.configured ?? true, connected: res.connected })
+      setNotice('Google account disconnected.')
       reload()
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : 'Could not disconnect Google')
     } finally {
       setBusy(false)
     }

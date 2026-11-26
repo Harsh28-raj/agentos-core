@@ -4,8 +4,10 @@
 
 ```bash
 cd api-1
+python -m venv .venv                 # once; .venv is gitignored. Keeps the pins out of your global Python
+.venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt
-pytest            # 46 tests, ~40 s
+pytest            # 92 tests (1 POSIX-only skipped on Windows), ~50 s
 ```
 
 `tests/conftest.py` sets the environment **before** importing the app: SQLite (`aiosqlite`) database, in-memory
@@ -42,6 +44,12 @@ A test fails loudly if a model is called more times than scripted ("ran out of r
   unparseable router output, every approval path (chat yes/no/unclear, approve CONFIRM/REJECT/EDIT, streaming
   resume and pause), cross-user isolation, tools receive the authenticated user id, delete only own thread,
   invalid thread ids, upload validation and honest memory failure, system status, crash recovery, audit logging.
+- `test_fixes.py` (second audit, tests named `test_<bug#>_…`): concurrent approvals run once (threads against the
+  real endpoint), several pending actions previewed/edited individually, stale ids → 409, email preview == email
+  sent, OAuth completion bound to the user, code interpreter approval/output cap/timeout (+ NPROC on POSIX),
+  fallback parser and streaming `TokenGate`, chunked memory, pypdf page cap, detached runs survive cancellation,
+  memory retry, `remember_fact` approval, approving idioms, calculator, upload file handling, `failed` tool status,
+  DB URL options, timezone validation, login timing, Google scopes.
 
 ### Not covered automatically
 Real Groq behaviour (routing quality of the 8B model), Gmail/Calendar/Tavily/vision APIs, Google OAuth round trip,

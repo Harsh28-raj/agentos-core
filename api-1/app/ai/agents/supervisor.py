@@ -6,9 +6,11 @@ Workers report back to the supervisor so multi-step requests ("check my calendar
 email Rahul") can chain. A hop counter caps the chain at MAX_AGENT_HOPS worker runs per
 user message so a confused model can never loop.
 
-gmail_agent and calendar_agent are registered as *direct* subgraph nodes so LangGraph
-checkpoints their internal interrupt() state: Command(resume=...) continues at the exact
-interrupt() call. The other workers are wrapped and only contribute their final answer.
+Every worker is registered as a *direct* subgraph node so LangGraph checkpoints its internal
+interrupt() state: Command(resume=...) continues at the exact interrupt() call. All of them
+can pause for approval (send_email, create_calendar_event, remember_fact, python_code_interpreter).
+Their tool-call messages land in the shared state; the router and the history endpoint only
+look at user/assistant text.
 """
 import json
 import logging
@@ -111,19 +113,11 @@ def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
         logger.info(f"Supervisor routing to: {route} (hop {hops})")
         return {"next": route, "hops": hops}
 
-    def wrap(agent):
-        async def run(state: AgentState, config: RunnableConfig) -> dict:
-            result = await agent.ainvoke({"messages": state["messages"]}, config)
-            last = result["messages"][-1]
-            content = last.content if getattr(last, "content", None) else str(last)
-            return {"messages": [AIMessage(content=content, name=agent.name)]}
-        return run
-
     builder = StateGraph(AgentState)
     builder.add_node("supervisor", supervisor_node)
-    builder.add_node("research_agent", wrap(build_research_agent(worker_llm)))
-    builder.add_node("coder_agent", wrap(build_coder_agent(worker_llm)))
-    builder.add_node("vision_agent", wrap(build_vision_agent(worker_llm)))
+    builder.add_node("research_agent", build_research_agent(worker_llm))
+    builder.add_node("coder_agent", build_coder_agent(worker_llm))
+    builder.add_node("vision_agent", build_vision_agent(worker_llm))
     builder.add_node("gmail_agent", build_gmail_agent(worker_llm))
     builder.add_node("calendar_agent", build_calendar_agent(worker_llm))
 

@@ -49,8 +49,8 @@
 ```
 START → supervisor ─┬─▶ research_agent ─┐
                     ├─▶ coder_agent ────┤
-                    ├─▶ vision_agent ───┤   (wrapped: only the final answer is added to history)
-                    ├─▶ gmail_agent ────┤   (direct subgraph: its tool messages and interrupts are checkpointed)
+                    ├─▶ vision_agent ───┤   (every worker is a direct subgraph node:
+                    ├─▶ gmail_agent ────┤    its tool messages and interrupts are checkpointed)
                     ├─▶ calendar_agent ─┤
                     │                   └──▶ back to supervisor
                     └─▶ FINISH → END
@@ -60,7 +60,8 @@ START → supervisor ─┬─▶ research_agent ─┐
 
 | Decision | Why |
 |---|---|
-| Gmail/Calendar are direct subgraph nodes | LangGraph can only resume an `interrupt()` inside a subgraph if the subgraph is a node of the parent |
+| All workers are direct subgraph nodes | LangGraph can only resume an `interrupt()` inside a subgraph if the subgraph is a node of the parent; four tools in three workers can pause |
+| One run per thread at a time; runs detached from the HTTP connection | A duplicate resume executed side effects twice; a client disconnect could stop a run after a tool acted but before it was checkpointed |
 | History is never deleted to save tokens; `context_window()` trims what the model sees | Deleting messages split tool calls from tool results and corrupted threads |
 | Router sees a plain-text transcript (`_router_view`) | Avoids sending tool-call history to a model call without tools |
 | Async checkpointer opened in the FastAPI lifespan | The whole API is async; sync savers raise `NotImplementedError` |
