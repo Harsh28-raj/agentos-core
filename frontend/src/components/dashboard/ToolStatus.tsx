@@ -5,6 +5,10 @@ import { useSystemStatus } from '../../hooks/useDashboardData'
 import { chatService } from '../../services/chatService'
 import { muted, panel, panelTitle, tile } from './styles'
 
+// React StrictMode runs effects twice in development. Both runs must wait for the same
+// completion; otherwise the second run reads "not connected" before the sign-in is saved.
+let pendingCompletion: Promise<string> | null = null
+
 export function ToolStatus() {
   const { status, error, reload } = useSystemStatus()
   const [google, setGoogle] = useState<{ configured: boolean; connected: boolean } | null>(null)
@@ -28,16 +32,18 @@ export function ToolStatus() {
       window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
     }
     let cancelled = false
+    if (code && state && !pendingCompletion) {
+      // The server stores the Google tokens only for the account that started the sign-in
+      pendingCompletion = chatService
+        .googleComplete(code, state)
+        .then(() => 'Google account connected.')
+        .catch((err) => (err instanceof Error ? err.message : 'Google connection failed. Please try again.'))
+        .finally(() => reload())
+    }
     const finish = async () => {
-      if (code && state) {
-        // The server stores the Google tokens only for the account that started the sign-in
-        try {
-          await chatService.googleComplete(code, state)
-          if (!cancelled) setNotice('Google account connected.')
-          reload()
-        } catch (err) {
-          if (!cancelled) setNotice(err instanceof Error ? err.message : 'Google connection failed. Please try again.')
-        }
+      if (pendingCompletion) {
+        const message = await pendingCompletion
+        if (!cancelled) setNotice(message)
       }
       try {
         const next = await chatService.googleStatus()

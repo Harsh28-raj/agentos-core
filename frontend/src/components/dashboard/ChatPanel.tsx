@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Paperclip, Plus, Send, Trash2 } from 'lucide-react'
 import { Card } from '../common/Card'
 import { ApprovalCard } from './ApprovalCard'
+import { Markdown } from './Markdown'
 import type { Decision } from './ApprovalCard'
 import { chatService } from '../../services/chatService'
 import { ApiError } from '../../services/apiClient'
@@ -204,7 +205,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
         {messages.map((m) => (
           <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
-              className={`max-w-[80%] rounded-lg p-3 text-sm whitespace-pre-wrap break-words transition-colors duration-200 ${
+              className={`max-w-[80%] rounded-lg p-3 text-sm break-words transition-colors duration-200 ${m.role === 'agent' ? '' : 'whitespace-pre-wrap'} ${
                 m.role === 'user'
                   ? 'bg-neutral-100 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700/50 text-neutral-800 dark:text-neutral-200'
                   : m.role === 'system'
@@ -212,7 +213,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
                     : 'border-l-2 border-emerald-500 font-mono text-neutral-700 dark:text-neutral-300'
               }`}
             >
-              {m.content}
+              {m.role === 'agent' ? <Markdown text={m.content} /> : m.content}
             </div>
           </div>
         ))}
