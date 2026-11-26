@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Loader2, XCircle } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { BrainCircuit, Calculator, CalendarDays, Code2, CloudSun, Eye, Globe, Loader2, Mail, Plug, Wrench } from 'lucide-react'
 import { Card } from '../common/Card'
+import { StatusBadge } from '../common/StatusBadge'
+import { btn } from '../common/ui'
 import { useSystemStatus } from '../../hooks/useDashboardData'
 import { chatService } from '../../services/chatService'
-import { muted, panel, panelTitle, tile } from './styles'
+
+const TOOL_ICONS: Record<string, ReactNode> = {
+  'Web Search': <Globe size={16} />,
+  'Weather API': <CloudSun size={16} />,
+  Calculator: <Calculator size={16} />,
+  'Long-term Memory': <BrainCircuit size={16} />,
+  'Code Interpreter': <Code2 size={16} />,
+  Vision: <Eye size={16} />,
+  'Gmail Agent': <Mail size={16} />,
+  'Calendar Agent': <CalendarDays size={16} />,
+}
 
 // React StrictMode runs effects twice in development. Both runs must wait for the same
 // completion; otherwise the second run reads "not connected" before the sign-in is saved.
@@ -83,45 +96,44 @@ export function ToolStatus() {
   }
 
   const googleButton = google?.configured && (
-    <button
-      onClick={google.connected ? disconnect : connect}
-      disabled={busy}
-      className="text-[10px] font-mono uppercase px-2 py-1 rounded border border-emerald-600/50 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50"
-    >
+    <button onClick={google.connected ? disconnect : connect} disabled={busy} className={`${google.connected ? btn.ghost : btn.secondary} px-2.5 py-1.5 text-xs`}>
+      <Plug size={13} aria-hidden="true" />
       {google.connected ? 'Disconnect Google' : 'Connect Google'}
     </button>
   )
 
+  const failed = /fail|error|could not|expired|different/i.test(notice)
   return (
-    <Card title={<span className={panelTitle}>TOOL CONNECTIONS</span>} className={panel} headerAction={googleButton}>
-      <div className="space-y-3">
-        {notice && <div className="text-xs font-mono text-amber-600 dark:text-amber-400">{notice}</div>}
-        {error && <div className="text-xs font-mono text-red-500">{error}</div>}
-        {!status && !error && <Loader2 size={16} className="animate-spin text-emerald-500" />}
-        {status?.tools.map((tool) => (
-          <div key={tool.name} className={`flex justify-between items-center ${tile}`}>
-            <div className="min-w-0">
-              <div className="font-mono text-xs text-neutral-700 dark:text-neutral-300">{tool.name}</div>
-              <div className={`font-mono text-[10px] truncate ${muted}`}>{tool.detail}</div>
-            </div>
-            <div className="flex items-center space-x-2 shrink-0">
-              {tool.status === 'ONLINE' ? (
-                <>
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-900">ONLINE</span>
-                  <span className="relative flex h-3 w-3 items-center justify-center">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_#22c55e]" />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[10px] font-mono text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded border border-red-200 dark:border-red-900">OFFLINE</span>
-                  <XCircle size={14} className="text-red-500" />
-                </>
-              )}
-            </div>
-          </div>
-        ))}
+    <Card title="Tools" icon={<Wrench size={15} />} headerAction={googleButton}>
+      <div className="space-y-2">
+        {notice && (
+          <p role="status" className={`rounded-lg border px-3 py-2 text-xs ${failed ? 'border-danger/30 bg-danger/8 text-danger' : 'border-accent/25 bg-accent/8 text-accent-text'}`}>
+            {notice}
+          </p>
+        )}
+        {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/8 px-3 py-2 text-xs text-danger">{error}</p>}
+        {!status && !error && (
+          <p className="flex items-center gap-2 text-sm text-fg-muted">
+            <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Checking tools…
+          </p>
+        )}
+        <ul className="space-y-1.5">
+          {status?.tools.map((tool) => {
+            const online = tool.status === 'ONLINE'
+            return (
+              <li key={tool.name} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-subtle transition-colors">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${online ? 'bg-accent/12 text-accent-text' : 'bg-subtle text-fg-subtle'}`} aria-hidden="true">
+                  {TOOL_ICONS[tool.name] ?? <Wrench size={16} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-fg">{tool.name}</p>
+                  <p className="truncate text-xs text-fg-muted" title={tool.detail}>{tool.detail}</p>
+                </div>
+                <StatusBadge status={online ? 'online' : 'offline'} />
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </Card>
   )

@@ -1,32 +1,42 @@
 import { Outlet } from 'react-router-dom'
+import { LogOut, Moon, Sun } from 'lucide-react'
+import { Logo } from '../components/common/Logo'
+import { btn } from '../components/common/ui'
 import { SystemStatusBar } from '../components/system/SystemStatusBar'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../theme/useTheme'
-import { LogOut, Moon, Sun } from 'lucide-react'
 
 export function AppShell() {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
 
   return (
-    <div className="min-h-screen lg:h-screen flex flex-col bg-white dark:bg-[#0d0d0d] text-ink transition-colors duration-200">
-      <header className="border-b border-hairline px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0 bg-surface">
-        <SystemStatusBar />
-        <div className="flex items-center gap-4 sm:gap-6 shrink-0">
-          <button
-            onClick={toggleTheme}
-            className="text-slate hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal rounded-full p-1"
-            aria-label="Toggle theme"
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <button
-            onClick={logout}
-            className="flex items-center space-x-2 text-slate hover:text-ink text-sm font-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal rounded p-1"
-          >
-            <LogOut size={16} />
-            <span>Sign Out</span>
-          </button>
+    <div className="min-h-screen lg:h-screen flex flex-col bg-canvas text-fg">
+      <header className="shrink-0 border-b border-line bg-surface/80 backdrop-blur">
+        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 h-14">
+          <div className="flex items-center gap-4 min-w-0">
+            <Logo to="/dashboard" />
+            <SystemStatusBar />
+          </div>
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {user?.email && (
+              <span className="hidden md:block max-w-[220px] truncate text-sm text-fg-muted" title={user.email}>
+                {user.email}
+              </span>
+            )}
+            <button
+              onClick={toggleTheme}
+              className={btn.icon}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button onClick={logout} className={btn.ghost}>
+              <LogOut size={16} aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>
         </div>
       </header>
       <main className="flex-1 min-h-0 p-3 sm:p-4">

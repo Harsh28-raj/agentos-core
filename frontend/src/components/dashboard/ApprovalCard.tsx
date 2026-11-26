@@ -1,6 +1,15 @@
 import { useState } from 'react'
-import { Check, Pencil, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { BrainCircuit, CalendarPlus, Check, Code2, Mail, Pencil, ShieldCheck, X, Zap } from 'lucide-react'
+import { btn, input as inputBase } from '../common/ui'
 import type { ApprovalAction, InterruptData, PendingAction } from '../../types'
+
+const ICONS: Record<string, ReactNode> = {
+  send_email: <Mail size={16} />,
+  create_calendar_event: <CalendarPlus size={16} />,
+  python_code_interpreter: <Code2 size={16} />,
+  remember_fact: <BrainCircuit size={16} />,
+}
 
 const HIDDEN_KEYS = new Set(['message', 'tool', 'action'])
 const READ_ONLY_KEYS = new Set(['draft_id'])
@@ -75,17 +84,20 @@ function ActionDetails({
   setDraft: (next: Record<string, string>) => void
 }) {
   const fields = fieldsOf(action.data, editing)
-  const inputClass =
-    'w-full rounded border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-2 py-1 text-sm'
+  const inputClass = `${inputBase} py-2`
+  const fieldId = (key: string) => `approval-${action.id || 'a'}-${key}`
   return (
-    <dl className="space-y-2">
+    <dl className="space-y-2.5">
       {fields.map(({ key, value }) => (
-        <div key={key} className="grid grid-cols-[110px_1fr] gap-2 items-start">
-          <dt className="text-neutral-500 dark:text-neutral-400 text-xs uppercase pt-1">{key.replace(/_/g, ' ')}</dt>
-          <dd className="text-neutral-800 dark:text-neutral-200 break-words">
+        <div key={key} className="grid gap-1 sm:grid-cols-[120px_1fr] sm:gap-3 items-start">
+          <dt className="pt-0.5 text-xs font-semibold uppercase tracking-wide text-fg-subtle">
+            <label htmlFor={fieldId(key)}>{key.replace(/_/g, ' ')}</label>
+          </dt>
+          <dd className="text-sm text-fg break-words">
             {editing && !READ_ONLY_KEYS.has(key) ? (
               MULTILINE_KEYS.has(key) ? (
                 <textarea
+                  id={fieldId(key)}
                   value={draft[key] ?? display(value)}
                   onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
                   rows={key === 'code' ? 8 : 4}
@@ -93,13 +105,18 @@ function ActionDetails({
                 />
               ) : (
                 <input
+                  id={fieldId(key)}
                   value={draft[key] ?? display(value)}
                   onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
                   className={inputClass}
                 />
               )
             ) : (
-              <span className={`whitespace-pre-wrap ${key === 'code' ? 'font-mono text-xs' : ''}`}>{display(value)}</span>
+              key === 'code' ? (
+                <pre id={fieldId(key)} className="overflow-x-auto rounded-lg border border-line bg-canvas p-3 font-mono text-xs">{display(value)}</pre>
+              ) : (
+                <span id={fieldId(key)} className="whitespace-pre-wrap">{display(value)}</span>
+              )
             )}
           </dd>
         </div>
@@ -130,38 +147,44 @@ export function ApprovalCard({ actions, busy, onDecide }: Props) {
     else onDecide({ action: 'EDIT', updatedArgs: updated, interruptId: action.id })
   }
 
-  const button = 'inline-flex items-center gap-1 rounded px-3 py-1.5 disabled:opacity-50'
-  const outline = `${button} border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800`
-
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-50 dark:bg-amber-500/5 p-4 font-mono text-sm space-y-3">
-      <div className="text-amber-700 dark:text-amber-400 font-bold uppercase tracking-wider text-xs">
-        ⏸ Approval required{many ? `: ${actions.length} actions` : ''}
+    <div className="rounded-2xl border border-warning/35 bg-warning/[0.06] p-4 sm:p-5 space-y-4 animate-fade-up" role="group" aria-label="Actions waiting for your approval">
+      <div className="flex items-start gap-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-warning/15 text-warning" aria-hidden="true">
+          <ShieldCheck size={17} />
+        </span>
+        <div>
+          <p className="font-display text-sm font-bold text-fg">
+            Needs your approval{many ? ` · ${actions.length} actions` : ''}
+          </p>
+          <p className="text-xs text-fg-muted">Nothing happens until you decide. Review the details below.</p>
+        </div>
       </div>
 
       {actions.map((action, i) => {
         const editing = editingId === action.id
         const title = LABELS[action.data.tool ?? ''] ?? action.data.action ?? 'Action'
         return (
-          <div key={action.id} className={many ? 'rounded border border-amber-500/30 p-3 space-y-2' : 'space-y-2'}>
+          <div key={action.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300">
+              <span className="flex items-center gap-2 text-sm font-bold text-fg">
+                <span className="text-fg-muted" aria-hidden="true">{ICONS[action.data.tool ?? ''] ?? <Zap size={16} />}</span>
                 {many ? `${i + 1}. ` : ''}
                 {title}
               </span>
               {!editing && editingId === null && (
-                <button disabled={busy} onClick={() => startEdit(action.id)} className={`${outline} text-xs py-1`}>
-                  <Pencil size={12} /> Edit
+                <button disabled={busy} onClick={() => startEdit(action.id)} className={`${btn.ghost} py-1.5 text-xs`}>
+                  <Pencil size={13} aria-hidden="true" /> Edit
                 </button>
               )}
             </div>
             <ActionDetails action={action} editing={editing} draft={draft} setDraft={setDraft} />
             {editing && (
               <div className="flex flex-wrap gap-2 pt-1">
-                <button disabled={busy} onClick={() => submitEdit(action)} className={`${button} bg-emerald-600 text-white hover:bg-emerald-500`}>
-                  <Check size={14} /> {many ? `Save & approve all ${actions.length}` : 'Save & approve'}
+                <button disabled={busy} onClick={() => submitEdit(action)} className={btn.primary}>
+                  <Check size={15} aria-hidden="true" /> {many ? `Save & approve all ${actions.length}` : 'Save & approve'}
                 </button>
-                <button disabled={busy} onClick={() => setEditingId(null)} className={outline}>
+                <button disabled={busy} onClick={() => setEditingId(null)} className={btn.secondary}>
                   Cancel edit
                 </button>
               </div>
@@ -172,11 +195,11 @@ export function ApprovalCard({ actions, busy, onDecide }: Props) {
 
       {editingId === null && (
         <div className="flex flex-wrap gap-2 pt-1">
-          <button disabled={busy} onClick={() => onDecide({ action: 'CONFIRM' })} className={`${button} bg-emerald-600 text-white hover:bg-emerald-500`}>
-            <Check size={14} /> {many ? `Approve all ${actions.length}` : 'Approve'}
+          <button disabled={busy} onClick={() => onDecide({ action: 'CONFIRM' })} className={btn.primary}>
+            <Check size={15} aria-hidden="true" /> {many ? `Approve all ${actions.length}` : 'Approve'}
           </button>
-          <button disabled={busy} onClick={() => onDecide({ action: 'REJECT' })} className={`${button} bg-red-600 text-white hover:bg-red-500`}>
-            <X size={14} /> {many ? `Reject all ${actions.length}` : 'Reject'}
+          <button disabled={busy} onClick={() => onDecide({ action: 'REJECT' })} className={btn.secondary}>
+            <X size={15} aria-hidden="true" /> {many ? `Reject all ${actions.length}` : 'Reject'}
           </button>
         </div>
       )}

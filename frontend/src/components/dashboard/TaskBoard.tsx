@@ -1,7 +1,7 @@
+import { Activity } from 'lucide-react'
 import { Card } from '../common/Card'
 import { StatusBadge } from '../common/StatusBadge'
 import type { LogEntry } from '../../types'
-import { muted, panel, panelTitle, tile } from './styles'
 
 interface ToolRun {
   id: string
@@ -33,25 +33,28 @@ function toolRuns(logs: LogEntry[]): ToolRun[] {
   return visible.reverse().slice(0, 8)
 }
 
+const pretty = (tool: string) => tool.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
+const time = (at: string | null) => (at ? new Date(at + 'Z').toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+
 export function TaskBoard({ logs, error }: { logs: LogEntry[]; error: string }) {
   const runs = toolRuns(logs)
   return (
-    <Card title={<span className={panelTitle}>TOOL ACTIVITY</span>} className={panel}>
-      <div className="space-y-3">
-        {error && <div className="text-xs font-mono text-red-500">{error}</div>}
-        {!error && runs.length === 0 && <div className={`text-xs font-mono ${muted}`}>No tool calls in this conversation yet.</div>}
+    <Card title="Activity" icon={<Activity size={15} />}>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {!error && runs.length === 0 && (
+        <p className="text-sm text-fg-muted">Tools the assistant uses in this conversation show up here.</p>
+      )}
+      <ol className="space-y-1">
         {runs.map((run) => (
-          <div key={run.id} className={`flex flex-col space-y-2 ${tile}`}>
-            <div className="flex justify-between items-start gap-2">
-              <span className="font-mono text-sm text-neutral-800 dark:text-neutral-200 break-all">{run.tool}</span>
-              <StatusBadge status={run.status} />
+          <li key={run.id} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-subtle transition-colors">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-fg">{pretty(run.tool)}</p>
+              <p className="font-mono text-[11px] text-fg-subtle">{time(run.at)}</p>
             </div>
-            <div className={`font-mono text-[10px] uppercase ${muted}`}>
-              {run.at ? new Date(run.at + 'Z').toLocaleTimeString() : ''}
-            </div>
-          </div>
+            <StatusBadge status={run.status} />
+          </li>
         ))}
-      </div>
+      </ol>
     </Card>
   )
 }

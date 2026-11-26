@@ -12,8 +12,8 @@ API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` a
 | `main.tsx`, `App.tsx` | Fonts, CSS, `ThemeProvider` → `AuthProvider` → `AppRouter` |
 | `routes/AppRouter.tsx` | `/` landing · `/login` `/register` (AuthLayout) · `/dashboard` (ProtectedRoute + AppShell) · `*` → `/` |
 | `routes/ProtectedRoute.tsx` | Redirects to `/login` when there is no user; shows Retry / Sign out when the backend could not be reached |
-| `layouts/AuthLayout.tsx` | Auth card; redirects logged-in users to `/dashboard` |
-| `layouts/AppShell.tsx` | Header (SystemStatusBar, theme toggle, Sign out) + `<Outlet/>` |
+| `layouts/AuthLayout.tsx` | Split auth screen (brand panel + form); redirects logged-in users to `/dashboard` |
+| `layouts/AppShell.tsx` | Header (Logo, SystemStatusBar pill, user email, theme toggle, Sign out) + `<Outlet/>` |
 | `contexts/authContextValue.ts` + `AuthContext.tsx` | `AuthProvider`: restores session via `/auth/me` (only a 401 logs out; network/5xx errors are retried with back-off, then exposed as `error` + `retry()`), `login(user, token)`, `logout()`, listens for the global logout event |
 | `hooks/useAuth.ts` | `useAuth()` |
 | `hooks/useDashboardData.ts` | `useThreadLogs(threadId, refreshKey)`, `useSystemStatus()` (polls every 60 s) |
@@ -28,13 +28,12 @@ API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` a
 | `components/dashboard/ToolStatus.tsx` | Real tool status + Connect/Disconnect Google; after OAuth reads `#google_code/google_state` and calls `googleComplete`, or `?google=error` |
 | `components/dashboard/TaskBoard.tsx` | "Tool activity" from the audit log (status `failed` decided by the server; paused attempts hidden once resumed) |
 | `components/dashboard/MemoryViewer.tsx` | "Episodic memory": approval decisions and tool results from the audit log |
-| `components/dashboard/styles.ts` | Shared light/dark class strings for dashboard panels |
-| `components/system/SystemStatusBar.tsx` | ONLINE/OFFLINE, `active/total TOOLS ACTIVE`, clock |
-| `components/common/*` | `Card`, `Button`, `StatusBadge` (`completed`, `in_progress`, `failed`, `pending`) |
-| `components/landing/*`, `pages/LandingPage.tsx` | Marketing page (dark terminal look) |
-| `pages/LoginPage.tsx`, `RegisterPage.tsx`, `authStyles.ts` | Auth forms (server error messages shown verbatim) |
+| `components/system/SystemStatusBar.tsx` | Health pill: agent online/offline (dot + text) and active/total tools |
+| `components/common/*` | `ui.ts` (shared button / input / focus-ring classes), `Card` (icon + title + action), `StatusBadge` (icon + text, never colour alone), `Logo` |
+| `pages/LandingPage.tsx` | Product page: hero, static product preview, features, how it works, approval/control section, CTA. Follows the theme |
+| `pages/LoginPage.tsx`, `RegisterPage.tsx`, `AuthFields.tsx` | Auth forms: labelled fields, show/hide password, inline hint, error alert (server messages shown verbatim, cleared on edit) |
 | `theme/themeContext.ts`, `ThemeProvider.tsx`, `useTheme.ts` | `light`/`dark` in localStorage, toggles `.dark` on `<html>` |
-| `index.css` | Tailwind import, `@custom-variant dark` (class based), color tokens (`paper`, `surface`, `ink`, `slate`, `hairline`, `signal`) |
+| `index.css` | Design tokens (light + dark): `canvas`, `surface`, `subtle`, `line`, `line-strong`, `fg`, `fg-muted`, `fg-subtle`, `accent`, `accent-fg`, `accent-text`, `warning`, `danger`, `info`; fonts; focus ring; `prefers-reduced-motion`; typing animation |
 
 ## Data flow on the dashboard
 
@@ -54,8 +53,16 @@ intermediate worker output; text that could be a tool call printed as JSON is he
 
 ## Theme
 
-Class-based dark mode. Dashboard/auth use `bg-white dark:bg-[#0d0d0d]`-style pairs (dark = original terminal look).
-The landing page shares the theme state but its visuals are dark-only (see [BUG_AUDIT.md](BUG_AUDIT.md)).
+Class-based dark mode (`.dark` on `<html>`). Every page, including the landing page, uses only the semantic tokens
+from `index.css`, so light and dark come from one set of components. Tokens are plain colours
+(`--color-accent: rgb(var(--accent))`): Tailwind v4 derives opacity variants (`bg-accent/12`) with `color-mix`.
+Do not use the Tailwind v3 `<alpha-value>` placeholder — v4 emits it as invalid CSS and the colour silently disappears.
+
+Design direction (from ui-ux-pro-max: "AI-Native UI" on a developer-tool dark palette): conversation first, user
+messages right-aligned, assistant replies with an avatar and markdown, typing indicator with the live step, composer
+always visible (Enter sends, Shift+Enter new line, IME-safe), status never shown by colour alone, SVG icons only
+(Lucide), visible focus rings, `cursor-pointer` on interactive elements, reduced motion respected. Fonts: Space Grotesk
+(headings), Manrope (body and chat), JetBrains Mono (timestamps, code).
 
 ## Conventions
 

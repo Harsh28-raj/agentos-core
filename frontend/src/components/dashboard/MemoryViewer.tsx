@@ -1,6 +1,6 @@
+import { History } from 'lucide-react'
 import { Card } from '../common/Card'
 import type { LogEntry } from '../../types'
-import { accent, muted, panel, panelTitle, tile } from './styles'
 
 function describe(log: LogEntry): string {
   if (log.action_taken) {
@@ -20,19 +20,25 @@ export function MemoryViewer({ logs, error }: { logs: LogEntry[]; error: string 
     .reverse()
 
   return (
-    <Card title={<span className={panelTitle}>EPISODIC MEMORY</span>} className={panel}>
-      <div className="space-y-4">
-        {error && <div className="text-xs font-mono text-red-500">{error}</div>}
-        {!error && entries.length === 0 && <div className={`text-xs font-mono ${muted}`}>Nothing recorded for this conversation yet.</div>}
+    <Card title="History" icon={<History size={15} />}>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      {!error && entries.length === 0 && (
+        <p className="text-sm text-fg-muted">Your approvals and tool results for this conversation are recorded here.</p>
+      )}
+      <ol className="relative space-y-4 border-l border-line pl-4">
         {entries.map((log) => (
-          <div key={log.id} className="text-sm">
-            <div className={`font-mono text-[10px] mb-1 ${accent}`}>
-              {log.created_at ? new Date(log.created_at + 'Z').toLocaleString() : ''}
-            </div>
-            <div className={`${tile} font-body leading-relaxed text-neutral-700 dark:text-neutral-300 break-words`}>{describe(log)}</div>
-          </div>
+          <li key={log.id} className="relative">
+            <span
+              className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-surface ${log.action_taken === 'REJECT' ? 'bg-danger' : log.action_taken ? 'bg-warning' : 'bg-accent'}`}
+              aria-hidden="true"
+            />
+            <p className="font-mono text-[11px] text-fg-subtle">
+              {log.created_at ? new Date(log.created_at + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : ''}
+            </p>
+            <p className="mt-0.5 text-sm leading-relaxed text-fg break-words line-clamp-3">{describe(log)}</p>
+          </li>
         ))}
-      </div>
+      </ol>
     </Card>
   )
 }

@@ -29,22 +29,22 @@ export default function DashboardPage() {
 
   return (
     // Desktop: fills the shell exactly, every panel scrolls inside itself. Mobile: panels stack.
-    <div className="h-full w-full text-neutral-900 dark:text-white font-mono">
-      <div className="grid grid-cols-1 lg:grid-cols-10 gap-4 lg:h-full">
-        <div className="lg:col-span-7 flex flex-col h-[75vh] min-h-[420px] lg:h-full lg:min-h-0">
+    <div className="h-full w-full">
+      <div className="grid grid-cols-1 gap-4 lg:h-full lg:grid-cols-12">
+        <div className="flex h-[78vh] min-h-[480px] flex-col lg:col-span-8 lg:h-full lg:min-h-0 xl:col-span-9">
           <ChatPanel threadId={threadId} onNewThread={startNewThread} onActivity={refresh} />
         </div>
-        <div className="lg:col-span-3 flex flex-col gap-4 lg:min-h-0">
-          <div className="max-h-[50vh] lg:max-h-none lg:flex-[1.3] lg:min-h-0 flex flex-col">
+        <aside className="flex flex-col gap-4 lg:col-span-4 lg:min-h-0 xl:col-span-3" aria-label="Tools and activity">
+          <div className="flex max-h-[60vh] flex-col lg:max-h-none lg:min-h-0 lg:flex-[1.4]">
             <ToolStatus />
           </div>
-          <div className="max-h-[40vh] lg:max-h-none lg:flex-1 lg:min-h-0 flex flex-col">
+          <div className="flex max-h-[40vh] flex-col lg:max-h-none lg:min-h-0 lg:flex-1">
             <TaskBoard logs={logs} error={error} />
           </div>
-          <div className="max-h-[40vh] lg:max-h-none lg:flex-1 lg:min-h-0 flex flex-col">
+          <div className="flex max-h-[40vh] flex-col lg:max-h-none lg:min-h-0 lg:flex-1">
             <MemoryViewer logs={logs} error={error} />
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   )

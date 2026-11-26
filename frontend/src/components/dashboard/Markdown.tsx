@@ -28,12 +28,12 @@ function inline(text: string, keyBase: string): ReactNode[] {
     const key = `${keyBase}-${i++}`
     if (match[1]) {
       out.push(
-        <code key={key} className="rounded bg-neutral-200/70 dark:bg-neutral-800 px-1 py-0.5 text-[0.9em]">
+        <code key={key} className="rounded-md border border-line bg-subtle px-1.5 py-0.5 font-mono text-[0.85em]">
           {token.slice(1, -1)}
         </code>,
       )
     } else if (match[2]) {
-      out.push(<strong key={key} className="font-bold text-neutral-900 dark:text-white">{inline(token.slice(2, -2), key)}</strong>)
+      out.push(<strong key={key} className="font-bold text-fg">{inline(token.slice(2, -2), key)}</strong>)
     } else if (match[3]) {
       out.push(<em key={key}>{inline(token.slice(1, -1), key)}</em>)
     } else if (match[4]) {
@@ -41,7 +41,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
       const href = safeHref(token.slice(token.indexOf('](') + 2, -1))
       out.push(
         href ? (
-          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="text-emerald-600 dark:text-emerald-400 underline underline-offset-2">
+          <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text underline decoration-accent/40 underline-offset-2 hover:decoration-accent">
             {label}
           </a>
         ) : (
@@ -104,26 +104,26 @@ function parse(source: string): Block[] {
 
 export function Markdown({ text }: { text: string }) {
   return (
-    <div className="space-y-2 break-words">
+    <div className="space-y-3 break-words">
       {parse(text).map((block, b) => {
         const key = `b${b}`
         switch (block.kind) {
           case 'code':
             return (
-              <pre key={key} className="overflow-x-auto rounded bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3 text-xs leading-relaxed">
+              <pre key={key} className="overflow-x-auto rounded-xl border border-line bg-canvas p-3.5 font-mono text-[13px] leading-relaxed">
                 <code>{block.text}</code>
               </pre>
             )
           case 'heading':
             return (
-              <div key={key} className={`font-bold text-neutral-900 dark:text-white ${block.level <= 2 ? 'text-base' : 'text-sm'}`}>
+              <div key={key} className={`font-display font-bold text-fg ${block.level <= 2 ? 'text-lg' : 'text-base'}`}>
                 {inline(block.text, key)}
               </div>
             )
           case 'list': {
             const Tag = block.ordered ? 'ol' : 'ul'
             return (
-              <Tag key={key} className={`${block.ordered ? 'list-decimal' : 'list-disc'} pl-5 space-y-1`}>
+              <Tag key={key} className={`${block.ordered ? 'list-decimal' : 'list-disc'} pl-5 space-y-1 marker:text-fg-subtle`}>
                 {block.items.map((item, n) => (
                   <li key={`${key}-${n}`}>{inline(item, `${key}-${n}`)}</li>
                 ))}
