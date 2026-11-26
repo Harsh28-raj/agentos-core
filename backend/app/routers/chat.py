@@ -171,6 +171,9 @@ def friendly_error(error: Exception) -> str:
     if "recursion" in text.lower():
         return "I tried to process your request but needed too many steps. Could you be more specific?"
     name = type(error).__name__
+    if "model_not_found" in text or "does not exist or you do not have access" in text:
+        return ("⚠️ The configured AI model is not available on this Groq account. "
+                "Set GROQ_MODEL / GROQ_VISION_MODEL to a current model (see console.groq.com/docs/models).")
     if name == "AuthenticationError" or "invalid_api_key" in text or "Invalid API Key" in text:
         return "⚠️ The AI provider rejected the API key. Check GROQ_API_KEY on the server."
     if name in {"APIConnectionError", "APITimeoutError"} or "Connection error" in text:

@@ -22,7 +22,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 - **Monorepo**: `backend/` = FastAPI + LangGraph backend (Python 3.11+), `frontend/` = React 19 + Vite + Tailwind 4 SPA.
 - **Flow**: browser → `POST /api/v1/chat/stream` (JWT) → supervisor LangGraph → worker agent (research / coder / vision / gmail / calendar) → tools. Side-effecting tools (`send_email`, `create_calendar_event`) call `interrupt()` and wait for human approval.
 - **State**: Postgres holds users, audit logs, encrypted Google tokens, pgvector memory and LangGraph checkpoints (paused approvals survive restarts).
-- **LLM**: Groq (`GROQ_MODEL`, default `llama-3.1-8b-instant`).
+- **LLM**: Groq (`GROQ_MODEL`, default `qwen/qwen3.8-27b`).
 - **Every request is authenticated**; the user id always comes from the JWT, never from the request body.
 
 ## Conventions for contributors (human or AI)

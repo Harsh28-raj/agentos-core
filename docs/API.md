@@ -78,7 +78,7 @@ Legacy alias: `GET /api/logs/{thread_id}` (no `/v1`).
 
 ## System — `GET /system/status`
 ```json
-{"llm": {"status": "ONLINE", "model": "llama-3.1-8b-instant"}, "checkpointer": "postgres",
+{"llm": {"status": "ONLINE", "model": "qwen/qwen3.8-27b"}, "checkpointer": "postgres",
  "tools": [{"name": "Web Search", "status": "ONLINE", "detail": "Tavily"}, ...], "active_tools": 6}
 ```
 

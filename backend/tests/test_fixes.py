@@ -26,6 +26,16 @@ def calendar(monkeypatch):
     return service
 
 
+def eventually(check, timeout=5.0):
+    """Polls `check()` until truthy: audit rows are written by background tasks."""
+    deadline = time.time() + timeout
+    while True:
+        result = check()
+        if result or time.time() > deadline:
+            return result
+        time.sleep(0.05)
+
+
 def chat(client, user, message, thread="t1"):
     return client.post("/api/v1/chat", json={"message": message, "thread_id": thread}, headers=user["headers"])
 
@@ -389,7 +399,10 @@ def test_59_client_disconnect_does_not_cancel_the_run():
         outer.cancel()  # what Starlette does when the client goes away
         with pytest.raises(asyncio.CancelledError):
             await outer
-        await asyncio.sleep(0.3)
+        for _ in range(100):  # up to 5 s, however slow the machine is
+            if finished:
+                break
+            await asyncio.sleep(0.05)
     asyncio.run(main())
     assert finished == [True]
 
@@ -515,9 +528,9 @@ def test_73_failed_tool_status_in_audit_log(client, llms, make_user, calendar):
     worker_llm.script += ["It failed."]
     router_llm.script += [route("FINISH")]
     approve(client, user, action="CONFIRM")
-    time.sleep(0.3)
-    logs = client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]
-    assert ("create_calendar_event", "failed") in [(log["tool_name"], log["status"]) for log in logs]
+    assert eventually(lambda: ("create_calendar_event", "failed") in [
+        (log["tool_name"], log["status"])
+        for log in client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]])
 
 
 # ------------------------------------------------------------ #74 database URL options

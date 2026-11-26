@@ -13,7 +13,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Async-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-Multi_Agent-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://www.langchain.com/langgraph)
-[![Groq](https://img.shields.io/badge/Groq-Llama_3.1-F55036?style=for-the-badge)](https://groq.com/)
+[![Groq](https://img.shields.io/badge/Groq-Qwen3-F55036?style=for-the-badge)](https://groq.com/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://neon.tech/)
 
 [**Live Demo**](https://agentos-core-git-backend-ml-harsh28-rajs-projects.vercel.app?_vercel_share=xLagqJXb5Q6K60BTpE0kJqSJd69uZRIV) ·
@@ -154,7 +154,7 @@ graph TB
     end
 
     subgraph LLM["Groq Cloud"]
-        N[Llama 3.1 8B — configurable]
+        N[Qwen3 27B via Groq — configurable]
     end
 
     A --> C
@@ -216,7 +216,7 @@ sequenceDiagram
 |---|---|
 | Backend Framework | FastAPI (async), Python 3.11+ |
 | Agent Orchestration | LangGraph (Supervisor pattern), LangChain Core |
-| LLM Inference | Groq Cloud — `llama-3.1-8b-instant` by default (`GROQ_MODEL`), vision via `GROQ_VISION_MODEL` |
+| LLM Inference | Groq Cloud — `qwen/qwen3.8-27b` by default for chat (`GROQ_MODEL`) and vision (`GROQ_VISION_MODEL`) |
 | State & Checkpointing | PostgreSQL (Neon) via `AsyncPostgresSaver` |
 | Long-Term Memory | PostgreSQL pgvector + FastEmbed |
 | External Integrations | Gmail API, Google Calendar API, Tavily Search |
@@ -350,7 +350,7 @@ Full reference: [docs/API.md](docs/API.md) · Interactive docs: **[agentos-core-
 - **Code interpreter is not a true sandbox** — keep it off for multi-user deployments.
 - **No rate limiting or refresh tokens yet** — see [docs/SECURITY.md](docs/SECURITY.md).
 - **Uploaded images are stored on local disk** — they need a persistent disk on Render.
-- **Small default model** — `llama-3.1-8b-instant` can mis-route; guardrails cap and correct routing, and `GROQ_MODEL` can be raised.
+- **Model availability** — Groq retires models; if chat reports the model is unavailable, set `GROQ_MODEL` / `GROQ_VISION_MODEL` to a current one (it must support tool calling + JSON mode; vision must accept images). Free-tier rate limits (HTTP 429) slow bursts of requests.
 - **Render free-tier cold starts.** First request after inactivity can take 30–40 seconds.
 
 Full audit and status: [docs/BUG_AUDIT.md](docs/BUG_AUDIT.md)

@@ -73,7 +73,7 @@ start like an error (`Error…`, `<X> API Error:`, `Failed…`, `…was cancelle
    (always a direct subgraph node); the edge back to the supervisor is added by the loop.
 3. Add the name to the frontend only if you want a custom label (route events are generic).
 
-## Prompting notes (8B model)
+## Prompting notes
 
 - Tool calls are sometimes printed as JSON text; `FallbackLLMWrapper` converts them (unique ids) — but only when the
   name is one of the tools bound to that model, so an ordinary JSON answer is never swallowed. While streaming,

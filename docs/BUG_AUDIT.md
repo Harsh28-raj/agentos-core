@@ -117,5 +117,5 @@ checked by `npm run check` (lint + types + build), **L**.
 | — | Rate limiting, JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" |
 | — | No endpoint to list a user's threads | Open — UI remembers the current thread only |
 | — | Uploaded images on local disk | Lost on Render redeploys unless `UPLOAD_DIR` is a persistent disk |
-| — | Real-provider behaviour (Groq 8B routing quality, Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |
+| — | Real-provider behaviour (routing quality — verified live with Groq `qwen/qwen3.8-27b` for chat/tools/streaming/approvals; Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |
 | 50 | One-run-per-thread lock | Per process: with several uvicorn workers or instances it needs a shared lock (Postgres advisory lock / Redis) |

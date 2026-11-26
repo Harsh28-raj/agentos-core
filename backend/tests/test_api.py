@@ -303,7 +303,11 @@ def test_tool_calls_are_audited_on_every_path(client, llms, make_user, calendar)
     router_llm.script += [route("FINISH")]
     client.post("/api/v1/chat/approve", json={"thread_id": "t1", "action": "CONFIRM"}, headers=user["headers"])
     import time
-    time.sleep(0.3)  # audit rows are written in the background
-    logs = client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]
-    tool_rows = [(log["tool_name"], log["status"]) for log in logs if log["tool_name"] == "create_calendar_event"]
+    deadline = time.time() + 5  # audit rows are written in the background: poll, never a fixed sleep
+    while True:
+        logs = client.get("/api/v1/logs/t1", headers=user["headers"]).json()["logs"]
+        tool_rows = [(log["tool_name"], log["status"]) for log in logs if log["tool_name"] == "create_calendar_event"]
+        if ("create_calendar_event", "completed") in tool_rows or time.time() > deadline:
+            break
+        time.sleep(0.05)
     assert ("create_calendar_event", "completed") in tool_rows

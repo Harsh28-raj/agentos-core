@@ -38,9 +38,11 @@ def _timezone(name: str, default: str = "UTC") -> str:
 
 # --- LLM ---
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+# Groq retires models regularly: check https://console.groq.com/docs/models when a 404 model_not_found appears.
+# The default must support tool calling and JSON mode (router + workers).
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 # Text-only models cannot read images; this must be a Groq vision-capable model.
-GROQ_VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+GROQ_VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 
 # --- Storage ---

@@ -12,8 +12,8 @@ Template: `backend/.env.example`.
 | `JWT_SECRET_KEY` | random per process | ✅ prod | JWT signing key (≥32 chars). If unset, every restart logs everyone out |
 | `ENCRYPTION_KEY` | — | ✅ for Google | Fernet key encrypting Google tokens (`Fernet.generate_key()`) |
 | `TAVILY_API_KEY` | — | | Web search; tool reports itself unavailable without it |
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | | Router + worker model |
-| `GROQ_VISION_MODEL` | `meta-llama/llama-4-scout-17b-16e-instruct` | | Must be a Groq **vision** model (image upload + `analyze_image`) |
+| `GROQ_MODEL` | `qwen/qwen3.8-27b` | | Router + worker model. Must support tool calling and JSON mode. Groq retires models: a `model_not_found` error means pick a current one (console.groq.com/docs/models) |
+| `GROQ_VISION_MODEL` | `qwen/qwen3.8-27b` | | Must be a Groq **vision** model (image upload + `analyze_image`) |
 | `CHECKPOINTER` | `auto` | | `auto` \| `postgres` \| `redis` \| `memory` |
 | `REDIS_URL` | — | | Only for `CHECKPOINTER=redis` (needs Redis Stack) |
 | `CORS_ORIGINS` | `*` | | Comma-separated allowed origins, e.g. `https://app.vercel.app,http://localhost:5173`. Credentials are never allowed |

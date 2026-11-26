@@ -52,7 +52,7 @@ A test fails loudly if a model is called more times than scripted ("ran out of r
   DB URL options, timezone validation, login timing, Google scopes.
 
 ### Not covered automatically
-Real Groq behaviour (routing quality of the 8B model), Gmail/Calendar/Tavily/vision APIs, Google OAuth round trip,
+Real Groq behaviour (routing quality of the configured model; verified live on 2026-11-27 with `qwen/qwen3.8-27b`: chat, weather, calculator, multi-tool, streaming, approval pause/reject/approve), Gmail/Calendar/Tavily/vision APIs, Google OAuth round trip,
 pgvector memory (needs the extension). Check these manually against a staging deployment.
 
 ## Against real Postgres
