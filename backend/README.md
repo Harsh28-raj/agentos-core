@@ -1,4 +1,4 @@
-# AgentOS Backend (`api-1`)
+# AgentOS Backend (`backend`)
 
 FastAPI + LangGraph backend for AgentOS: a supervisor agent routes requests to research, coder, vision,
 Gmail and Calendar agents; risky actions pause for human approval.

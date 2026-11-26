@@ -230,7 +230,7 @@ sequenceDiagram
 
 ```text
 agentos-core/
-├── api-1/                     # FastAPI + LangGraph backend
+├── backend/                   # FastAPI + LangGraph API (deployed on Render)
 │   ├── app/
 │   │   ├── main.py            # App, CORS, lifespan (DB, checkpointer, graph)
 │   │   ├── core/              # config, security (JWT/bcrypt/Fernet), auth deps, HITL helpers
@@ -241,10 +241,15 @@ agentos-core/
 │   │   │   ├── llm.py         # LLM factory, date context, safe context window
 │   │   │   └── checkpointer.py
 │   │   └── routers/           # auth, chat (+stream/approve/history), upload, logs, system, Google OAuth
-│   ├── tests/                 # pytest suite
-│   └── requirements.txt
-├── frontend/                  # React + Vite SPA
+│   ├── scripts/               # local Google token helpers (generate_token.py, migrate_token.py)
+│   ├── tests/                 # pytest suite (fake LLMs, no API keys)
+│   ├── requirements.txt       # pinned runtime deps (+ requirements-dev.txt for tests)
+│   └── .env.example
+├── frontend/                  # React 19 + Vite + Tailwind SPA (deployed on Vercel)
+│   ├── src/                   # pages, components, services, contexts, hooks, theme, types
+│   └── public/
 ├── docs/                      # Developer documentation (start at docs/README.md)
+├── .github/workflows/ci.yml   # CI: backend tests + frontend lint/typecheck/build
 └── CLAUDE.md                  # Entry point for AI coding assistants
 ```
 
@@ -263,7 +268,7 @@ See [docs/BACKEND.md](docs/BACKEND.md) and [docs/FRONTEND.md](docs/FRONTEND.md) 
 
 ```bash
 git clone https://github.com/Harsh28-raj/agentos-core.git
-cd agentos-core/api-1
+cd agentos-core/backend
 
 python -m venv venv
 source venv/bin/activate      # Windows: venv\Scripts\activate

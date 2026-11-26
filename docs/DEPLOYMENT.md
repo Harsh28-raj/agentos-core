@@ -4,7 +4,7 @@
 
 Backend:
 ```bash
-cd api-1
+cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env    # fill in GROQ_API_KEY, DATABASE_URL, JWT_SECRET_KEY, ENCRYPTION_KEY
@@ -31,7 +31,7 @@ then `DATABASE_URL=postgresql://postgres:pw@localhost:5432/postgres`.
 pgvector is available on Neon (`CREATE EXTENSION vector` runs at startup).
 
 **Backend (Render, Web Service)**
-- Root directory `api-1`, build `pip install -r requirements.txt`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Root directory `backend`, build `pip install -r requirements.txt`, start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
   Keep **one** worker process: the one-run-per-thread lock that prevents double execution of approvals is per process.
 - Env: everything marked required in [CONFIGURATION.md](CONFIGURATION.md), plus
   `CORS_ORIGINS=https://<your-vercel-domain>`, `FRONTEND_URL=https://<your-vercel-domain>`, `DEFAULT_TIMEZONE`.
@@ -52,20 +52,28 @@ pgvector is available on Neon (`CREATE EXTENSION vector` runs at startup).
 5. In the dashboard click **Connect Google** → consent → redirected back to the dashboard, which finishes the
    connection with `POST /integrations/google/complete` (only for the account that started it).
 
-Fallback for the owner without OAuth configured: `python generate_token.py` (needs `credentials.json`, desktop client),
-then `python migrate_token.py --email you@example.com`.
+Fallback for the owner without OAuth configured, from `backend/`: `python scripts/generate_token.py` (needs
+`credentials.json` in `backend/`, desktop client), then `python scripts/migrate_token.py --email you@example.com`.
 
 ## Upgrading from v1.0 (before the security fixes)
 
 - **Logins keep working** (same `users` table, emails now matched case-insensitively). Set `JWT_SECRET_KEY` so sessions survive restarts.
 - **Old conversations are not visible**: they were stored under the shared `default_user` thread key, which no user can access now.
 - **Google token**: v1.0 stored it under `user_id="default_user"`, which is no longer used. Reconnect with
-  **Connect Google** (or `migrate_token.py --email ...`). The old row can be deleted:
+  **Connect Google** (or `scripts/migrate_token.py --email ...`). The old row can be deleted:
   `DELETE FROM user_tokens WHERE user_id = 'default_user';`
 - **Code interpreter is now off** — set `ENABLE_CODE_INTERPRETER=true` only after reading [SECURITY.md](SECURITY.md).
 - **Checkpoints move to Postgres** automatically when `DATABASE_URL` is set (tables created on startup).
 - Set `GROQ_VISION_MODEL` if the default vision model is not available on your Groq account.
 - Old long-term memories have no `user_id` and are therefore not returned to anyone.
+
+## Repository reorganisation (2026-11-27) — action needed on Render
+
+- The backend folder was renamed `api-1/` → **`backend/`**. In Render → service → Settings set
+  **Root Directory = `backend`** (build/start commands are unchanged).
+- **`main` is the only long-lived branch** and the GitHub default (`backend-ml` and `frontend` were merged and
+  deleted). In Render → Settings → Build & Deploy set **Branch = `main`**. Vercel already deploys Production from `main`.
+- Token helpers moved to `backend/scripts/` (run them from `backend/`).
 
 ## Upgrading to the second audit fixes (#50–#78)
 

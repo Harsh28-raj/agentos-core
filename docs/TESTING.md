@@ -3,7 +3,7 @@
 ## Backend — pytest (no API keys, no network)
 
 ```bash
-cd api-1
+cd backend
 python -m venv .venv                 # once; .venv is gitignored. Keeps the pins out of your global Python
 .venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt

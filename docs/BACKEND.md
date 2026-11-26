@@ -1,4 +1,4 @@
-# Backend (`api-1/`)
+# Backend (`backend/`)
 
 FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`.
 
@@ -55,8 +55,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Purpose |
 |---|---|
 | `tests/` | pytest suite, see [TESTING.md](TESTING.md) |
-| `generate_token.py` | Local OAuth flow writing `token.json` (dev only) |
-| `migrate_token.py --email you@x.com` | Store `token.json` for one AgentOS user (fallback to the in-app Connect Google button) |
+| `scripts/generate_token.py` | Local OAuth flow writing `backend/token.json` (dev only). Run from `backend/`: `python scripts/generate_token.py` |
+| `scripts/migrate_token.py --email you@x.com` | Store `token.json` for one AgentOS user (fallback to the in-app Connect Google button) |
 | `requirements.txt` / `requirements-dev.txt` | Pinned runtime / test dependencies |
 | `.env.example` | Template of all env vars |
 

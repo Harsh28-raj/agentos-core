@@ -1,7 +1,7 @@
 # Configuration
 
-Backend variables are read once in `api-1/app/core/config.py` (from the environment or `api-1/.env`).
-Template: `api-1/.env.example`.
+Backend variables are read once in `backend/app/core/config.py` (from the environment or `backend/.env`).
+Template: `backend/.env.example`.
 
 ## Backend
 
@@ -27,7 +27,7 @@ Template: `api-1/.env.example`.
 | `MAX_AGENT_HOPS` | `3` | | Max worker runs per user message |
 | `RECURSION_LIMIT` | `25` | | LangGraph recursion limit per run |
 | `MAX_UPLOAD_MB` | `10` | | Upload size limit |
-| `UPLOAD_DIR` | `api-1/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
+| `UPLOAD_DIR` | `backend/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |
 | `PORT` | `10000` | | Only when running `python -m app.main` |

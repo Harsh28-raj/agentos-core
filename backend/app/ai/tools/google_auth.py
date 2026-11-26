@@ -11,7 +11,7 @@ from app.core.security import decrypt_token, encrypt_token
 from app.db.models import UserToken
 from app.db.postgres import SyncSessionLocal
 
-# Only for local development: lets `local_test_user` use a token.json made by generate_token.py.
+# Only for local development: lets `local_test_user` use a token.json made by scripts/generate_token.py.
 LOCAL_TEST_USER = "local_test_user"
 
 

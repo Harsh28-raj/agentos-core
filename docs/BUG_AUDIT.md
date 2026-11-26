@@ -1,7 +1,7 @@
 # Bug Audit (2026-10-31)
 
 Full-project audit of v1.0 (commit `d114c30`) and the fixes that followed. "Verified" = how the fix was checked:
-**T** automated test in `api-1/tests`, **E2E** Playwright run against the real backend, **PG** manual run on real Postgres,
+**T** automated test in `backend/tests`, **E2E** Playwright run against the real backend, **PG** manual run on real Postgres,
 **R** code review only.
 
 ## Fixed
@@ -71,7 +71,7 @@ Full-project audit of v1.0 (commit `d114c30`) and the fixes that followed. "Veri
 
 ## Second audit (2026-11-27)
 
-Full re-audit after the fixes above. Each fix has a regression test in `api-1/tests/test_fixes.py` named
+Full re-audit after the fixes above. Each fix has a regression test in `backend/tests/test_fixes.py` named
 `test_<#>_…` (**T**). **P** = the bug was first reproduced with a probe test before fixing. Frontend changes are
 checked by `npm run check` (lint + types + build), **L**.
 

@@ -38,14 +38,13 @@ htmlcov/
 *.njsproj
 *.sln
 *.sw?
+# App data and secrets (never commit)
 chroma_db/
-
+uploads/
+.env.local
+.env.*.local
+!.env.example
 credentials.json
 token.json
 token.json.bak
 *.bak
-credentials..json
-api-1/.envapi-1/uploads/
-uploads/
-frontend/.env.local
-!.env.example

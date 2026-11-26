@@ -1,6 +1,6 @@
 # Agents and Tools
 
-Code: `api-1/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/supervisor.py`.
+Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/supervisor.py`.
 
 ## Supervisor (router)
 

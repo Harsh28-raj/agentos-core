@@ -9,7 +9,7 @@
 │             · TaskBoard (tool activity) · Memory    │
 └───────────────┬─────────────────────────────────────┘
                 │ HTTPS, Authorization: Bearer <JWT>, SSE for chat
-┌───────────────▼──────────── api-1/ (Render) ────────┐
+┌───────────────▼──────────── backend/ (Render) ────────┐
 │ FastAPI app (app/main.py)                            │
 │  routers: auth · chat · upload · logs · system ·     │
 │           integrations (Google OAuth)                │
@@ -71,11 +71,12 @@ START → supervisor ─┬─▶ research_agent ─┐
 ## Repository layout
 
 ```
-api-1/            backend (see BACKEND.md)
+backend/          FastAPI backend (see BACKEND.md), deployed on Render (root directory `backend`)
   app/            application package
+  scripts/        local Google token helpers (generate_token.py, migrate_token.py)
   tests/          pytest suite (fake LLMs, no keys needed)
-  generate_token.py / migrate_token.py   local Google token helpers
-frontend/         React SPA (see FRONTEND.md)
+frontend/         React SPA (see FRONTEND.md), deployed on Vercel (root directory `frontend`)
 docs/             this documentation
+.github/          CI workflow (backend tests, frontend checks)
 CLAUDE.md         short entry point for AI assistants
 ```

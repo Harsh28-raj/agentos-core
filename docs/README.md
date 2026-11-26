@@ -19,7 +19,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 
 ## 30-second summary
 
-- **Monorepo**: `api-1/` = FastAPI + LangGraph backend (Python 3.11+), `frontend/` = React 19 + Vite + Tailwind 4 SPA.
+- **Monorepo**: `backend/` = FastAPI + LangGraph backend (Python 3.11+), `frontend/` = React 19 + Vite + Tailwind 4 SPA.
 - **Flow**: browser → `POST /api/v1/chat/stream` (JWT) → supervisor LangGraph → worker agent (research / coder / vision / gmail / calendar) → tools. Side-effecting tools (`send_email`, `create_calendar_event`) call `interrupt()` and wait for human approval.
 - **State**: Postgres holds users, audit logs, encrypted Google tokens, pgvector memory and LangGraph checkpoints (paused approvals survive restarts).
 - **LLM**: Groq (`GROQ_MODEL`, default `llama-3.1-8b-instant`).
@@ -27,8 +27,8 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 
 ## Conventions for contributors (human or AI)
 
-- Backend tests: `cd api-1 && pip install -r requirements-dev.txt && pytest` (no API keys needed).
+- Backend tests: `cd backend && pip install -r requirements-dev.txt && pytest` (no API keys needed).
 - Frontend checks: `cd frontend && npm run check` (lint + typecheck + build).
-- New env vars go in `api-1/app/core/config.py` **and** [CONFIGURATION.md](CONFIGURATION.md) **and** `api-1/.env.example`.
+- New env vars go in `backend/app/core/config.py` **and** [CONFIGURATION.md](CONFIGURATION.md) **and** `backend/.env.example`.
 - New endpoints must depend on `get_current_user` and scope data by `user.id` (see [SECURITY.md](SECURITY.md)).
 - Keep these docs in sync when you change behaviour they describe.
