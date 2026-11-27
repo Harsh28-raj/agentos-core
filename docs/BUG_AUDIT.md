@@ -113,6 +113,7 @@ checked by `npm run check` (lint + types + build), **L**.
 |---|---|---|---|---|
 | 79 | 🟠 | Sending the same message twice ("hlo") got "I couldn't produce an answer": the router answered FINISH for a new message | A new user message always goes to a worker (code guard + router rule) | T, live |
 | 80 | 🟠 | Prompts were short per-agent texts with no shared rules; injection defence was a single sentence in some prompts | `prompts.py` (shared `BASE_RULES` + structured role prompts) and `guardrails.py` (delimited, tag-proof, flagged untrusted content) | T, live |
+| 83 | 🟠 | One model only: when Groq retired it every chat failed | `GROQ_FALLBACK_MODELS` chain for router and workers, fast hand-over, `models` in the `done` event, warning log | T, live (broken primary → answered by `gpt-oss-20b`) |
 | 82 | 🟠 | No rate limiting or quotas: login brute force, one user could exhaust the Groq quota | Per-IP auth limit, per-user chat/upload limits, daily message quota in Postgres, token usage, 429 + Retry-After, usage shown in the UI | T |
 | 81 | 🟡 | No conversation list: "New chat" made old conversations unreachable | `chat_threads` table, `GET/PATCH /chat/threads`, sidebar with grouping, rename, delete | T, E2E |
 

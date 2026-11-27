@@ -27,7 +27,7 @@ from app.ai.agents.coder_agent import build_coder_agent
 from app.ai.agents.gmail_agent import build_gmail_agent
 from app.ai.agents.research_agent import build_research_agent
 from app.ai.agents.vision_agent import build_vision_agent
-from app.ai.llm import context_window, get_llm, now_context
+from app.ai.llm import context_window, get_router_llm, now_context
 from app.core import config
 
 logger = logging.getLogger(__name__)
@@ -84,7 +84,7 @@ def _parse_route(text: str) -> str | None:
 
 def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
     """Compiles the graph. `llm`/`worker_llm` are injectable for tests (default: Groq)."""
-    router_llm = (llm or get_llm()).bind(response_format={"type": "json_object"})
+    router_llm = llm.bind(response_format={"type": "json_object"}) if llm else get_router_llm()
 
     async def supervisor_node(state: AgentState, config: RunnableConfig) -> dict:
         messages = list(state.get("messages", []))

@@ -4,7 +4,7 @@ Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/su
 
 ## Supervisor (router)
 
-- Model: `get_llm()` bound with `response_format={"type": "json_object"}`; must answer `{"next": "<worker>|FINISH"}`.
+- Model: `get_router_llm()` — `GROQ_MODEL` in JSON mode with the `GROQ_FALLBACK_MODELS` chain (`with_fallbacks`); must answer `{"next": "<worker>|FINISH"}`.
 - Input: system prompt + current date (`now_context()`) + `_router_view(messages)` — a plain-text transcript
   (user messages and `[worker_name] answer` lines; tool calls and results removed), limited by `context_window()`.
 - Safety rails, applied after the model answers:
@@ -15,7 +15,9 @@ Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/su
 
 ## Workers
 
-All are `create_react_agent(llm, tools, prompt=agent_prompt(SYSTEM_PROMPT), name=...)` with `FallbackLLMWrapper(get_llm())`.
+All are `create_react_agent(llm, tools, prompt=agent_prompt(SYSTEM_PROMPT), name=...)` with `get_worker_llm()`:
+`FallbackLLMWrapper(primary, fallbacks=[...])` — native tool calls, recovery of tool calls printed as JSON text, and
+the model fallback chain (any error from one model moves on to the next).
 `agent_prompt` = `prompts.BASE_RULES` (identity, response style, honesty, security rules shared by every agent) +
 the agent's role prompt from `app/ai/prompts.py` (`RESEARCH`, `CODER`, `VISION`, `GMAIL`, `CALENDAR`: role, how to
 work, agent-specific safety) + current date/timezone + `context_window(messages)`. Edit prompts in `prompts.py` only.

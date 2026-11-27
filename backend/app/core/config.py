@@ -43,6 +43,10 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 # Text-only models cannot read images; this must be a Groq vision-capable model.
 GROQ_VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
+# Tried in order when GROQ_MODEL fails (retired model, rate limit, outage). Comma separated; empty disables.
+# Each must support tool calling + JSON mode. Vision has no fallback (needs an image-capable model).
+GROQ_FALLBACK_MODELS = [m.strip() for m in os.getenv(
+    "GROQ_FALLBACK_MODELS", "openai/gpt-oss-20b,openai/gpt-oss-120b").split(",") if m.strip()]
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 
 # --- Storage ---

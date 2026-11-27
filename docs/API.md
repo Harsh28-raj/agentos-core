@@ -43,7 +43,7 @@ The run continues (and is checkpointed) even if the client disconnects.
 | `tool_end` | `tool`, `output` (≤150 chars), `status` (`completed`/`failed`), `content` | Tool finished |
 | `token` | `content` | Streamed model text (workers only; router JSON, text-printed tool calls and models called inside tools are never streamed) |
 | `hitl_pause` | `content`, `tool`, `pending_args`, `interrupts`, `pending_count` | **Final** — waiting for approval |
-| `done` | `reply`, `tokens: {input, output, total}` | **Final** — authoritative final answer |
+| `done` | `reply`, `tokens: {input, output, total}`, `models` (models that answered; shows a fallback) | **Final** — authoritative final answer |
 | `error` | `content` | **Final** — friendly error |
 
 ### `POST /chat/approve`

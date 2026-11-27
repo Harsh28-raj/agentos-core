@@ -3,6 +3,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable
 from langchain_groq import ChatGroq
 
 from app.core import config
@@ -18,6 +19,30 @@ def get_llm(model: str | None = None, **overrides) -> ChatGroq:
     )
     params.update(overrides)
     return ChatGroq(**params)
+
+
+def chat_models() -> tuple[ChatGroq, list[ChatGroq]]:
+    """(primary, fallbacks). With fallbacks configured, each model retries less so a failing
+    model hands over in seconds instead of sitting through long retry back-offs."""
+    names = [m for m in config.GROQ_FALLBACK_MODELS if m != config.GROQ_MODEL]
+    retries = 1 if names else 5
+    return get_llm(max_retries=retries), [get_llm(model=m, max_retries=retries) for m in names]
+
+
+def get_router_llm() -> Runnable:
+    """Supervisor model in JSON mode, with the same fallback chain as the workers."""
+    primary, fallbacks = chat_models()
+    fmt = {"type": "json_object"}
+    bound = primary.bind(response_format=fmt)
+    return bound.with_fallbacks([f.bind(response_format=fmt) for f in fallbacks]) if fallbacks else bound
+
+
+def get_worker_llm():
+    """Worker model: native tool calls, text-JSON tool-call recovery, and model fallback."""
+    from app.ai.llm_wrapper import FallbackLLMWrapper
+
+    primary, fallbacks = chat_models()
+    return FallbackLLMWrapper(primary, fallbacks=fallbacks)
 
 
 def get_vision_llm() -> ChatGroq:

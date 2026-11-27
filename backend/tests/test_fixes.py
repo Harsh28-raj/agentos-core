@@ -745,3 +745,41 @@ def test_82_sliding_window_unit():
     assert w.hit("k", 2, window=60) == 0 and w.hit("k", 2, window=60) == 0
     assert w.hit("k", 2, window=60) > 0
     assert w.hit("k", 0) == 0  # 0 disables the limit
+
+
+# ------------------------------------------------------------ #83 model fallback
+
+class _Down(ScriptedChatModel):
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls.append(messages)
+        raise RuntimeError("Error code: 404 - model_not_found")
+
+
+def test_83_worker_and_router_fall_back_to_the_next_model(client, make_user):
+    from langgraph.checkpoint.memory import MemorySaver
+
+    from app.ai.agents.supervisor import build_supervisor_graph
+    from app.ai.llm_wrapper import FallbackLLMWrapper
+    from app.main import app
+    down_router, ok_router = _Down(), ScriptedChatModel(script=[route("research_agent"), route("FINISH")])
+    down_worker, ok_worker = _Down(), ScriptedChatModel(script=["answered by the backup model"])
+    router = down_router.with_fallbacks([ok_router])
+    app.state.graph = build_supervisor_graph(
+        MemorySaver(), llm=router, worker_llm=FallbackLLMWrapper(down_worker, fallbacks=[ok_worker]))
+    user = make_user()
+    res = chat(client, user, "hello")
+    assert res.json()["reply"] == "answered by the backup model"
+    assert down_worker.calls and down_router.calls  # the primaries really were tried first
+
+
+def test_83_fallback_chain_is_built_from_config(monkeypatch):
+    from app.ai import llm
+    from app.core import config
+    monkeypatch.setattr(config, "GROQ_MODEL", "primary-model")
+    monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", ["primary-model", "backup-a", "backup-b"])
+    primary, fallbacks = llm.chat_models()
+    assert primary.model_name == "primary-model" and [f.model_name for f in fallbacks] == ["backup-a", "backup-b"]
+    assert primary.max_retries == 1  # fail over fast when backups exist
+    monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", [])
+    primary, fallbacks = llm.chat_models()
+    assert fallbacks == [] and primary.max_retries == 5

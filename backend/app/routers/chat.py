@@ -297,6 +297,7 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
     last_route = None
     open_tools: dict[str, str] = {}  # run_id -> tool name, for tools that started but did not finish
     gates: dict[str, TokenGate] = {}
+    models: list[str] = []  # models that actually answered (shows when a fallback took over)
     async for event in graph.astream_events(graph_input, config=cfg, version="v2"):
         kind = event.get("event")
         name = event.get("name", "")
@@ -322,6 +323,11 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
             yield {"type": "tool_end", "tool": name, "content": f"Finished executing {name}", "output": output[:150],
                    "status": status}
         elif kind == "on_chat_model_end":
+            model_name = event.get("metadata", {}).get("ls_model_name")
+            if model_name and model_name not in models:
+                models.append(model_name)
+                if model_name != config.GROQ_MODEL and model_name != config.GROQ_VISION_MODEL:
+                    logger.warning(f"Fallback model answered: {model_name} (primary {config.GROQ_MODEL})")
             usage = getattr(event.get("data", {}).get("output"), "usage_metadata", None) or {}
             input_tokens += usage.get("input_tokens", 0)
             output_tokens += usage.get("output_tokens", 0)
@@ -348,7 +354,8 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
         return
     state = await graph.aget_state(cfg)
     yield {"type": "done", "reply": final_reply(list(state.values.get("messages", []))),
-           "tokens": {"input": input_tokens, "output": output_tokens, "total": input_tokens + output_tokens}}
+           "tokens": {"input": input_tokens, "output": output_tokens, "total": input_tokens + output_tokens},
+           "models": models}
 
 
 def _pause_event(pause: dict) -> dict:
