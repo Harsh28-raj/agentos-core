@@ -22,7 +22,9 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Responsibility |
 |---|---|
 | `models.py` | SQLAlchemy models: `User`, `EpisodicLog`, `UserToken` |
-| `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` creates tables + pgvector (separate transaction) and sets `PGVECTOR_AVAILABLE`. `log_episodic_event()` |
+| `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` enables pgvector (separate transaction, sets `PGVECTOR_AVAILABLE`), then applies Alembic migrations. `log_episodic_event()` |
+| `migrate.py` | `migrate(connection)`: adopts a pre-Alembic database at baseline `0001`, then `alembic upgrade head` (called by `init_db()`) |
+| `migrations/` | Alembic: `env.py` (own tables only, `render_as_batch=True`), `baseline.py` (schema of `0001`), `versions/`. CLI config: `backend/alembic.ini` |
 | `vector_store.py` | Lazy PGVector store (FastEmbed `bge-small-en-v1.5`). `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
 
 ### `app/ai/`

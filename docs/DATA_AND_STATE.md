@@ -26,8 +26,19 @@ chat_threads   id PK, user_id (idx), thread_id, title, created_at, updated_at (i
 user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_at,
                UNIQUE(user_id, service_name)   -- only on newly created tables
 ```
-No migration tool: `init_db()` runs `create_all` and `ALTER TABLE episodic_logs ADD COLUMN IF NOT EXISTS ...`
-for the HITL columns. Timestamps are naive UTC (`created_at + 'Z'` when displaying).
+**Migrations: Alembic** (`app/db/migrations/`, D-12). `init_db()` runs `alembic upgrade head` on startup through
+`app/db/migrate.py`, on the app's own connection, with `render_as_batch=True` so column changes also work on SQLite.
+- Revision `0001` (`baseline.py`) is the six tables above. A database created before Alembic (tables present, no
+  `alembic_version`) is adopted on first start: missing baseline tables are created, the late `episodic_logs`
+  audit columns are added if absent, then it is stamped `0001`. No rows are touched. (Old Postgres databases keep
+  `JSONB` for those audit columns; the models say `JSON`. Both work.)
+- Only these tables are managed: LangGraph checkpoint tables and the pgvector memory tables are ignored.
+- **Changing the schema:** edit `app/db/models.py`, then from `backend/` run
+  `alembic revision --autogenerate -m "what changed"` (uses `DATABASE_URL`; a throwaway SQLite URL is fine), check
+  the generated file in `app/db/migrations/versions/`, and commit it. `tests/test_migrations.py` fails if models
+  and migrations disagree. Never edit a released revision or `baseline.py`.
+
+Timestamps are naive UTC (`created_at + 'Z'` when displaying).
 
 ## Checkpointer selection (`app/ai/checkpointer.py`)
 

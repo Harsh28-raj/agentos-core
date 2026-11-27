@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core import config
-from app.db.models import Base, EpisodicLog  # noqa: F401  (EpisodicLog is re-exported)
+from app.db.models import EpisodicLog  # noqa: F401  (EpisodicLog is re-exported)
 
 logger = logging.getLogger(__name__)
 
@@ -85,14 +85,12 @@ async def init_db():
         except Exception as e:
             logger.warning(f"pgvector extension unavailable (long-term memory disabled): {e}")
     try:
+        from app.db.migrate import migrate
+
+        # Alembic migrations (app/db/migrations). A database created before Alembic is adopted first.
         async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
-            if IS_POSTGRES:
-                # Columns added after the first release (create_all does not alter existing tables)
-                for column, kind in (("action_taken", "VARCHAR"), ("original_args", "JSONB"),
-                                     ("modified_args", "JSONB"), ("human_feedback", "TEXT")):
-                    await conn.execute(text(f"ALTER TABLE episodic_logs ADD COLUMN IF NOT EXISTS {column} {kind}"))
-        logger.info("Database initialized.")
+            await conn.run_sync(migrate)
+        logger.info("Database initialized (migrations applied).")
     except Exception as e:
         logger.error(f"Error initializing database: {e}")
 
