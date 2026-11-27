@@ -11,6 +11,11 @@ Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/su
   1. Unparseable answer → `research_agent` if the last message is from the user, else `FINISH`.
   2. Same worker as the one that just replied → `FINISH` (prevents ping-pong).
   3. `hops` (worker runs since the last user message) ≥ `MAX_AGENT_HOPS` (3) → `FINISH` without asking the model.
+  4. Follow-up reply (`is_follow_up()`: at most 8 words starting with "yes", "ok", "send it", "looks good", "no", …)
+     → back to the worker that wrote the last answer (`previous_worker()`), whatever the model picked. Fixes the
+     `gmail-send` eval, where a fallback router sent "Looks good, send it." to `research_agent`.
+  5. A new user message never ends with `FINISH`; a second worker only runs when the user asked for several steps
+     (`asks_for_more_than_one_step()`).
 - State: `AgentState{messages, next, hops}`. `next` doubles as "which worker just ran".
 
 ## Workers

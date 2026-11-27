@@ -861,3 +861,68 @@ def test_86_repeated_identical_draft_creates_one(monkeypatch):
     assert svc.users.return_value.drafts.return_value.create.call_count == 1
     # A different draft is still created
     assert "d2" in gmail.draft_email.invoke({**args, "body": "30 minutes late"}, config=cfg)
+
+
+# ------------------------------------------------------------ gmail-send eval: follow-up replies
+
+def test_follow_up_wording():
+    from app.ai.agents.supervisor import is_follow_up
+    for text in ["Looks good, send it.", "yes", "Yes please", "ok", "send it", "no, make it 5pm", "go ahead", "LGTM"]:
+        assert is_follow_up(text), text
+    for text in ["What's the weather in Paris?", "Do I have any emails from my boss?", "thanks",
+                 "yes and also check my calendar for tomorrow and then email Rahul about the plan"]:
+        assert not is_follow_up(text), text
+
+
+def test_follow_up_goes_back_to_the_worker_that_showed_the_draft(client, llms, make_user, monkeypatch):
+    """gmail-send eval: a fallback router sent "Looks good, send it." to research_agent, which has no Gmail tools."""
+    router_llm, worker_llm = llms
+    svc = _gmail(monkeypatch, to="priya@example.com", subject="Running late", body="15 minutes late")
+    user = make_user()
+    router_llm.script += [route("gmail_agent"), route("FINISH")]
+    worker_llm.script += ["Draft ready (draft_id d1) to priya@example.com: 'Running late'. Send it?"]
+    chat(client, user, "Draft an email to priya@example.com saying I'll be 15 minutes late.")
+
+    router_llm.script += [route("research_agent")]  # the wrong route the weak router picked
+    worker_llm.script += [tool_call("send_email", {"draft_id": "d1"})]
+    res = chat(client, user, "Looks good, send it.").json()
+    assert "# Role: Gmail agent" in worker_llm.calls[-1][0].content
+    assert res["interrupt_data"]["recipient"] == "priya@example.com"  # paused for approval, nothing sent yet
+    svc.users.return_value.drafts.return_value.send.assert_not_called()
+
+    worker_llm.script += ["Sent."]
+    router_llm.script += [route("FINISH")]
+    assert approve(client, user, action="CONFIRM").status_code == 200
+    svc.users.return_value.drafts.return_value.send.assert_called_once()
+
+
+def test_follow_up_without_a_previous_worker_keeps_the_router_choice(client, llms, make_user):
+    router_llm, worker_llm = llms
+    user = make_user()
+    router_llm.script += [route("research_agent"), route("FINISH")]
+    worker_llm.script += ["Hi! What can I do?"]
+    assert chat(client, user, "yes").json()["reply"] == "Hi! What can I do?"
+    assert "# Role: Research agent" in worker_llm.calls[-1][0].content
+
+
+def test_gmail_prompt_does_not_invite_not_connected_claims():
+    from app.ai import prompts
+    assert "Do not ask which draft" in prompts.GMAIL
+    assert 'Only if a Gmail tool actually returns "Google account is not connected"' in prompts.GMAIL
+
+
+def test_eval_fake_gmail_can_create_and_send_drafts():
+    """The eval fake shadowed its drafts() method with a dict, so every eval draft failed."""
+    from app.ai.tools import gmail
+    from evals import fakes
+    gmail._recent_drafts.clear()
+    svc = fakes.FakeGmail()
+    cfg = {"configurable": {"user_id": "eval"}}
+    original = gmail.gmail_service
+    gmail.gmail_service = lambda uid: svc
+    try:
+        out = gmail.draft_email.invoke({"recipient": "priya@example.com", "subject": "Running late",
+                                        "body": "15 minutes late"}, config=cfg)
+    finally:
+        gmail.gmail_service = original
+    assert out == "Draft created successfully. Draft ID: d1" and "d1" in svc.saved_drafts
