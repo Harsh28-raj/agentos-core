@@ -1,8 +1,11 @@
 import { API_BASE_URL } from '../env'
 import { ApiError, apiClient, authHeaders, errorMessage, notifyUnauthorized } from './apiClient'
-import type { ApprovalAction, ChatReply, HistoryResponse, LogEntry, StreamEvent, SystemStatus } from '../types'
+import type { ApprovalAction, ChatReply, HistoryResponse, LogEntry, StreamEvent, SystemStatus, ThreadSummary } from '../types'
 
 export const chatService = {
+  threads: () => apiClient.get<{ threads: ThreadSummary[] }>('/chat/threads'),
+  renameThread: (threadId: string, title: string) =>
+    apiClient.patch<{ thread_id: string; title: string }>(`/chat/threads/${threadId}`, { title }),
   history: (threadId: string) => apiClient.get<HistoryResponse>(`/chat/history/${threadId}`),
   clear: (threadId: string) => apiClient.delete<{ status: string }>(`/chat/history/${threadId}`),
   /** `interruptIds` are the actions the user was shown; the server refuses (409) if they changed.

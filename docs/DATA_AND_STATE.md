@@ -7,6 +7,7 @@
 | Users | Postgres `users` | `id` (int), `email` unique |
 | Conversation + paused approvals | LangGraph checkpointer (Postgres tables created by `AsyncPostgresSaver.setup()`) | thread key `agentos_new:<user_id>_<thread_id>` |
 | Audit trail (tool calls, approvals) | Postgres `episodic_logs` | `thread_id` column = the same thread key |
+| Conversation list (sidebar) | Postgres `chat_threads` (title, created_at, updated_at) | `(user_id, thread_id)` unique |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
 | Long-term memory (facts, uploaded docs) | pgvector collection `agent_memory` (langchain-postgres tables), text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
 | Uploaded images | Local disk `UPLOAD_DIR/<user_id>/<uuid>.<ext>` | per user folder |
@@ -19,6 +20,7 @@ users          id PK, email UNIQUE, hashed_password (bcrypt), created_at
 episodic_logs  id PK, thread_id (idx), run_id, tool_name, tool_input JSON, tool_output JSON,
                reasoning_steps JSON, status, latency_ms, created_at, action_taken,
                original_args JSON, modified_args JSON, human_feedback TEXT
+chat_threads   id PK, user_id (idx), thread_id, title, created_at, updated_at (idx), UNIQUE(user_id, thread_id)
 user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_at,
                UNIQUE(user_id, service_name)   -- only on newly created tables
 ```

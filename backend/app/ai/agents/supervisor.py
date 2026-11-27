@@ -50,7 +50,8 @@ Given the conversation, decide which worker acts next, or FINISH.
 - gmail_agent: searching, reading, drafting or sending emails.
 - calendar_agent: checking the schedule or creating calendar events.
 Rules:
-1. If the latest message is from the user, pick the worker for it.
+1. If the latest message is from the user, you MUST pick a worker for it (never FINISH), even if a similar
+   message was answered earlier. When unsure, pick research_agent.
 2. If a worker has replied and the user's whole request is answered, or the worker asked the user a question, respond FINISH.
 3. Only pick another worker if part of the user's request is still not done (e.g. "check my calendar, then email Rahul").
 4. Never pick the worker that just replied.
@@ -108,6 +109,10 @@ def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
         if route is None:
             # Unparseable answer: start with the general agent, or stop after a worker replied
             route = "research_agent" if new_request else "FINISH"
+        if new_request and route == "FINISH":
+            # A new user message always gets an answer. The router sometimes says FINISH when the
+            # same text ("hi") was already answered earlier, which left the user with no reply.
+            route = "research_agent"
         if route == last_worker:
             route = "FINISH"
         logger.info(f"Supervisor routing to: {route} (hop {hops})")

@@ -46,6 +46,14 @@ export type StreamEvent =
     }
   | { type: 'done'; reply: string; tokens: { input: number; output: number; total: number } }
 
+/** One conversation in the history sidebar. */
+export interface ThreadSummary {
+  thread_id: string
+  title: string
+  created_at: string | null
+  updated_at: string | null
+}
+
 export interface LogEntry {
   id: number
   run_id: string

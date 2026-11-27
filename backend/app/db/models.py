@@ -42,6 +42,20 @@ class UserToken(Base):
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
+class ChatThread(Base):
+    """One row per conversation, for the chat history sidebar. Messages themselves live in the
+    LangGraph checkpointer; this only stores what the list needs (title, timestamps)."""
+    __tablename__ = "chat_threads"
+    __table_args__ = (UniqueConstraint("user_id", "thread_id", name="uq_user_thread"),)
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    thread_id = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    created_at = Column(DateTime, default=_utcnow)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, index=True)
+
+
 class User(Base):
     __tablename__ = "users"
 

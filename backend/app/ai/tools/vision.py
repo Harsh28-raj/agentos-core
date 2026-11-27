@@ -54,6 +54,8 @@ def analyze_image(
         return f"Error: image '{path.name}' not found. Uploaded images: {', '.join(uploads) or 'none'}."
     try:
         mime_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
-        return describe_image_bytes(path.read_bytes(), mime_type, prompt)
+        from app.ai.guardrails import untrusted
+        # Text inside images can be written by anyone: hand it to the model as data
+        return untrusted("image", describe_image_bytes(path.read_bytes(), mime_type, prompt))
     except Exception as e:
         return f"Error analyzing image: {e}"

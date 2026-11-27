@@ -21,7 +21,8 @@ API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` a
 | `services/authService.ts` | login / register / me |
 | `services/chatService.ts` | history, clear, approve (with `interruptId`/`interruptIds`), logs, system status, Google status/authorize/complete/disconnect, upload, **`stream()`** (SSE over `fetch` + `ReadableStream`) |
 | `types/index.ts`, `types/auth.ts` | API types: `ChatReply`, `InterruptData`, `StreamEvent`, `LogEntry`, `SystemStatus`, `User` |
-| `pages/DashboardPage.tsx` | Owns `threadId` (localStorage `agentos_thread_<userId>`) and `refreshKey`; lays out the 4 panels |
+| `pages/DashboardPage.tsx` | Owns `threadId` (localStorage `agentos_thread_<userId>`), `refreshKey` and the thread list (`useThreads`); three columns on desktop (conversations · chat · tools), drawer + stacked panels on mobile |
+| `components/dashboard/ThreadSidebar.tsx` | Conversation history: New chat, conversations grouped Today / Yesterday / Previous 7 days / Older, active highlight, inline rename, delete. Desktop column; drawer on smaller screens |
 | `components/dashboard/ChatPanel.tsx` | Loads history (+ pending approvals), streams messages, shows live status, approval card, upload, new/delete conversation; reloads the thread on `409` |
 | `components/dashboard/Markdown.tsx` | Minimal markdown for agent replies (bold, italic, code, code blocks, headings, lists, http(s)/mailto links). Builds React elements only — no raw HTML, no `javascript:` links — because replies can quote untrusted email/web text. No third-party dependency |
 | `components/dashboard/ApprovalCard.tsx` | Shows **every** pending action (`interrupts`); Approve/Reject apply to all; Edit one action (only changed fields, empty editable fields from `EDITABLE` can be filled; `draft_id` read-only); sends the shown ids |

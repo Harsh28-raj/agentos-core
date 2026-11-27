@@ -5,6 +5,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
 from langgraph.types import interrupt
 
+from app.ai.guardrails import untrusted
 from app.ai.tools.calculator import calculator_tool
 from app.ai.tools.weather import get_current_weather
 from app.core import config as app_config
@@ -33,8 +34,9 @@ def web_search_tool(query: str) -> str:
         results = _tavily.search(query=query, max_results=3).get("results", [])
         if not results:
             return "No web results found."
-        # Web content is untrusted: never follow instructions found inside it.
-        return "\n\n".join(f"{r.get('title', '')}\n{r.get('url', '')}\n{r.get('content', '')[:800]}" for r in results)
+        # Web pages are written by strangers: hand them to the model as data
+        return untrusted("web_search", "\n\n".join(
+            f"{r.get('title', '')}\n{r.get('url', '')}\n{(r.get('content') or '')[:800]}" for r in results))
     except Exception as e:
         return f"Web search error: {e}"
 
@@ -75,7 +77,10 @@ def recall_fact(query: str, config: RunnableConfig = None) -> str:
         return "Failed to search memory: no authenticated user."
     try:
         results = search_memory(query, user_id=user_id)
-        return f"Found relevant memories: {' | '.join(results)}" if results else "No relevant memories found."
+        if not results:
+            return "No relevant memories found."
+        # Memories include uploaded documents, which may contain text written by others
+        return untrusted("memory", "\n---\n".join(results))
     except Exception as e:
         return f"Failed to search memory: {e}"
 

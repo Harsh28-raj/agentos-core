@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import {
   AlertTriangle,
   ArrowUp,
@@ -49,6 +49,10 @@ interface Props {
   threadId: string
   onNewThread: () => void
   onActivity: () => void
+  /** Told when a request starts/ends, so other panels can avoid switching threads mid-run */
+  onBusyChange?: (busy: boolean) => void
+  /** Optional control shown before the title (e.g. the mobile conversations button) */
+  leading?: ReactNode
 }
 
 let nextId = 0
@@ -59,7 +63,7 @@ const msg = (role: Message['role'], content: string, tone?: Message['tone']): Me
   tone,
 })
 
-export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
+export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, leading }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [pending, setPending] = useState<PendingAction[] | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -75,6 +79,10 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
     const list = listRef.current
     if (list) list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' })
   }, [messages, status, pending])
+
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
 
   // Grow the composer with its content (up to ~6 lines)
   useEffect(() => {
@@ -240,6 +248,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity }: Props) {
     <section className="flex flex-1 min-h-0 flex-col rounded-xl border border-line bg-surface shadow-sm overflow-hidden">
       <header className="flex items-center justify-between gap-2 shrink-0 px-4 py-3 border-b border-line">
         <div className="flex items-center gap-2.5 min-w-0">
+          {leading}
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/15 text-accent-text" aria-hidden="true">
             <Bot size={16} />
           </span>

@@ -56,12 +56,20 @@ Body: `{thread_id, action: "CONFIRM"|"REJECT"|"EDIT", updated_args?: {...}, inte
 - Response: `{status: "resumed"|"rejected", message, reply, [hitl_interrupt, interrupt_data, interrupts, pending_count]}`
   (another approval can follow if the agent chains a second risky action).
 
+### `GET /chat/threads?limit=100`
+The caller's conversations for the history sidebar, most recently active first:
+`{threads: [{thread_id, title, created_at, updated_at}]}`. A thread is listed from its first message; the title is the
+first line of that message (≤ 60 chars). Every chat/approve request bumps `updated_at`.
+
+### `PATCH /chat/threads/{thread_id}`
+Body `{title: str (1–80)}` → `{thread_id, title}` · `404` if the thread is not the caller's.
+
 ### `GET /chat/history/{thread_id}`
 `{history: [{role: "user"|"assistant", content}], pending: <pause payload>|null, busy: bool}` — only messages the user saw
 (no tool messages). `pending` lets the UI restore the approval card after a reload.
 
 ### `DELETE /chat/history/{thread_id}`
-Deletes all checkpoints of that thread and its audit rows. `{status: "success", message}` · `409` while a run is in progress.
+Deletes all checkpoints of that thread, its audit rows and its sidebar entry. `{status: "success", message}` · `409` while a run is in progress.
 
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).

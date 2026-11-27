@@ -62,8 +62,10 @@ def context_window(messages: list[BaseMessage], limit: int | None = None) -> lis
 
 
 def agent_prompt(system_text: str):
-    """Builds a create_react_agent prompt callable: system text + clock + safe history window."""
+    """Builds a create_react_agent prompt callable: shared rules + role prompt + clock + safe history window."""
+    from app.ai.prompts import BASE_RULES
+
     def _prompt(state) -> list[BaseMessage]:
-        system = SystemMessage(content=f"{system_text.strip()}\n\n{now_context()}")
+        system = SystemMessage(content=f"{BASE_RULES}\n\n{system_text.strip()}\n\n# Current date\n{now_context()}")
         return [system, *context_window(state["messages"])]
     return _prompt

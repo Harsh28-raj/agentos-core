@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { chatService } from '../services/chatService'
-import type { LogEntry, SystemStatus } from '../types'
+import type { LogEntry, SystemStatus, ThreadSummary } from '../types'
 
 /** Audit log of one thread, re-fetched whenever `refreshKey` changes. */
 export function useThreadLogs(threadId: string, refreshKey: number) {
@@ -23,6 +23,26 @@ export function useThreadLogs(threadId: string, refreshKey: number) {
   }, [threadId, refreshKey])
 
   return { logs, error }
+}
+
+/** The user's conversations for the history sidebar, re-fetched whenever `refreshKey` changes. */
+export function useThreads(refreshKey: number) {
+  const [threads, setThreads] = useState<ThreadSummary[]>([])
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    chatService
+      .threads()
+      .then((res) => !cancelled && setThreads(res.threads))
+      .catch(() => undefined) // the list is a convenience; chat keeps working without it
+      .finally(() => !cancelled && setLoaded(true))
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey])
+
+  return { threads, loaded, setThreads }
 }
 
 /** Live tool/integration status from GET /system/status, polled every minute. */

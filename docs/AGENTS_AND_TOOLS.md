@@ -16,7 +16,9 @@ Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/su
 ## Workers
 
 All are `create_react_agent(llm, tools, prompt=agent_prompt(SYSTEM_PROMPT), name=...)` with `FallbackLLMWrapper(get_llm())`.
-`agent_prompt` = system prompt + current date/timezone + `context_window(messages)`.
+`agent_prompt` = `prompts.BASE_RULES` (identity, response style, honesty, security rules shared by every agent) +
+the agent's role prompt from `app/ai/prompts.py` (`RESEARCH`, `CODER`, `VISION`, `GMAIL`, `CALENDAR`: role, how to
+work, agent-specific safety) + current date/timezone + `context_window(messages)`. Edit prompts in `prompts.py` only.
 
 | Worker | Node type | Tools | Notes |
 |---|---|---|---|
@@ -49,6 +51,9 @@ All are `create_react_agent(llm, tools, prompt=agent_prompt(SYSTEM_PROMPT), name
 | `send_email(draft_id \| recipient+subject+body)` ⏸ | sends email | Google connected | "cancelled by the user" on reject |
 | `check_calendar_availability(start, end)` | none | Google connected | |
 | `create_calendar_event(summary, start, end, attendees?, description?)` ⏸ | creates event, emails attendees | Google connected | "cancelled by the user" on reject |
+
+Tools that return outside content (emails, web, memory, image text) wrap it with `guardrails.untrusted()` — new
+tools that read third-party content must do the same (see SECURITY.md → Prompt injection).
 
 Tools return error **strings** rather than raising, so the model can explain the problem to the user. Results that
 start like an error (`Error…`, `<X> API Error:`, `Failed…`, `…was cancelled by the user`) are logged with status

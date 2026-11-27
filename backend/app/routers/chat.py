@@ -22,13 +22,13 @@ from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.ai.agents.supervisor import MEMBERS
 from app.core import config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
-from app.db.models import EpisodicLog
+from app.db.models import ChatThread, EpisodicLog, _utcnow
 from app.db.postgres import AsyncSessionLocal, log_episodic_event
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,35 @@ class ApproveRequest(BaseModel):
 
 
 # ---------------------------------------------------------------- helpers
+
+class RenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
+
+
+def thread_title(message: str) -> str:
+    """Sidebar title from the first message: first line, collapsed whitespace, at most 60 chars."""
+    first = re.sub(r"\s+", " ", (message or "").strip().splitlines()[0] if message and message.strip() else "")
+    return (first[:57].rstrip() + "…") if len(first) > 60 else (first or "New conversation")
+
+
+async def touch_thread(user: CurrentUser, thread_id: str, first_message: str | None = None) -> None:
+    """Creates the sidebar entry on the first message of a thread, then bumps its updated_at.
+    Never blocks a chat turn: a failure here only affects the history list."""
+    if not AsyncSessionLocal:
+        return
+    try:
+        async with AsyncSessionLocal() as session:
+            row = (await session.execute(
+                select(ChatThread).where(ChatThread.user_id == user.id, ChatThread.thread_id == thread_id)
+            )).scalars().first()
+            if row:
+                row.updated_at = _utcnow()
+            else:
+                session.add(ChatThread(user_id=user.id, thread_id=thread_id, title=thread_title(first_message or "")))
+            await session.commit()
+    except Exception as e:
+        logger.warning(f"Could not update the thread list: {e}")
+
 
 def session_key(user: CurrentUser, thread_id: str) -> str:
     return f"agentos_new:{user.id}_{thread_id}"
@@ -365,6 +394,7 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_cu
     async def work():
         async with thread_guard(key):
             graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+            await touch_thread(user, request.thread_id, request.message)
             if early:
                 return early
             return await run_turn(graph, cfg, graph_input, key)
@@ -413,6 +443,7 @@ async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(get_
                 return {"decision": "EDIT", "args": request.updated_args} if interrupt_id == target else "CONFIRM"
 
             await audit_decisions(user, request.thread_id, interrupts, decide, feedback=request.feedback_message)
+            await touch_thread(user, request.thread_id)
             try:
                 return await run_turn(graph, cfg, resume_command(interrupts, decide), key)
             except Exception as e:
@@ -450,6 +481,7 @@ async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends
         try:
             async with thread_guard(key):
                 graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+                await touch_thread(user, request.thread_id, request.message)
                 if early:
                     await queue.put(_pause_event(early))
                     return
@@ -504,10 +536,47 @@ async def delete_chat_history(thread_id: str, user: CurrentUser = Depends(get_cu
             if AsyncSessionLocal:
                 async with AsyncSessionLocal() as session:
                     await session.execute(delete(EpisodicLog).where(EpisodicLog.thread_id == key))
+                    await session.execute(delete(ChatThread).where(ChatThread.user_id == user.id,
+                                                                   ChatThread.thread_id == thread_id))
                     await session.commit()
     except ThreadBusy:
         raise HTTPException(status_code=409, detail=BUSY_DETAIL)
     return {"status": "success", "message": f"Deleted thread {thread_id}"}
+
+
+@router.get("/chat/threads")
+async def list_threads(limit: int = 100, user: CurrentUser = Depends(get_current_user)):
+    """The caller's conversations for the history sidebar, most recently active first."""
+    if not AsyncSessionLocal:
+        return {"threads": []}
+    limit = max(1, min(limit, 200))
+    async with AsyncSessionLocal() as session:
+        rows = (await session.execute(
+            select(ChatThread).where(ChatThread.user_id == user.id)
+            .order_by(ChatThread.updated_at.desc(), ChatThread.id.desc()).limit(limit)
+        )).scalars().all()
+    return {"threads": [{
+        "thread_id": r.thread_id,
+        "title": r.title,
+        "created_at": r.created_at.isoformat() if r.created_at else None,
+        "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+    } for r in rows]}
+
+
+@router.patch("/chat/threads/{thread_id}")
+async def rename_thread(thread_id: str, request: RenameRequest, user: CurrentUser = Depends(get_current_user)):
+    _validate_thread(thread_id)
+    if not AsyncSessionLocal:
+        raise HTTPException(status_code=503, detail="Database not configured.")
+    async with AsyncSessionLocal() as session:
+        row = (await session.execute(
+            select(ChatThread).where(ChatThread.user_id == user.id, ChatThread.thread_id == thread_id)
+        )).scalars().first()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+        row.title = re.sub(r"\s+", " ", request.title).strip()[:80]
+        await session.commit()
+        return {"thread_id": thread_id, "title": row.title}
 
 
 def _validate_thread(thread_id: str):
