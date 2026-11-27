@@ -42,8 +42,9 @@ stores prompts, responses or tool content.
 **Why:** Those logs contain the user's full prompts and code.
 
 ## D-7 OTPs are redacted at the Gmail tool layer (2026-11-27)
-**Decision:** `read_email` / `search_emails` replace detected OTP codes with `[OTP hidden]` before the text
-reaches any model. The OTP card gets codes from a separate non-LLM endpoint, `GET /api/v1/mail/otp`:
+**Decision:** `read_email_content` / `search_emails` replace detected OTP codes with `[REDACTED_CODE]` before the
+text reaches any model (`app/ai/redaction.py`; shipped early, ahead of v0.6, because the chat agent already reads
+email today). The OTP card gets codes from a separate non-LLM endpoint, `GET /api/v1/mail/otp`:
 - normal auth (token + Host check), scoped by `user.id`
 - not registered as a tool, so no agent can call it
 - returns only codes detected in the last 10 minutes, with `Cache-Control: no-store`

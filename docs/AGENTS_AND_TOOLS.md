@@ -47,8 +47,8 @@ work, agent-specific safety) + current date/timezone + `context_window(messages)
 | `recall_fact(query)` | reads pgvector, **scoped to user**; each result capped at 1500 chars | Postgres + pgvector | "Failed to …" |
 | `python_code_interpreter(code)` ⏸ | runs the approved code on the server | `ENABLE_CODE_INTERPRETER=true` | timeout / stderr / "cancelled by the user" |
 | `analyze_image(file_name, prompt)` | none | uploaded image, vision model | "Error: …" |
-| `search_emails(query, max_results≤20)` | none | Google connected | "Gmail API Error: …" |
-| `read_email_content(message_id)` | none | Google connected | body capped at 8000 chars, marked untrusted |
+| `search_emails(query, max_results≤20)` | none | Google connected | "Gmail API Error: …"; one-time codes in subject/snippet → `[REDACTED_CODE]` |
+| `read_email_content(message_id)` | none | Google connected | body capped at 8000 chars, marked untrusted; one-time codes in subject/body → `[REDACTED_CODE]` |
 | `draft_email(recipient, subject, body)` | creates a Gmail draft (private to the user, nothing is sent — no approval) | Google connected | |
 | `send_email(draft_id \| recipient+subject+body)` ⏸ | sends email | Google connected | "cancelled by the user" on reject |
 | `check_calendar_availability(start, end)` | none | Google connected | |
