@@ -21,8 +21,8 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - **Streaming:** SSE events `thinking`, `route`, `tool_start`, `tool_end`, `token`, then exactly one of `hitl_pause` / `done` / `error`
 - **Human-in-the-Loop:** `POST /api/v1/chat/approve` with CONFIRM / REJECT / EDIT (or typed "yes"/"no"); `hitl_pause` carries agent, tool, pending_args
 - **Memory:**
-  - Checkpointer: Postgres or Redis. *On SQLite it falls back to in-memory, so paused approvals are lost on restart.*
-  - Long-term vector memory: Postgres + pgvector only. *Unavailable on SQLite.*
+  - Checkpointer: Postgres, Redis or SQLite (desktop mode; approvals survive a restart). In-memory only when no database is set.
+  - Long-term vector memory: Postgres + pgvector, or SQLite (`memory_chunks` + local cosine search).
   - Episodic logs: tool, args, output, latency, status, HITL action, original/modified args. *No tokens or cost.*
   - Turn metrics: latency, input/output tokens, tool count, models used, status. *No cost, no cache tokens.*
 - **Tools:** web search (Tavily), weather, calculator, remember/recall fact, PDF + image upload into memory, code interpreter (off by default), Gmail (search/read/draft/send), calendar (availability/create)

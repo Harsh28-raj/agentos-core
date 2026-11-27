@@ -266,7 +266,7 @@ def test_upload_reports_memory_failure(client, make_user, monkeypatch):
     user = make_user()
     monkeypatch.setattr("app.routers.upload._extract_pdf", lambda data: "some text")
     res = client.post("/api/v1/upload", files={"file": ("doc.pdf", b"%PDF", "application/pdf")}, headers=user["headers"])
-    # SQLite test DB has no pgvector: must fail loudly instead of claiming success
+    # The embedding model is unavailable (stubbed in conftest): must fail loudly instead of claiming success
     assert res.status_code == 503
 
 

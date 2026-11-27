@@ -16,8 +16,8 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | `POST /api/chat/approve` | Real path is `POST /api/v1/chat/approve`. | ✅ (wrong path in doc) |
 | SSE event `complete` | Real final event is `done` (or `hitl_pause` / `error`). | ✅ (wrong name in doc) |
 | Sandboxed code interpreter | Off by default (`ENABLE_CODE_INTERPRETER`). Subprocess with clean env, timeout and POSIX `resource` limits (CPU, 512MB memory, file size, processes). **No network or filesystem isolation, and the `resource` limits do nothing on Windows.** | 🟡 |
-| Long-term vector memory | Works only with Postgres + pgvector. On SQLite, `remember_fact` / `recall_fact` raise `MemoryUnavailable`. | 🟡 |
-| Persistent checkpointer | Postgres or Redis. On SQLite it falls back to `MemorySaver`, so **paused approvals are lost on restart**. | 🟡 |
+| Long-term vector memory | Postgres + pgvector, and SQLite via `memory_chunks` + local cosine search (v0.1 #6). | ✅ |
+| Persistent checkpointer | Postgres, Redis, or SQLite (`<name>.checkpoints.db`, v0.1 #6): approvals survive a restart. | ✅ |
 | Tools: web search, weather, remember/recall, PDF+image RAG, Gmail, Calendar | Present (`web_search` via Tavily, weather, calculator, memory tools, PDF/image upload into memory, Gmail search/read/draft/send, calendar availability/create). | ✅ |
 | Prompt-injection defence | `app/ai/guardrails.py`: untrusted-content wrapping, unforgeable delimiters, injection flagging, plus HITL on every side effect. | ✅ |
 | Infra | FastAPI, Docker Compose, nginx frontend, pytest suite, eval suite with CI workflow (`evals.yml`), LangSmith tracing, model fallback. | ✅ |
@@ -30,7 +30,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | 2 | Localhost API needs an auth token from the keychain | JWT auth for a multi-user web app; no local token, no Host-header check | ❌ | v0.1 (D-1, D-5) |
 | 3 | Secrets in the OS keychain | Secrets come from env vars; Google tokens are encrypted in the DB | ❌ | v0.1 |
 | 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
-| 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables already run on SQLite; checkpoints and vector memory need Postgres | 🟡 | v0.1 (D-3) |
+| 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables, checkpoints (`AsyncSqliteSaver`) and long-term memory (`memory_chunks`) all work on SQLite and Postgres | ✅ | v0.1 (D-3) |
 | 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.2 (D-15) |
 | 7 | Platform layer for OS calls | None (no OS calls yet) | ❌ | v0.1 skeleton, Windows impls v0.3 (D-15) |
 | 8 | Config in `~/.agentos/config.toml`, data in `~/.agentos/data/` | Config from env vars / `.env` | ❌ | v0.1 |
@@ -102,7 +102,7 @@ One PR per item, each reviewed before merge, in this order:
 | 6 | v0.1 #3: Alembic migrations | ✅ Done (`render_as_batch=True`) |
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | ✅ Done (migration `0002`) |
 | 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
-| 9 | v0.1 #6: SQLite checkpointer + local vector store | |
+| 9 | v0.1 #6: SQLite checkpointer + local vector store | ✅ Done (migration `0003`) |
 | 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | `platform/` lands here, before v0.3 (D-15) |
 | next | v0.2 starts with the plugin contract | Must land before v0.3 (D-15) |
 | — | README: "Known limitations (demo instance)" for the Render deployment | Separate docs PR |
@@ -120,9 +120,9 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Real-time SSE streaming | 3.1 | existing | ✅ | |
 | HITL confirm / reject / edit | 3.1 | existing | ✅ | |
 | Checkpoints survive restart — Postgres/Redis | 3.1 | existing | ✅ | |
-| Checkpoints survive restart — SQLite | 3.1, 4.1.6 | v0.1 | ❌ | today falls back to in-memory (D-3) |
+| Checkpoints survive restart — SQLite | 3.1, 4.1.6 | v0.1 | ✅ | `AsyncSqliteSaver` in `<name>.checkpoints.db`; restart test |
 | Long-term memory — Postgres/pgvector | 3.1 | existing | ✅ | |
-| Long-term memory — SQLite / local vectors | 3.1, 4.1.6 | v0.1 | ❌ | |
+| Long-term memory — SQLite / local vectors | 3.1, 4.1.6 | v0.1 | ✅ | `memory_chunks` (rev `0003`), numpy cosine, per user |
 | Episodic audit logs | 3.1 | existing | ✅ | no tokens/cost (by design; cost goes in `turn_metrics`) |
 | Tools: web, weather, calculator, PDF/image, Gmail, Calendar | 3.1 | existing | ✅ | |
 | Model fallback chain | 2 | existing | ✅ | |
@@ -212,7 +212,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ❌ | un-parked; reuses the localhost-token keychain code (D-18) |
 | 4. Secrets in OS keychain — Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
 | 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
-| 6. Storage interface | 4.1.6 | v0.1 | 🟡 | SQL tables already dual-DB |
+| 6. Storage interface | 4.1.6 | v0.1 | ✅ | tables, checkpoints and memory all dual-DB (SQLite / Postgres) |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
 | 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ❌ | **before v0.3 ✔** (D-15) |
 | 8. `platform/` — Windows implementations | 4.2 | v0.3 (autostart, notifications, startup apps, updates), v0.4 (foreground app, battery) | ❌ | |
