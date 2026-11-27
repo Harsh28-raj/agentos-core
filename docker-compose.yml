@@ -1,0 +1,54 @@
+# Run the whole of AgentOS locally:   docker compose up --build
+#   frontend  http://localhost:8080
+#   backend   http://localhost:10000   (API docs at /docs)
+# Secrets (GROQ_API_KEY, Google OAuth, ...) are read from backend/.env at runtime and never baked
+# into an image. The database below is a local Postgres with pgvector; it overrides DATABASE_URL.
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: agentos
+      POSTGRES_PASSWORD: agentos
+      POSTGRES_DB: agentos
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentos -d agentos"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://agentos:agentos@db:5432/agentos
+      FRONTEND_URL: http://localhost:8080
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - backend-data:/data
+    ports:
+      - "10000:10000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:10000
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  backend-data:

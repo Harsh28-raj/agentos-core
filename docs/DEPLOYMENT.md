@@ -25,6 +25,25 @@ docker run -d --name agentos-db -e POSTGRES_PASSWORD=pw -p 5432:5432 pgvector/pg
 ```
 then `DATABASE_URL=postgresql://postgres:pw@localhost:5432/postgres`.
 
+## Docker (whole stack, one command)
+
+```bash
+docker compose up --build        # frontend http://localhost:8080 · backend http://localhost:10000
+docker compose down              # stop (data stays in the pgdata / backend-data volumes)
+```
+- `db`: Postgres 17 with pgvector (checkpoints, memory, users, logs). Overrides `DATABASE_URL`.
+- `backend`: `backend/Dockerfile`, non-root, one uvicorn worker, health check on `/`, uploads and the embedding-model
+  cache in the `backend-data` volume. Secrets come from `backend/.env` at runtime (`env_file`) and are excluded from
+  the image by `.dockerignore`.
+- `frontend`: built with `VITE_API_BASE_URL` as a build argument, served by nginx (`frontend/nginx.conf`: SPA
+  fallback, long cache for hashed assets, `nosniff` / `DENY` / referrer headers).
+- For Google OAuth with compose, the redirect URI stays `http://localhost:10000/api/v1/integrations/google/callback`.
+- CI builds both images on every push (`docker` job).
+
+On your own server/domain: put a TLS reverse proxy (Caddy, nginx, Traefik) in front, build the frontend with
+`VITE_API_BASE_URL=https://api.<domain>`, set `CORS_ORIGINS` / `FRONTEND_URL` / `GOOGLE_REDIRECT_URI` to your domains and
+`TRUST_PROXY_HEADERS=true` so rate limits see real client IPs. Keep one backend container (see the per-process notes).
+
 ## Production (Render + Vercel + Neon)
 
 **Database (Neon)**: create a project; the pooled connection string works (`prepare_threshold=0` is set).

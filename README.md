@@ -257,6 +257,13 @@ See [docs/BACKEND.md](docs/BACKEND.md) and [docs/FRONTEND.md](docs/FRONTEND.md) 
 
 ---
 
+## Quick start with Docker
+
+```bash
+cp backend/.env.example backend/.env    # add GROQ_API_KEY (and optional keys)
+docker compose up --build               # http://localhost:8080
+```
+
 ## Local Setup
 
 ### Prerequisites

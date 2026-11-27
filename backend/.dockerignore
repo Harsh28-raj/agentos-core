@@ -1,0 +1,17 @@
+# Secrets and local state must never end up in an image
+.env
+.env.*
+!.env.example
+credentials.json
+token.json*
+*.db
+uploads/
+
+# Local tooling
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+tests/
