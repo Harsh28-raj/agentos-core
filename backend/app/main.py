@@ -2,8 +2,9 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.ai.checkpointer import open_checkpointer
 from app.core import config
@@ -57,6 +58,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+
+@app.middleware("http")
+async def desktop_host_guard(request: Request, call_next):
+    """Desktop mode: only requests addressed to localhost, so a web page can't reach the API through DNS
+    rebinding. This is in addition to the local token (get_current_user), never instead of it."""
+    if config.DESKTOP:
+        from app.core.desktop import host_allowed
+        if not host_allowed(request.headers.get("host", "")):
+            return JSONResponse(status_code=403, content={"detail": "Host not allowed in desktop mode"})
+    return await call_next(request)
+
 
 app.include_router(auth_router)
 app.include_router(chat_router)

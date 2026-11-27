@@ -27,13 +27,13 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | # | Requirement | Current state | Status | Release |
 |---|---|---|---|---|
 | 1 | Daemon and UI are separate processes, daemon autostarts | Backend is already a separate process; no autostart, no desktop UI | 🟡 | v0.3 |
-| 2 | Localhost API needs an auth token from the keychain | JWT auth for a multi-user web app; no local token, no Host-header check | ❌ | v0.1 (D-1, D-5) |
-| 3 | Secrets in the OS keychain | Secrets come from env vars; Google tokens are encrypted in the DB | ❌ | v0.1 |
+| 2 | Localhost API needs an auth token from the keychain | Desktop mode: local token in the keychain, checked in `get_current_user`; Host check on top | ✅ | v0.1 (D-1, D-5) |
+| 3 | Secrets in the OS keychain | Desktop mode: LLM keys, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`, local token in the keychain. Server mode: env vars (unchanged); Google tokens encrypted in the DB | ✅ | v0.1 |
 | 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
 | 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables already run on SQLite; checkpoints and vector memory need Postgres | 🟡 | v0.1 (D-3) |
 | 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.2 (D-15) |
 | 7 | Platform layer for OS calls | `app/platform/` skeleton: per-OS classes, `~/.agentos` folders, keychain, `Unsupported` results; guard test for OS imports | 🟡 | v0.1 skeleton ✅, Windows impls v0.3 (D-15) |
-| 8 | Config in `~/.agentos/config.toml`, data in `~/.agentos/data/` | Config from env vars / `.env` | ❌ | v0.1 |
+| 8 | Config in `~/.agentos/config.toml`, data in `~/.agentos/data/` | Desktop mode: `config.toml` defaults (env wins, secrets refused), SQLite in `~/.agentos/data/`; `backend/.env` ignored (D-26) | ✅ | v0.1 |
 
 ## 3. Features (vision §3, §6)
 
@@ -103,7 +103,7 @@ One PR per item, each reviewed before merge, in this order:
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
 | 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
 | 9 | v0.1 #6: SQLite checkpointer + local vector store | |
-| 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | `platform/` lands here, before v0.3 (D-15) |
+| 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | ✅ Done (platform skeleton + desktop mode PRs) |
 | next | v0.2 starts with the plugin contract | Must land before v0.3 (D-15) |
 | — | README: "Known limitations (demo instance)" for the Render deployment | Separate docs PR |
 
@@ -158,7 +158,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Sensitive files excluded from the search index | 3.3 | v0.5 | ❌ | |
 | Claude Code logs: usage fields only | 3.3 | v0.2 | ❌ | D-6 |
 | Untrusted tool output (prompt-injection defence) | 3.3 | existing | ✅ | `guardrails.py` |
-| Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ❌ | D-5 |
+| Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ✅ | D-5; tested: right token + wrong host → 403, right host + no token → 401 |
 | No telemetry | 3.3 | 🔁 | ✅ | none sent today |
 | Data retention: 30-day delete for system samples | 3.3, 6.1 | v0.3 | ❌ | daily cleanup job on the scheduler |
 | Data retention: daily aggregates for all collectors | 3.3 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.4 with the collectors |
@@ -206,10 +206,10 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
 | 1. Daemon / UI separate, autostart | 4.1.1 | v0.3 | 🟡 | backend is already a separate process |
-| 2. Localhost auth token in keychain | 4.1.2 | v0.1 | ❌ | |
-| 3. One identity model, two modes | 4.1.3 | v0.1 | ❌ | D-1 |
-| 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ❌ | |
-| 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ❌ | un-parked; reuses the localhost-token keychain code (D-18) |
+| 2. Localhost auth token in keychain | 4.1.2 | v0.1 | ✅ | `agentos token` |
+| 3. One identity model, two modes | 4.1.3 | v0.1 | ✅ | D-1: local token → fixed local user via `get_current_user` |
+| 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ✅ | |
+| 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ✅ | `agentos keys set groq`; read at startup in desktop mode (D-18) |
 | 4. Secrets in OS keychain — Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
 | 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
 | 6. Storage interface | 4.1.6 | v0.1 | 🟡 | SQL tables already dual-DB |
@@ -217,7 +217,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ✅ | **before v0.3 ✔** (D-15): folders, keychain, per-OS stubs |
 | 8. `platform/` — Windows implementations | 4.2 | v0.3 (autostart, notifications, startup apps, updates), v0.4 (foreground app, battery) | ❌ | |
 | 8. `platform/` — macOS / Linux | 4.2 | v1.2 / v1.3 | ❌ | |
-| 9. `~/.agentos/config.toml` + data dir | 4.1.9 | v0.1 | ❌ | |
+| 9. `~/.agentos/config.toml` + data dir | 4.1.9 | v0.1 | ✅ | D-26 |
 | Alembic migrations (`render_as_batch=True`) | — | v0.1 | ✅ | tested on fresh + legacy SQLite and Postgres (D-12) |
 | Desktop notifications (with priority) | 4.2 | v0.3 | ❌ | assigned via the v0.3 Windows platform row |
 | First-unlock detection | 4.2, 6.7 | v1.0 | ❌ | for the Morning Brief |

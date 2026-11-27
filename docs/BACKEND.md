@@ -15,7 +15,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 |---|---|
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
-| `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity |
+| `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
+| `desktop.py` | Desktop mode (`AGENTOS_MODE=desktop`): `apply()` (config.toml defaults, SQLite default, keychain secrets → environment; called by `config.py`), `local_token()`, `token_matches()`, `host_allowed()`, `PROVIDERS` for `agentos keys` |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
 
 ### `app/db/`

@@ -4,10 +4,23 @@ import os
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
-load_dotenv()
 logger = logging.getLogger(__name__)
+
+# --- Mode ---
+# server (default): the multi-user web app (JWT auth), as deployed on Render. Reads backend/.env.
+# desktop: a private local daemon - ~/.agentos/config.toml, keychain secrets, one local user, localhost only.
+#   backend/.env is NOT read in desktop mode: a server .env (e.g. a Postgres DATABASE_URL or server secrets)
+#   must never steer a desktop daemon to a server database.
+AGENTOS_MODE = (os.getenv("AGENTOS_MODE") or dotenv_values().get("AGENTOS_MODE") or "server").strip().lower()
+DESKTOP = AGENTOS_MODE == "desktop"
+if DESKTOP:
+    from app.core import desktop as _desktop
+
+    _desktop.apply()  # config.toml defaults, SQLite default, keychain secrets -> environment, before anything is read
+else:
+    load_dotenv()
 
 
 def _bool(name: str, default: bool = False) -> bool:

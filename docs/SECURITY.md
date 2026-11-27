@@ -4,7 +4,15 @@
 
 - **Authentication**: email + bcrypt password → HS256 JWT (`Authorization: Bearer`). Every endpoint except
   register/login/OAuth callback/health depends on `get_current_user`, which also checks the user still exists.
-- **Authorization = isolation by user id**. The user id comes only from the JWT and is used for:
+- **Desktop mode** (`AGENTOS_MODE=desktop`): no accounts. A random **local token** (OS keychain, `agentos token`)
+  is required on every request and is compared in constant time in `get_current_user`, which returns the one local
+  user (`local@agentos.desktop`), so isolation by user id still applies. **In addition** (never instead), the
+  `desktop_host_guard` middleware rejects any request whose `Host` is not `localhost` / `127.0.0.1` / `[::1]`
+  (DNS-rebinding defence). JWTs are not accepted and register/login return 403. Secrets (LLM keys,
+  `JWT_SECRET_KEY`, `ENCRYPTION_KEY`) live in the keychain; without a usable keychain desktop mode refuses to start.
+  `backend/.env` is not read, so a server configuration can't point a desktop daemon at a server database.
+- **Authorization = isolation by user id**. The user id comes only from the JWT (server mode) or the local token
+  (desktop mode), always through `get_current_user`, and is used for:
   thread keys (`agentos_new:<uid>_<thread>`), audit-log rows, vector-memory metadata filters, upload folders,
   Google token rows, and `RunnableConfig.configurable.user_id` that tools read. Tests cover cross-user access.
 - **Secrets**: only from environment variables. Google tokens are Fernet-encrypted at rest (`ENCRYPTION_KEY`).

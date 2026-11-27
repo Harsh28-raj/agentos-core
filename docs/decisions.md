@@ -169,3 +169,10 @@ renaming it to `agentos` is deferred until before the first PyPI release (v1.0),
 including the agent code.
 **Why:** Gives every planned CLI command a home now without changing deployments or the agent code during the
 `create_agent` migration. A generic top-level `app` package is fine for editable/dev installs, not for PyPI.
+
+## D-26 Desktop mode ignores backend/.env (2026-11-28)
+**Decision:** With `AGENTOS_MODE=desktop`, `config.py` does not call `load_dotenv()`. Settings come only from real
+environment variables, `~/.agentos/config.toml` and the OS keychain. The mode itself may still be set in `.env`.
+**Why:** Found while testing desktop mode: `.env` was loaded first, so its server `DATABASE_URL` (the Neon database)
+won over the desktop SQLite default and a local test run reached the server database. A server configuration must
+never steer a desktop daemon. `tests/test_desktop_mode.py::test_desktop_mode_never_reads_backend_env` guards this.
