@@ -287,3 +287,74 @@ Parked until you schedule them (decided 2026-11-27). Each also appears in its gr
 - **Ordering issue:** resolved — battery-health rule moved to v0.4 with the battery collector.
 - **Risk today:** OTP redaction in Gmail tools — fixed in #9.
 - **Plugin contract → v0.2 and `platform/` skeleton → v0.1:** both land before v0.3 (D-15).
+
+## 8. Time estimates (2026-11-27)
+
+Rough estimates in **working days** for one developer working full-time with AI help, including tests, docs and
+review. **S** = under 1 day · **M** = 1–3 days · **L** = 4+ days. Update this table when an item is done or an
+estimate turns out wrong.
+
+| Release | Item | Size | Time |
+|---|---|---|---|
+| **v0.1** | `create_agent` migration + full eval before/after | M | 1–2 days (evals spread over 2 days because of Groq quota) |
+| v0.1 | Packaging (`pyproject.toml`, `agentos` command) | S | 0.5 day |
+| v0.1 | Alembic migrations | M | 1 day |
+| v0.1 | Cost + cache-token columns, `pricing.json` | S | 0.5–1 day |
+| v0.1 | Provider layer (OpenAI-compatible base, Groq, Ollama, fallback, backoff, circuit breaker, limit messages) | **L** | 4–6 days |
+| v0.1 | SQLite checkpointer + local vector store | M | 2–3 days |
+| v0.1 | `platform/` skeleton + desktop mode (keychain, Host check, `config.toml`) | M | 2–3 days |
+| v0.1 | No-key CI test | S | 0.5 day |
+| | **v0.1 total** | | **~12–17 days** |
+| **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days |
+| v0.2 | Plugin contract | M | 2–3 days |
+| v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
+| v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days |
+| v0.2 | Demo protections (quota, session-only key, banner) | M | 2 days |
+| | **v0.2 total** | | **~11–16 days** |
+| **v0.2.x** | Cost baseline on the eval set | S | 1 day |
+| v0.2.x | Waste detector | **L** | 4–5 days |
+| | **v0.2.x total** | | **~5–6 days** |
+| **v0.3** | Tauri app + hotkey + radial menu | **L** | 7–10 days (new stack: Rust/Tauri) |
+| v0.3 | Daemon autostart | S | 1 day |
+| v0.3 | Scheduler | S | 1 day |
+| v0.3 | System collector | S | 1 day |
+| v0.3 | Health segment (disk / RAM / CPU) | M | 2 days |
+| v0.3 | Chat segment | M | 2–3 days |
+| v0.3 | Windows sandbox (Job Objects + AppContainer) | **L** | 4–6 days |
+| | **v0.3 total** | | **~18–25 days** |
+| **v0.4** | App-usage collector | M | 2–3 days |
+| v0.4 | Battery collector | M | 1–2 days |
+| v0.4 | Usage segment | M | 2–3 days |
+| v0.4 | Battery health rule | S | 0.5 day |
+| | **v0.4 total** | | **~6–9 days** |
+| **v0.5** | Semantic search (file watcher, text extraction, local embeddings, hybrid search, reranking) | **L** | 8–12 days |
+| v0.5 | Search eval set (30–50 queries) | M | 2 days |
+| | **v0.5 total** | | **~10–14 days** |
+| **v0.6** | Mail segment (OTP card + endpoint, summary, classification) | **L** | 5–7 days |
+| v0.6 | Watches | **L** | 6–8 days |
+| v0.6 | Calendar segment | M | 1–2 days |
+| | **v0.6 total** | | **~12–17 days** |
+| **v1.0** | Morning Brief | M | 3–4 days |
+| v1.0 | Unsigned installer + bypass docs | M | 3–4 days |
+| v1.0 | Uninstaller + `agentos wipe` | M | 1.5–2.5 days |
+| v1.0 | Auto-update | M | 2–3 days |
+| v1.0 | `agentos init` wizard | M | 2–3 days |
+| v1.0 | Docs + demo video | M | 4 days |
+| | **v1.0 total** | | **~16–21 days** |
+| **v1.1** | Optimizer layer + before/after report | **L** | 8–12 days |
+| **v1.2** | macOS | **L** | 8–12 days |
+| **v1.3** | Linux | **L** | 8–12 days |
+
+**Totals**
+
+| Milestone | Working days | About |
+|---|---|---|
+| Up to the **v0.2 open-source launch** | 23–33 | 1–1.5 months |
+| Up to **v1.0** | 90–125 | 4.5–6 months |
+| Up to **v1.3** (everything) | 114–161 | 6–8 months |
+
+**What could make it take longer**
+- **Tauri (v0.3):** a new stack, so the first desktop build may take longer than estimated.
+- **Groq quota:** every full eval run needs a fresh daily budget, which can add days of waiting.
+- **Windows sandbox and semantic search:** the most technically uncertain items; treat their estimates as the least reliable.
+- **Part-time work:** at about 3 hours a day, multiply the times by roughly 2.5.
