@@ -32,7 +32,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
 | 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables already run on SQLite; checkpoints and vector memory need Postgres | 🟡 | v0.1 (D-3) |
 | 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.2 (D-15) |
-| 7 | Platform layer for OS calls | None (no OS calls yet) | ❌ | v0.1 skeleton, Windows impls v0.3 (D-15) |
+| 7 | Platform layer for OS calls | `app/platform/` skeleton: per-OS classes, `~/.agentos` folders, keychain, `Unsupported` results; guard test for OS imports | 🟡 | v0.1 skeleton ✅, Windows impls v0.3 (D-15) |
 | 8 | Config in `~/.agentos/config.toml`, data in `~/.agentos/data/` | Config from env vars / `.env` | ❌ | v0.1 |
 
 ## 3. Features (vision §3, §6)
@@ -214,7 +214,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
 | 6. Storage interface | 4.1.6 | v0.1 | 🟡 | SQL tables already dual-DB |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
-| 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ❌ | **before v0.3 ✔** (D-15) |
+| 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ✅ | **before v0.3 ✔** (D-15): folders, keychain, per-OS stubs |
 | 8. `platform/` — Windows implementations | 4.2 | v0.3 (autostart, notifications, startup apps, updates), v0.4 (foreground app, battery) | ❌ | |
 | 8. `platform/` — macOS / Linux | 4.2 | v1.2 / v1.3 | ❌ | |
 | 9. `~/.agentos/config.toml` + data dir | 4.1.9 | v0.1 | ❌ | |

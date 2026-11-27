@@ -37,3 +37,7 @@ cryptography==50.0.2
 bcrypt==5.0.0
 PyJWT==2.15.1
 pillow==13.0.0
+
+# Desktop platform layer (app/platform): OS keychain and per-OS paths
+keyring==25.7.0
+platformdirs==4.14.8
