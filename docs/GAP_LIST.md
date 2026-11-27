@@ -1,0 +1,71 @@
+# Gap List — current code vs AGENTOS_VISION.md
+
+Audit of `agentos-core` (commit `12c0900`, 2026-11-27) against [AGENTOS_VISION.md](AGENTOS_VISION.md).
+Use it to see what exists, what is partial, and what is missing before starting a release.
+Decisions referenced as **D-n** are in [decisions.md](decisions.md).
+
+Legend: ✅ done · 🟡 partial · ❌ missing
+
+## 1. Corrections to what the vision said was "already built"
+
+| Vision claim | Reality | Status |
+|---|---|---|
+| Token/cost tracking | `turn_metrics` stores input/output tokens per turn and `usage_daily` stores token totals. No `cost_usd`, no cache-read/write tokens, no pricing table. | 🟡 |
+| Episodic logs hold tokens and cost | `episodic_logs` holds tool, args, output, latency, status, HITL action, original/modified args. **No tokens or cost.** | 🟡 |
+| Max-10-step loop limit | `RECURSION_LIMIT=25` LangGraph steps and `MAX_AGENT_HOPS=3` worker runs per message. | ✅ (different numbers) |
+| `POST /api/chat/approve` | Real path is `POST /api/v1/chat/approve`. | ✅ (wrong path in doc) |
+| SSE event `complete` | Real final event is `done` (or `hitl_pause` / `error`). | ✅ (wrong name in doc) |
+| Sandboxed code interpreter | Off by default (`ENABLE_CODE_INTERPRETER`). Subprocess with clean env, timeout and POSIX `resource` limits (CPU, 512MB memory, file size, processes). **No network or filesystem isolation, and the `resource` limits do nothing on Windows.** | 🟡 |
+| Long-term vector memory | Works only with Postgres + pgvector. On SQLite, `remember_fact` / `recall_fact` raise `MemoryUnavailable`. | 🟡 |
+| Persistent checkpointer | Postgres or Redis. On SQLite it falls back to `MemorySaver`, so **paused approvals are lost on restart**. | 🟡 |
+| Tools: web search, weather, remember/recall, PDF+image RAG, Gmail, Calendar | Present (`web_search` via Tavily, weather, calculator, memory tools, PDF/image upload into memory, Gmail search/read/draft/send, calendar availability/create). | ✅ |
+| Prompt-injection defence | `app/ai/guardrails.py`: untrusted-content wrapping, unforgeable delimiters, injection flagging, plus HITL on every side effect. | ✅ |
+| Infra | FastAPI, Docker Compose, nginx frontend, pytest suite, eval suite with CI workflow (`evals.yml`), LangSmith tracing, model fallback. | ✅ |
+
+## 2. Architecture decisions (vision §4.1)
+
+| # | Requirement | Current state | Status | Release |
+|---|---|---|---|---|
+| 1 | Daemon and UI are separate processes, daemon autostarts | Backend is already a separate process; no autostart, no desktop UI | 🟡 | v0.3 |
+| 2 | Localhost API needs an auth token from the keychain | JWT auth for a multi-user web app; no local token, no Host-header check | ❌ | v0.1 (D-1, D-5) |
+| 3 | Secrets in the OS keychain | Secrets come from env vars; Google tokens are encrypted in the DB | ❌ | v0.1 |
+| 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1 |
+| 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables already run on SQLite; checkpoints and vector memory need Postgres | 🟡 | v0.1 (D-3) |
+| 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.3 |
+| 7 | Platform layer for OS calls | None (no OS calls yet) | ❌ | v0.3 |
+| 8 | Config in `~/.agentos/config.toml`, data in `~/.agentos/data/` | Config from env vars / `.env` | ❌ | v0.1 |
+
+## 3. Features (vision §3, §6)
+
+| Feature | Status | Notes | Release |
+|---|---|---|---|
+| Multi-agent supervisor, streaming, HITL | ✅ | Keep API contracts stable | — |
+| Model routing (small router model) | ✅ | `get_router_llm()` already separate from the worker model | — |
+| History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
+| Per-turn cost + cache tokens | ❌ | Needed by the tracker | v0.1 |
+| `pricing.json` | ❌ | | v0.1 |
+| AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
+| AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
+| Waste detector | ❌ | | v0.2.x |
+| Baseline cost-per-task eval report | ❌ | Eval suite exists; add cost/tokens per task to its output | v0.2.x |
+| Desktop shell (Tauri, hotkey, donut) | ❌ | | v0.3 |
+| Health segment | ❌ | | v0.3 |
+| Windows code sandbox | ❌ | Needs Job Objects + no network; keep the interpreter off on desktop until done | v0.3 |
+| App usage + battery collectors | ❌ | | v0.4 |
+| Semantic file search | ❌ | PDF extraction exists (`pypdf`) and can be reused | v0.5 |
+| Mail: OTP card, classification, summary | 🟡 | Gmail tools exist; no OTP redaction (D-7), no classification | v0.6 |
+| Calendar: today/tomorrow, free slots | 🟡 | Availability tool exists | v0.6 |
+| Morning Brief | ❌ | | v1.0 |
+| Installer, `agentos init`, signing, auto-update | ❌ | | v1.0 |
+| Optimizer layer + before/after report | 🟡 | Routing and trimming exist; caching, compression, output trimming, semantic cache missing | v1.1 |
+
+## 4. Engineering process (vision §8)
+
+| Item | Status | Notes |
+|---|---|---|
+| CI: pytest | ✅ | `ci.yml` |
+| CI: frontend check + Docker build | ✅ | `ci.yml` |
+| CI: evals | ✅ | `evals.yml` |
+| CI: ruff | ❌ | Not in `requirements-dev.txt` or CI |
+| CI: Tauri build | ❌ | Add with v0.3 |
+| `docs/decisions.md` | ✅ | Created with this audit |

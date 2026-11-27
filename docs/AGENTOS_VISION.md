@@ -15,16 +15,24 @@ Installable by anyone with one terminal command. All data stays on the user's ma
 ## 2. Current State (already built — do NOT break)
 
 The existing `agentos-core` backend + web frontend is the foundation. Keep it working while the desktop layer is added.
+Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_LIST.md).
 
-- **Agent core:** LangGraph ReAct loop, Supervisor routing to Research / Coder / Vision sub-agents
-- **Streaming:** SSE events (`thinking`, `route`, `tool_start`, `tool_end`, `token`, `hitl_pause`, `complete`)
-- **Human-in-the-Loop:** `POST /api/chat/approve` with CONFIRM / REJECT / EDIT; `hitl_pause` carries agent, tool, pending_args
-- **Memory:** persistent checkpointer, long-term vector memory, episodic logs (tool, args, output, latency, tokens, cost, HITL action, original/modified args)
-- **Tools:** web search (Tavily), weather, remember/recall fact, PDF + image RAG, code interpreter, Gmail (search/read/draft/send), calendar
-- **Guardrails:** max-10-step loop limit, token/cost tracking
-- **Infra:** FastAPI, Docker Compose, nginx frontend, tests, evals folder
+- **Agent core:** LangGraph supervisor routing to Research / Coder / Vision / Gmail / Calendar workers (ReAct loops); separate small router model; automatic model fallback
+- **Streaming:** SSE events `thinking`, `route`, `tool_start`, `tool_end`, `token`, then exactly one of `hitl_pause` / `done` / `error`
+- **Human-in-the-Loop:** `POST /api/v1/chat/approve` with CONFIRM / REJECT / EDIT (or typed "yes"/"no"); `hitl_pause` carries agent, tool, pending_args
+- **Memory:**
+  - Checkpointer: Postgres or Redis. *On SQLite it falls back to in-memory, so paused approvals are lost on restart.*
+  - Long-term vector memory: Postgres + pgvector only. *Unavailable on SQLite.*
+  - Episodic logs: tool, args, output, latency, status, HITL action, original/modified args. *No tokens or cost.*
+  - Turn metrics: latency, input/output tokens, tool count, models used, status. *No cost, no cache tokens.*
+- **Tools:** web search (Tavily), weather, calculator, remember/recall fact, PDF + image upload into memory, code interpreter (off by default), Gmail (search/read/draft/send), calendar (availability/create)
+- **Guardrails:** `RECURSION_LIMIT=25`, `MAX_AGENT_HOPS=3`, prompt-injection defence for all outside content (`app/ai/guardrails.py`), HITL on every side effect
+- **Code interpreter:** subprocess with clean env, timeout and POSIX resource limits. *Not a real sandbox: no network or filesystem isolation, and the limits don't apply on Windows.*
+- **LLM:** Groq only (`ChatGroq` in `app/ai/llm.py`); no provider interface yet
+- **Auth:** multi-user JWT web app; every query scoped by `user.id`
+- **Infra:** FastAPI, Docker Compose, nginx frontend, pytest suite, eval suite (CI workflow), LangSmith tracing, Insights page
 
-**First task for any agent working on this:** audit the existing code against this document and produce a short gap list before writing new features.
+**First task for any agent working on this:** read [GAP_LIST.md](GAP_LIST.md) and [decisions.md](decisions.md), and update the gap list if the code has moved on.
 
 ---
 
@@ -40,7 +48,7 @@ The existing `agentos-core` backend + web frontend is the foundation. Keep it wo
 ### 3.2 Desktop Experience (new)
 | Segment | What it does |
 |---|---|
-| **Radial UI** | `Ctrl+Space` (configurable) opens a donut menu at the cursor; Esc closes |
+| **Radial UI** | A global hotkey (default `Alt+Shift+Space`, configurable) opens a donut menu at the cursor; Esc closes. Not `Ctrl+Space`: it switches input languages on Windows and triggers autocomplete in most editors. If the hotkey can't be registered, say so and ask the user to pick another |
 | **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, yesterday's usage, active warnings |
 | **📧 Mail** | Live OTP card (auto-hides after 10 min), past-day summary, classification: Important / FYI / Promo / Spam |
 | **📅 Calendar** | Today + tomorrow events, free slots |
@@ -51,14 +59,20 @@ The existing `agentos-core` backend + web frontend is the foundation. Keep it wo
 | **💬 Chat** | Full agent from anywhere via the hotkey |
 
 ### 3.3 Privacy & Safety
-- 100% local: files, embeddings, logs stay on device
-- OTPs and secrets are **never** sent to the LLM context
+- 100% local: files, embeddings, logs stay on device (only LLM calls leave, to the provider the user chose)
+- OTPs and secrets are **never** sent to the LLM context. OTPs are redacted inside the Gmail tools themselves, not only in the Mail segment, because the chat agent reads email bodies too (D-7)
 - Sensitive files excluded from the search index (`.env`, `credentials.json`, `token.json`, `*.pem`, `*.key`, password manager exports)
+- Claude Code / other tool logs: read usage fields only, never prompts, responses or code (D-6)
 - Sandboxed code execution
-- Tool outputs (emails, web pages, files) treated as untrusted data, never as instructions (prompt-injection defense)
+- Tool outputs (emails, web pages, files) treated as untrusted data, never as instructions (prompt-injection defense — already built)
+- Localhost API: token **and** Host-header check, against DNS rebinding (D-5)
+- **No telemetry.** Nothing is sent to the AgentOS project unless the user opts in
+- **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `agentos wipe` deletes `~/.agentos/` and keychain entries
 
 ### 3.4 Open Source
-- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`)
+- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`), plus a signed installer for people who don't want to pipe a script into a shell
+- Windows code signing for the installer and Tauri binary (unsigned builds trigger SmartScreen warnings)
+- Auto-update (Tauri updater for the app, version check for the daemon) and a clean uninstaller
 - `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
 - BYOK (Groq / OpenAI / Anthropic) or fully offline via Ollama
 - Plugin system so the community can add segments
@@ -71,7 +85,8 @@ in its own agent — and proves the saving on the eval set without losing qualit
 
 **Level 1 — Track** (v0.2, the AI Usage Tracker): how much was spent, where, on which model and project.
 
-**Level 2 — Insights / waste detector** (v0.2.x): analyses the tracker data and reports concrete waste, e.g.
+**Level 2 — Insights / waste detector** (v0.2.x): analyses the tracker data and reports concrete waste. This is
+what sets AgentOS apart from existing Claude Code usage parsers, so it ships right after the tracker. Examples:
 - "Your system prompt is 3k tokens and repeats on every call — turn on prompt caching."
 - "The same file was read 6 times in this session."
 - "A tool output was 15k tokens but only ~200 were used."
@@ -80,18 +95,19 @@ in its own agent — and proves the saving on the eval set without losing qualit
 
 Each insight = `(detector, evidence, estimated tokens/$ wasted, suggested fix)`.
 
-**Level 3 — Optimize** (v0.6, after v1.0): applied automatically inside AgentOS's own agent.
+**Level 3 — Optimize** (v1.1, after v1.0): applied automatically inside AgentOS's own agent.
 
-| Technique | What it does |
-|---|---|
-| Model routing | Supervisor/classification on a small model, reasoning on a large one |
-| Prompt caching | Fixed system prompt and tool definitions are cached by the provider |
-| History compression | After N turns, older turns become a running summary |
+| Technique | What it does | Today |
+|---|---|---|
+| Model routing | Supervisor/classification on a small model, reasoning on a large one | Exists (router model is separate) |
+| Prompt caching | Fixed system prompt and tool definitions are cached by the provider | Missing; support depends on provider |
+| History compression | After N turns, older turns become a running summary | Partial: `context_window()` trims, no summary |
 | Tool output trimming | Large tool outputs are truncated or summarised before the model sees them |
 | Semantic cache | Near-identical questions reuse a cached answer |
 | RAG over stuffing | Only relevant chunks are sent, never whole documents |
 
-**Proof (required):** a before/after report on the eval set, published in the README, e.g.
+**Proof (required):** a before/after report on the eval set, published in the README. The baseline
+(cost and tokens per task on today's agent) is recorded in v0.2.x, before any optimization, e.g.
 
 ```
 Baseline:  $0.012/task · 8.4k tokens · 91% accuracy
@@ -127,37 +143,42 @@ agreed threshold.
 ```
 
 ### 4.1 Architecture Decisions (must follow)
-1. **Daemon and UI are separate processes.** Collectors and indexer keep running when the UI is closed. Daemon auto-starts on OS login; UI opens on hotkey.
-2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`.
-3. **Secrets live in the OS keychain** (`keyring`), never plaintext in config.
-4. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file.
-5. **Storage behind an interface.** Default for desktop installs: SQLite + local vector store. Existing Postgres/pgvector path stays supported for server/Docker mode.
-6. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
-7. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features.
-8. **Config** at `~/.agentos/config.toml`; data at `~/.agentos/data/`.
+1. **Daemon and UI are separate processes.** Collectors and indexer keep running when the UI is closed. Daemon auto-starts on OS login; UI opens on hotkey. The existing `backend/` *is* the daemon (D-2).
+2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`. The API also rejects any `Host` other than `localhost`/`127.0.0.1` (D-5).
+3. **One identity model, two modes.** Server mode: multi-user JWT (as today). Desktop mode: the local token resolves to one fixed local user. Everything still goes through `get_current_user` and is scoped by `user.id` (D-1).
+4. **Secrets live in the OS keychain** (`keyring`), never plaintext in config.
+5. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file. Model fallback and token/cost reporting live in the base class.
+6. **Storage behind an interface.** Default for desktop installs: SQLite tables + async SQLite LangGraph checkpointer + local vector store (e.g. sqlite-vec). Existing Postgres/pgvector path stays supported for server/Docker mode. Paused approvals must survive a restart in both modes (D-3).
+7. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
+8. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features.
+9. **Config** at `~/.agentos/config.toml` in desktop mode (env vars still override, and stay the only source in server mode); data at `~/.agentos/data/`.
 
 ---
 
 ## 5. Repo Structure (target)
 
+The existing layout stays; new packages are added inside it (D-2). No folder renames.
+
 ```
-agentos/
-├── apps/desktop/          # Tauri + React (donut, brief, chat)
-├── daemon/
-│   ├── core/              # agent graph, memory, HITL
-│   ├── collectors/        # system.py, app_usage.py, ai_usage.py
-│   ├── indexer/           # watcher, extractors, embeddings, search
-│   ├── connectors/        # gmail.py, calendar.py
-│   ├── scheduler/
-│   ├── providers/         # base.py, groq.py, openai.py, ollama.py
-│   ├── platform/          # base.py, windows.py, macos.py, linux.py
-│   └── api/               # FastAPI routers
-├── plugins/               # one folder per segment
+agentos-core/
+├── apps/desktop/          # NEW: Tauri + React (donut, brief, chat)
+├── backend/               # = the daemon (agentosd)
+│   ├── app/
+│   │   ├── ai/            # existing: agent graph, agents, tools, guardrails
+│   │   ├── core/          # existing: config, auth, HITL
+│   │   ├── db/            # existing: models, storage (+ SQLite checkpointer / vector store)
+│   │   ├── routers/       # existing: FastAPI routers
+│   │   ├── providers/     # NEW: base.py, groq.py, openai.py, anthropic.py, ollama.py
+│   │   ├── platform/      # NEW: base.py, windows.py, macos.py, linux.py
+│   │   ├── collectors/    # NEW: system.py, app_usage.py, ai_usage.py, claude_code.py
+│   │   ├── indexer/       # NEW: watcher, extractors, embeddings, search
+│   │   └── scheduler/     # NEW: morning brief, alerts
+│   ├── evals/             # existing
+│   └── tests/             # existing
+├── plugins/               # NEW: one folder per segment
 ├── frontend/              # existing web UI (keep)
-├── evals/
-├── tests/
 ├── docs/
-└── scripts/               # install.ps1, install.sh
+└── scripts/               # NEW: install.ps1, install.sh
 ```
 
 ---
@@ -177,8 +198,8 @@ ai_usage(source, model, project, input_tokens, output_tokens,
          cache_read_tokens, cache_write_tokens, cost_usd, timestamp)
 ```
 Sources (in priority order):
-1. AgentOS itself (from episodic logs) — exact
-2. Claude Code local session logs (`~/.claude/projects/**/*.jsonl`) — exact, parse incrementally
+1. AgentOS itself — exact. Comes from `turn_metrics` once the provider layer records cost and cache tokens per call (v0.1); episodic logs have no token data today
+2. Claude Code local session logs (`~/.claude/projects/**/*.jsonl`) — exact, parse incrementally, usage fields only (D-6)
 3. Provider usage/cost APIs (Anthropic, OpenAI) with user-supplied admin key — optional
 4. Web chat apps (claude.ai, ChatGPT): tokens unavailable → show time spent from app-usage collector only
 
@@ -194,7 +215,7 @@ Features: day/week/month totals, breakdown by source/model/project, cache saving
 - **Target:** correct file in top 5 for 80%+ of eval queries.
 
 ### 6.4 Mail
-- OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min.
+- OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email`, `search_emails`) must redact OTPs before returning text to any agent (D-7).
 - Classification: use Gmail's own categories first; LLM only decides Important vs FYI (saves tokens).
 - Past-day summary: batched LLM summary of Important mails.
 - Gmail is an **optional plugin**. Users supply their own Google Cloud OAuth client (`docs/gmail-setup.md` with step-by-step guide).
@@ -215,25 +236,28 @@ Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger
 
 ### 6.8 Code Interpreter Sandbox
 Timeout, no network, restricted working directory, separate low-privilege process, memory limit. Never runs in the daemon's own process.
+Today's limits use the POSIX `resource` module, which does nothing on Windows. The Windows sandbox needs a Job Object (memory/CPU/process limits), a restricted token or AppContainer, and blocked network access. Until it exists, the code interpreter stays **off** in desktop mode.
 
 ---
 
 ## 7. Release Plan (follow in order)
 
-Each release must be usable on its own.
+Each release must be usable on its own. The tracker ships before the desktop shell because it is the launch
+hook and runs fine on the existing backend and web UI (D-4).
 
 | Version | Scope |
 |---|---|
-| **v0.1** | Daemon skeleton (FastAPI + token auth + SQLite + provider interface + platform layer) · Tauri shell + hotkey + donut · Chat segment · Health segment · Code sandbox |
-| **v0.2** | **AI Usage Tracker** (AgentOS + Claude Code sources first) — this is the open-source launch hook |
-| **v0.2.x** | **Waste detector**: token-waste insights on top of the tracker data (§3.5 Level 2) |
-| **v0.3** | App usage + battery collectors + Usage segment |
-| **v0.4** | Semantic File Search |
-| **v0.5** | Mail (OTP, summary, classification) + Calendar plugins |
-| **v1.0** | Morning Brief · one-command installer · `agentos init` wizard · docs · eval metrics in README · demo video |
-| **v0.6** (after v1.0) | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
+| **v0.1 — Foundations** | Provider interface (Groq first, then OpenAI / Anthropic / Ollama) · cost + cache tokens recorded per call in `turn_metrics` · `pricing.json` · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml` · ruff in CI. Web version unchanged |
+| **v0.2 — AI Usage Tracker** | AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page. **Open-source launch hook** |
+| **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
+| **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · plugin contract · platform layer · Chat segment · Health segment · Windows code sandbox · Tauri build in CI |
+| **v0.4** | App usage + battery collectors + Usage segment |
+| **v0.5** | Semantic File Search |
+| **v0.6** | Mail (OTP redaction + card, summary, classification) + Calendar plugins |
+| **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 
-**Out of scope until after v1.0:** multi-tenant auth, per-app network usage, temperature monitoring, voice mode, browser agent, MCP client, macOS/Linux builds.
+**Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client, macOS/Linux builds. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
 
 ---
 
@@ -241,7 +265,7 @@ Each release must be usable on its own.
 - GitHub Projects board: Backlog → This Week → In Progress → Done
 - One issue per feature, one branch per issue, PR into `main`
 - Conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`)
-- CI on every PR: `ruff`, `pytest`, Tauri build
+- CI on every PR: `pytest`, frontend check, Docker build, evals (all exist today); `ruff` (v0.1) and Tauri build (v0.3) to be added
 - **Definition of Done:** code + tests + docs updated + used it personally for a day
 
 ---
@@ -251,17 +275,18 @@ Each release must be usable on its own.
 - Search: correct file in top 5 ≥ 80% on eval set
 - Email classification accuracy reported in README
 - Token optimization: published before/after on the eval set — target ≥ 40% lower cost per task with ≤ 2 points accuracy loss
-- Daemon idle RAM < 200MB
+- Daemon idle RAM < 200MB (embedding model runs in Ollama, outside the daemon; the indexer loads lazily)
 - Morning brief first paint < 3s
 - 100+ GitHub stars by v1.0
 
 ---
 
 ## 10. Rules for AI Coding Agents Working on This Repo
-1. Read this file and audit existing code before starting.
+1. Read this file, [GAP_LIST.md](GAP_LIST.md) and [decisions.md](decisions.md) before starting; update the gap list when you close a gap.
 2. Work one release at a time, in order. Don't start v0.N+1 before v0.N is done.
 3. Never break the existing web version or its API contracts.
 4. Never commit secrets; never log OTPs, tokens, or email bodies.
-5. All OS-specific code goes in `platform/`. All LLM calls go through `providers/`.
+5. All OS-specific code goes in `platform/`. All LLM calls go through `providers/` (once v0.1 lands).
 6. Every new feature ships with tests and a docs update.
 7. When a decision isn't covered here, choose the simpler, more private option and note it in `docs/decisions.md`.
+8. Follow the repo rules in `CLAUDE.md` too (auth scoping, HITL, never deleting messages); they apply in desktop mode as well.
