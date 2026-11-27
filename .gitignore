@@ -48,3 +48,6 @@ credentials.json
 token.json
 token.json.bak
 *.bak
+
+# Partial eval runs (python -m evals.run_evals --only ...); the full report latest.md stays tracked
+backend/evals/results/subset.*
