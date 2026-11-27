@@ -293,8 +293,8 @@ hook and runs fine on the existing backend and web UI (D-4).
 
 | Version | Scope |
 |---|---|
-| **v0.1 — Foundations** | Provider interface (Groq first, then OpenAI / Anthropic / Ollama) · cost + cache tokens recorded per call in `turn_metrics` · `pricing.json` · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml` · ruff in CI · backend tests on the Windows/macOS/Ubuntu CI matrix. Web version unchanged |
-| **v0.2 — AI Usage Tracker** | AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
+| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq + Ollama** · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml`. Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
+| **v0.2 — AI Usage Tracker** | **OpenAI + Anthropic providers** · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
 | **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · plugin contract · platform layer · Chat segment · Health segment · Windows code sandbox · Tauri build in CI |
 | **v0.4** | App usage + battery collectors + Usage segment |
