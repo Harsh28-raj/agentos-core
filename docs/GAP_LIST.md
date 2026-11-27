@@ -188,7 +188,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Launch kit: `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates | 3.4 | v0.2 | ❌ | D-20 |
 | Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ❌ | |
 | Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | ❌ | demo video stays in v1.0 |
-| Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | ❌ | no-key CI test from v0.1; each keyless segment checked in its release (D-21) |
+| Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | 🟡 | no-key CI test ✅ (`tests/test_no_key.py`): app starts, keyless endpoints work, chat 503; extend per release as keyless segments ship (D-21) |
 | Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
 
 ### 7.5 Token optimization (§3.5)
