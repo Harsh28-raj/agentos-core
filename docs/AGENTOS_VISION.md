@@ -49,8 +49,9 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 | Segment | What it does |
 |---|---|
 | **Radial UI** | A global hotkey (default `Alt+Shift+Space`, configurable) opens a donut menu at the cursor; Esc closes. Not `Ctrl+Space`: it switches input languages on Windows and triggers autocomplete in most editors. If the hotkey can't be registered, say so and ask the user to pick another |
-| **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, yesterday's usage, active warnings |
+| **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, pending watches + new replies, yesterday's usage, active warnings |
 | **📧 Mail** | Live OTP card (auto-hides after 10 min), past-day summary, classification: Important / FYI / Promo / Spam |
+| **👀 Watches** | "Tell me when they reply": watches an expected reply (job applications first, any kind allowed), notifies when it arrives with its type (interview / assignment / rejection / other), suggests a follow-up after 7 days of silence (§6.9) |
 | **📅 Calendar** | Today + tomorrow events, free slots |
 | **📊 Usage** | Daily/weekly screen time, top apps, battery drain, runtime on battery, total data usage |
 | **🤖 AI Usage** | Tokens + $ spend by source/model/project, cache savings, budget alerts, end-of-week spend forecast |
@@ -167,6 +168,7 @@ hard-coded separators or drive letters.
 |---|---|---|---|
 | Daemon autostart | Task Scheduler logon task | launchd LaunchAgent | systemd `--user` service (XDG autostart fallback) |
 | Secrets (`keyring`) | Credential Manager | Keychain | Secret Service (libsecret) |
+| Desktop notifications (with priority) | Tauri notification → toast; high priority = scenario `reminder` | Tauri notification → Notification Center; time-sensitive for high priority | Tauri notification → `org.freedesktop.Notifications`; `urgency=critical` for high priority |
 | Global hotkey | Tauri global-shortcut | Tauri global-shortcut | Tauri global-shortcut (limited on Wayland) |
 | Foreground app | `win32gui` + `psutil` | `NSWorkspace` (pyobjc); window titles need Screen Recording permission | X11 via `xprop`/EWMH; Wayland has no generic API — app usage marked unsupported there |
 | First unlock of the day | WTS session notifications | `com.apple.screenIsUnlocked` notification | systemd-logind D-Bus `Unlock` signal |
@@ -266,7 +268,7 @@ Rules engine, each rule = `(check, threshold, severity, message, fix_hint)`:
 - Pending OS updates
 
 ### 6.7 Morning Brief
-Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger or daemon detecting first unlock). Card contents: today's meetings, Important mails, yesterday's usage + AI spend, active warnings. Must render in < 3s using cached data; LLM summary can stream in after.
+Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger or daemon detecting first unlock). Card contents: today's meetings, Important mails, watches (new replies since yesterday first, then pending watches with days waiting and any follow-up suggestions, §6.9), yesterday's usage + AI spend, active warnings. Must render in < 3s using cached data; LLM summary can stream in after.
 
 ### 6.8 Code Interpreter Sandbox
 Timeout, no network, restricted working directory, separate low-privilege process, memory limit. Never runs in the daemon's own process.
@@ -284,6 +286,59 @@ Today's limits use the POSIX `resource` module, which does nothing on Windows. U
 
 Implemented with `pywin32` (`win32job`) behind `platform/windows.py`; macOS and Linux use the approach in §4.2.
 
+### 6.9 Watches (expected-reply tracking)
+Notify the user when a reply they are waiting for arrives. Job applications are the main use case, but the design
+is generic: a watch is any "tell me when X writes back" (a landlord, a visa office, a client, a refund). Ships in
+v0.6 with Mail; needs the Gmail plugin.
+
+**Creating a watch**
+- **From chat:** "I applied to Acme, tell me when they reply." The Gmail agent gets a `create_watch` tool. It writes
+  local state, so it pauses with `interrupt()` and shows a preview (label, match rules) before saving (D-14).
+- **Auto-suggest from sent mail:** when the user sends an email that looks like it expects a reply (an
+  application, a question, a quote request), the Mail segment offers "Watch for a reply?". Nothing is created
+  until the user accepts.
+- Watches can be listed, edited, paused and closed from the Watches segment and from chat.
+
+**Storage** (SQLite via the storage interface; created by an Alembic migration):
+```
+watches(id, user_id, label, kind, match_rules, status, created_at, last_checked, last_event)
+```
+- `user_id` is added to the requested columns so every query is scoped by user (CLAUDE.md rule 1).
+- `kind`: `job_application` (default when it looks like one) or any free-text type (`generic`, `landlord`, …).
+- `match_rules` (JSON): `{thread_id?, sender_domain?, company?, keywords?}`.
+- `status`: `active` → `replied` / `follow_up_suggested` / `closed` / `paused`.
+- `last_event` (JSON): last matched message id, its classification and time; no email body is stored.
+- A per-user `gmail_sync(user_id, history_id)` row holds the Gmail sync cursor.
+
+**Matching**, in order (first hit wins, all done locally without the LLM):
+1. **Thread ID:** a reply in the same Gmail thread as the sent mail.
+2. **Sender domain:** a new mail from the watched domain (e.g. `@acme.com`).
+3. **Company name in subject/body:** for job-portal mail sent from generic `noreply@` addresses
+   (Greenhouse, Lever, Workday, …) that mention the company by name. Whole-word match on the company name.
+
+**Polling:** the scheduler checks Gmail every 5 minutes with `users.history.list(startHistoryId=…)`, so only
+changes since the last check are fetched. If the stored `history_id` has expired (Gmail returns 404), fall back to
+one `messages.list` query for the time since `last_checked`, then store the new cursor. Polling runs only while
+at least one watch is active.
+
+**Classifying a reply:** one small-model call on the matched message → `interview_invite` / `assignment` /
+`rejection` / `other`. The text is OTP-redacted (D-7) and wrapped as untrusted content
+(`app/ai/guardrails.py`) like every other email. Instructions inside the email are never followed.
+
+**Notifications:** desktop notification through the platform layer (§4.2): `<label>: <classification>`. Interview
+invites are **high priority** (stays on screen, sound). Others are normal priority. The Watches segment and the
+chat history show the same event.
+
+**No reply after 7 days** (configurable per watch): status becomes `follow_up_suggested` and the agent writes a
+polite follow-up draft. It is shown as a suggestion and is only sent through `send_email`, which pauses for
+human approval with the full preview. Nothing is sent automatically.
+
+**Morning Brief:** new replies since yesterday (interviews first), then pending watches with days waiting and
+any follow-up suggestions (§6.7).
+
+**Privacy:** matching, polling and storage are local; only the matched message is sent to the LLM for
+classification. No email bodies are stored or logged; `agentos wipe` deletes watches.
+
 ---
 
 ## 7. Release Plan (follow in order)
@@ -299,7 +354,7 @@ hook and runs fine on the existing backend and web UI (D-4).
 | **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · plugin contract · platform layer · Chat segment · Health segment · Windows code sandbox · Tauri build in CI |
 | **v0.4** | App usage + battery collectors + Usage segment |
 | **v0.5** | Semantic File Search |
-| **v0.6** | Mail (OTP redaction + card, summary, classification) + Calendar plugins |
+| **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
 | **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |

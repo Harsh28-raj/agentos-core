@@ -67,3 +67,14 @@ implementations ship before v1.2.
 kill-on-close) inside an AppContainer with no network capability, via `pywin32` in `platform/windows.py`.
 **Why:** Python's `resource` module doesn't exist on Windows, so today's limits do nothing there. Job Objects are
 the native Windows way to enforce them.
+
+## D-14 Watches: local matching, approval to create, approval to follow up (2026-11-27)
+**Decision:**
+- `create_watch` pauses with `interrupt()` and a preview before saving, like `remember_fact`.
+- Matching (thread ID → sender domain → company name) runs locally with no LLM; only a matched message is
+  sent to a small model for classification, OTP-redacted and wrapped as untrusted content.
+- The `watches` table gets a `user_id` column on top of the requested fields.
+- Follow-up drafts after 7 days are suggestions only and are sent through `send_email` approval.
+- Polling uses Gmail `history.list` with a per-user cursor, falling back to `messages.list` when the cursor expires.
+**Why:** CLAUDE.md rules 1 and 3 (scope by user; side effects need a preview), fewer tokens, and no email ever
+sent without the user seeing it.
