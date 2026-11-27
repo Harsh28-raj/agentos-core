@@ -90,7 +90,7 @@ no pricing data, no cache-token handling and no storage. The current repo alread
 
 ## 6. Work order (agreed 2026-11-27)
 
-One commit per item, pushed directly to `main` after `ruff` and `pytest` pass locally (no PRs since 2026-11-28; CI runs on every push), in this order:
+One small commit per item, in this order. Workflow (since 2026-11-28): docs and tests are pushed directly to `main`; agent code, migrations, auth/security and dependency changes go through a PR (CI on all OSes before production, because Render deploys every push to `main`). Order:
 
 | # | Item | Notes |
 |---|---|---|
