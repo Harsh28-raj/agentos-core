@@ -830,3 +830,20 @@ def test_85_multi_step_wording():
     assert multi("Check my calendar, then email Rahul") and multi("Am I free at 4pm? If so, invite Rahul")
     assert multi("What's the weather in Paris and send it to priya@example.com")
     assert not multi("Do I have any emails from my boss?") and not multi("What's the weather in Paris, and what is 25*4?")
+
+
+# ------------------------------------------------------------ #86 duplicate drafts
+
+def test_86_repeated_identical_draft_creates_one(monkeypatch):
+    from app.ai.tools import gmail
+    gmail._recent_drafts.clear()
+    svc = MagicMock()
+    svc.users.return_value.drafts.return_value.create.return_value.execute.side_effect = [{"id": "d1"}, {"id": "d2"}]
+    monkeypatch.setattr(gmail, "gmail_service", lambda uid: svc)
+    cfg = {"configurable": {"user_id": "1"}}
+    args = {"recipient": "priya@example.com", "subject": "Late", "body": "15 minutes late"}
+    outs = [gmail.draft_email.invoke(args, config=cfg) for _ in range(5)]
+    assert all("d1" in o for o in outs)
+    assert svc.users.return_value.drafts.return_value.create.call_count == 1
+    # A different draft is still created
+    assert "d2" in gmail.draft_email.invoke({**args, "body": "30 minutes late"}, config=cfg)

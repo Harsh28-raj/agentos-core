@@ -113,6 +113,7 @@ checked by `npm run check` (lint + types + build), **L**.
 |---|---|---|---|---|
 | 79 | 🟠 | Sending the same message twice ("hlo") got "I couldn't produce an answer": the router answered FINISH for a new message | A new user message always goes to a worker (code guard + router rule) | T, live |
 | 80 | 🟠 | Prompts were short per-agent texts with no shared rules; injection defence was a single sentence in some prompts | `prompts.py` (shared `BASE_RULES` + structured role prompts) and `guardrails.py` (delimited, tag-proof, flagged untrusted content) | T, live |
+| 86 | 🟠 | Models sometimes repeated `draft_email` (up to 6 identical drafts in one turn) | Identical drafts within 120 s return the existing draft id; explicit-request rule (act, don't ask "shall I?") | T, evals |
 | 85 | 🟡 | Weaker (fallback) models chained an extra worker after a complete answer (wasted tokens; once proposed an unasked memory save) | A second worker runs only when the user's message asks for several steps (`asks_for_more_than_one_step`) | T, evals |
 | 84 | 🟡 | No visibility into speed, tokens, fallbacks or errors | `turn_metrics` per turn, `GET /system/metrics`, Insights page, LangSmith tracing (opt-in, runs tagged by user/thread) | T, E2E |
 | 83 | 🟠 | One model only: when Groq retired it every chat failed | `GROQ_FALLBACK_MODELS` chain for router and workers, fast hand-over, `models` in the `done` event, warning log | T, live (broken primary → answered by `gpt-oss-20b`) |
@@ -129,4 +130,5 @@ checked by `npm run check` (lint + types + build), **L**.
 | — | JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" (rate limiting done, #82) |
 | — | Uploaded images on local disk | Lost on Render redeploys unless `UPLOAD_DIR` is a persistent disk |
 | — | Real-provider behaviour (routing quality — verified live with Groq `qwen/qwen3.8-27b` for chat/tools/streaming/approvals; Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |
+| — | Eval `gmail-send`: after "send it" a fallback model claimed Gmail was not connected instead of calling `send_email` | Open — re-run when quota allows; prompt rule 8 added |
 | 50 | One-run-per-thread lock | Per process: with several uvicorn workers or instances it needs a shared lock (Postgres advisory lock / Redis) |

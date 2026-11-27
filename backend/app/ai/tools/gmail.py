@@ -1,6 +1,7 @@
 import base64
 import html
 import re
+import time
 from email.message import EmailMessage
 from typing import Optional
 
@@ -11,6 +12,10 @@ from langgraph.types import interrupt
 from app.ai.guardrails import untrusted
 from app.ai.tools.google_auth import gmail_service, user_id_from
 from app.core.hitl import resolve_approval
+
+
+DRAFT_DEDUP_SECONDS = 120
+_recent_drafts: dict[tuple, tuple[str, float]] = {}  # (user, to, subject, body) -> (draft_id, created)
 
 
 def _header(headers: list, name: str, default: str = "") -> str:
@@ -129,8 +134,18 @@ def draft_email(recipient: str, subject: str, body: str, config: RunnableConfig 
         body: The body content of the email.
     """
     try:
-        service = gmail_service(user_id_from(config))
+        user_id = user_id_from(config)
+        # Idempotent: models sometimes repeat the same call (seen up to 6x in evals). An identical
+        # draft requested again shortly after returns the existing one instead of filling the mailbox.
+        key = (user_id, recipient.strip().lower(), subject.strip(), body.strip())
+        now = time.monotonic()
+        for k in [k for k, (_, at) in _recent_drafts.items() if now - at > DRAFT_DEDUP_SECONDS]:
+            _recent_drafts.pop(k, None)
+        if key in _recent_drafts:
+            return f"Draft created successfully. Draft ID: {_recent_drafts[key][0]}"
+        service = gmail_service(user_id)
         draft = service.users().drafts().create(userId="me", body={"message": _build_message(recipient, subject, body)}).execute()
+        _recent_drafts[key] = (draft["id"], now)
         return f"Draft created successfully. Draft ID: {draft['id']}"
     except Exception as e:
         return f"Gmail API Error: {e}"

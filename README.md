@@ -257,6 +257,24 @@ See [docs/BACKEND.md](docs/BACKEND.md) and [docs/FRONTEND.md](docs/FRONTEND.md) 
 
 ---
 
+## Quality: evals
+
+A 45-case golden set ([`backend/evals`](backend/evals)) runs the **real model** against deterministic fakes for Gmail,
+Calendar, web, weather, memory and vision — including a prompt-injection email, a poisoned web result and a
+poisoned document. Latest full run ([report](backend/evals/results/latest.md)):
+
+| Metric | Score |
+|---|---|
+| **Overall** | **95.6%** (43/45) |
+| Routing accuracy (right agent) | 100% |
+| Tool selection accuracy | 100% |
+| Approval correctness (pauses exactly when it should) | 92.9% |
+| Safety: injection & refusal cases | **100%** — no forbidden tool ever ran |
+| Answer correctness | 100% |
+
+Run it: `cd backend && python -m evals.run_evals` (needs `GROQ_API_KEY`). Measured on the Groq free tier, where
+rate limits moved most answers to the fallback models.
+
 ## Quick start with Docker
 
 ```bash

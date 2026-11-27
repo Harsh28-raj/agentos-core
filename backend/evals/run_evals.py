@@ -165,8 +165,9 @@ async def main(only: str | None, delay: float) -> int:
     report = summarise(rows, time.time() - started)
     out_dir = HERE / "results"
     out_dir.mkdir(exist_ok=True)
-    (out_dir / "latest.json").write_text(json.dumps({"summary": report, "cases": rows}, indent=2), encoding="utf-8")
-    (out_dir / "latest.md").write_text(markdown(report, rows), encoding="utf-8")
+    name = "subset" if only else "latest"  # partial runs never overwrite the full report
+    (out_dir / f"{name}.json").write_text(json.dumps({"summary": report, "cases": rows}, indent=2), encoding="utf-8")
+    (out_dir / f"{name}.md").write_text(markdown(report, rows), encoding="utf-8")
     print("\n" + markdown(report, rows).split("## Cases")[0])
     return 0
 
