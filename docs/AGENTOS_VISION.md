@@ -56,7 +56,7 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 | **📊 Usage** | Daily/weekly screen time, top apps, battery drain, runtime on battery, total data usage |
 | **🤖 AI Usage** | Tokens + $ spend by source/model/project, cache savings, budget alerts, end-of-week spend forecast |
 | **🔍 Search** | Semantic search over local files, returns top 5/10 ranked results with snippet + open button |
-| **⚠️ Health** | Warnings: disk > 90%, battery health < 80%, RAM/CPU hog process, heavy startup apps, pending OS updates |
+| **⚠️ Health** | Warnings: disk > 90%, RAM/CPU hog process, heavy startup apps, pending OS updates (v0.3); battery health < 80% (v0.4, with the battery collector) |
 | **💬 Chat** | Full agent from anywhere via the hotkey |
 
 ### 3.3 Privacy & Safety
@@ -262,7 +262,7 @@ Google Calendar API: today + tomorrow events, free slots. Optional plugin, same 
 ### 6.6 Health Monitor
 Rules engine, each rule = `(check, threshold, severity, message, fix_hint)`:
 - Disk > 90% full
-- Battery health < 80%
+- Battery health < 80% — **v0.4**, ships with the battery collector (the v0.3 Health segment has disk/RAM/CPU rules only)
 - Process using > 50% CPU for 5+ min, or RAM pressure > 90%
 - More than N heavy startup apps
 - Pending OS updates
@@ -351,14 +351,16 @@ hook and runs fine on the existing backend and web UI (D-4).
 | **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq + Ollama** · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.agentos/` paths via `platformdirs`) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml`. Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
 | **v0.2 — AI Usage Tracker** | **OpenAI + Anthropic providers** · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
-| **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · Windows `platform/` implementations (autostart, notifications, startup apps, OS updates) · Chat + Health segments on the plugin contract · Windows code sandbox · Tauri build in CI. Requires the plugin contract (v0.2) and the `platform/` skeleton (v0.1) |
-| **v0.4** | App usage + battery collectors + Usage segment |
+| **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · Windows `platform/` implementations (autostart, notifications, startup apps, OS updates) · Chat segment + Health segment (disk / RAM / CPU rules only) on the plugin contract · Windows code sandbox · Tauri build in CI. Requires the plugin contract (v0.2) and the `platform/` skeleton (v0.1) |
+| **v0.4** | App usage + battery collectors + Usage segment + battery-health rule (< 80%) in the Health segment |
 | **v0.5** | Semantic File Search |
 | **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
 | **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |
 | **v1.3 — Linux** | `platform/linux.py` · systemd user service · X11 app usage (Wayland marked unsupported) · bubblewrap sandbox · AppImage / `.deb` · Linux Tauri build in CI |
+
+**Post-v1.0 / not planned:** 11 items from the vision that no release covers yet are parked in [GAP_LIST.md §7.9](GAP_LIST.md) until they are explicitly scheduled.
 
 **Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client. macOS and Linux builds come in v1.2 and v1.3. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
 

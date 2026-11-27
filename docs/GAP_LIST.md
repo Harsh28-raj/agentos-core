@@ -111,7 +111,7 @@ One PR per item, each reviewed before merge, in this order:
 
 Every feature and rule in [AGENTOS_VISION.md](AGENTOS_VISION.md), mapped to its release.
 Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · 🔁 standing rule (applies to every release).
-**⚠️ UNASSIGNED** = no release in the vision's §7 plan; the "Proposed" column is a suggestion, not yet agreed.
+**Post-v1.0 / not planned** = no release in the vision's §7 plan; parked until explicitly scheduled (decided 2026-11-27). Listed together in §7.9; "Proposed" notes are suggestions only.
 
 ### 7.1 Core agent (§2, §3.1)
 | Item | § | Release | Status | Notes |
@@ -137,7 +137,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 |---|---|---|---|---|
 | Radial UI + global hotkey (default `Alt+Shift+Space`, failure prompt) | 3.2 | v0.3 | ❌ | |
 | 💬 Chat segment | 3.2 | v0.3 | ❌ | web chat ✅ |
-| ⚠️ Health segment + rules engine | 3.2, 6.6 | v0.3 | ❌ | battery-health rule depends on the v0.4 battery collector — ⚠️ dependency, see 7.8 |
+| ⚠️ Health segment + rules engine (disk / RAM / CPU rules) | 3.2, 6.6 | v0.3 | ❌ | needs the system collector and scheduler, both parked — ⚠️ see 7.9 |
+| Health battery-health rule (< 80%) | 6.6 | v0.4 | ❌ | ships with the battery collector |
 | 🤖 AI Usage segment | 3.2, 6.2 | v0.2 | 🟡 | Insights page shows tokens only |
 | 📊 Usage segment | 3.2 | v0.4 | ❌ | |
 | 🔍 Search segment | 3.2, 6.3 | v0.5 | ❌ | |
@@ -150,14 +151,14 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
 | 100% local storage (desktop mode) | 3.3 | v0.1 → | ❌ | SQLite + local vectors |
-| OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | v0.6 | ❌ | ⚠️ **risk today:** the existing Gmail agent already reads email bodies into the LLM. Consider moving tool-level redaction earlier |
+| OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | ahead of v0.6 | 🔄 #9 | `redact_codes()` → `[REDACTED_CODE]` in `search_emails` / `read_email_content` |
 | `GET /api/v1/mail/otp` non-LLM endpoint | 6.4 | v0.6 | ❌ | D-7 |
 | Sensitive files excluded from the search index | 3.3 | v0.5 | ❌ | |
 | Claude Code logs: usage fields only | 3.3 | v0.2 | ❌ | D-6 |
 | Untrusted tool output (prompt-injection defence) | 3.3 | existing | ✅ | `guardrails.py` |
 | Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ❌ | D-5 |
 | No telemetry | 3.3 | 🔁 | ✅ | none sent today |
-| Data retention: raw 30 days → daily aggregates | 3.3 | **⚠️ UNASSIGNED** | ❌ | Proposed: v0.4 with the collectors |
+| Data retention: raw 30 days → daily aggregates | 3.3 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.4 with the collectors |
 | `agentos wipe` | 3.3 | v1.0 | ❌ | |
 
 ### 7.4 Open source & distribution (§3.4)
@@ -171,9 +172,9 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | BYOK — Groq + Ollama | 3.4 | v0.1 | ❌ | D-13 |
 | BYOK — OpenAI + Anthropic | 3.4 | v0.2 | ❌ | |
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
-| Community plugin loading + plugin author docs | 3.4 | **⚠️ UNASSIGNED** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
+| Community plugin loading + plugin author docs | 3.4 | **Post-v1.0 / not planned** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
 | Windows first, macOS v1.2, Linux v1.3 | 3.4, 4.2 | v0.1–v1.3 | 🟡 | D-9 |
-| MIT license | 3.4 | **⚠️ UNASSIGNED** | ❌ | no `LICENSE` file in the repo. Proposed: v0.2 (open-source launch) |
+| MIT license | 3.4 | **Post-v1.0 / not planned** | ❌ | no `LICENSE` file in the repo. Proposed: v0.2 (open-source launch) |
 
 ### 7.5 Token optimization (§3.5)
 | Item | § | Release | Status | Notes |
@@ -193,7 +194,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 2. Localhost auth token in keychain | 4.1.2 | v0.1 | ❌ | |
 | 3. One identity model, two modes | 4.1.3 | v0.1 | ❌ | D-1 |
 | 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ❌ | |
-| 4. Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | **⚠️ UNASSIGNED** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
+| 4. Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
 | 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
 | 6. Storage interface | 4.1.6 | v0.1 | 🟡 | SQL tables already dual-DB |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
@@ -204,19 +205,19 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Alembic migrations (`render_as_batch=True`) | — | v0.1 | ❌ | D-12 |
 | Desktop notifications (with priority) | 4.2 | v0.3 | ❌ | assigned via the v0.3 Windows platform row |
 | First-unlock detection | 4.2, 6.7 | v1.0 | ❌ | for the Morning Brief |
-| Scheduler (`scheduler/`) | 4, 5 | **⚠️ UNASSIGNED** | ❌ | first needed by Health polling (v0.3), then Watches polling (v0.6) and the brief (v1.0). Proposed: v0.3 |
+| Scheduler (`scheduler/`) | 4, 5 | **Post-v1.0 / not planned** | ❌ | ⚠️ **blocks v0.3 Health**; also needed by Watches (v0.6) and the brief (v1.0). Proposed: v0.3 |
 | `apps/desktop/` Tauri app | 5 | v0.3 | ❌ | |
 | `scripts/` installers | 5 | v1.0 | ❌ | |
 
 ### 7.7 Feature specs (§6)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| System collector (psutil every 30 s) | 6.1 | **⚠️ UNASSIGNED** | ❌ | Health (v0.3) needs CPU/RAM/disk. Proposed: v0.3 |
+| System collector (psutil every 30 s) | 6.1 | **Post-v1.0 / not planned** | ❌ | ⚠️ **blocks v0.3 Health** (CPU/RAM/disk data). Proposed: v0.3 |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
 | `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | ❌ | |
-| `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **⚠️ UNASSIGNED** | ❌ | Proposed: v0.2.x, optional |
-| `ai_usage` source 4: web chat time from app usage | 6.2 | **⚠️ UNASSIGNED** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
+| `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.2.x, optional |
+| `ai_usage` source 4: web chat time from app usage | 6.2 | **Post-v1.0 / not planned** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
 | Budget alerts + weekly forecast | 6.2 | v0.2 | ❌ | in the web UI; desktop notifications only from v0.3 |
 | `agentos usage` CLI | 6.2 | v0.2 | ❌ | needs packaging (v0.1) |
 | Semantic search: watcher, extractors, embeddings, hybrid + rerank | 6.3 | v0.5 | ❌ | |
@@ -231,20 +232,41 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 |---|---|---|---|---|
 | CI: ruff + Windows/macOS/Ubuntu backend matrix | 4.2, 8 | v0.1 | 🔄 #6 | green on all three |
 | CI: Tauri build per OS | 4.2, 8 | v0.3 / v1.2 / v1.3 | ❌ | |
-| GitHub Projects board, one issue per feature | 8 | **⚠️ UNASSIGNED** | ❌ | process only; set up any time |
+| GitHub Projects board, one issue per feature | 8 | **Post-v1.0 / not planned** | ❌ | process only; set up any time |
 | Conventional commits; Definition of Done | 8 | 🔁 | ✅ | |
 | Metric: daily personal use 2 weeks | 9 | v1.0 | ❌ | |
-| Metric: email classification accuracy in README | 9 | **⚠️ UNASSIGNED** | ❌ | needs a labelled set. Proposed: v0.6 |
-| Metric: daemon idle RAM < 200 MB | 9 | **⚠️ UNASSIGNED** | ❌ | no measurement planned. Proposed: add a CI/benchmark check in v0.3 |
+| Metric: email classification accuracy in README | 9 | **Post-v1.0 / not planned** | ❌ | needs a labelled set. Proposed: v0.6 |
+| Metric: daemon idle RAM < 200 MB | 9 | **Post-v1.0 / not planned** | ❌ | no measurement planned. Proposed: add a CI/benchmark check in v0.3 |
 | Metric: brief first paint < 3 s | 6.7, 9 | v1.0 | ❌ | |
 | Metric: 100+ stars | 9 | v1.0 | ❌ | |
 | README "Known limitations (demo instance)" | — | v0.1 | ✅ | on this branch |
-| Dependency: Health battery rule (v0.3) needs battery collector (v0.4) | 6.1, 6.6 | **⚠️ ORDER** | — | ship the rule in v0.4, or move battery health into v0.3 |
+| Dependency: Health battery rule needs the battery collector | 6.1, 6.6 | v0.4 | ✅ resolved | rule moved to v0.4 (decided 2026-11-27) |
 | Vision §10 rules 1–8 | 10 | 🔁 | — | |
 | CLAUDE.md rules 1–5 (JWT scoping, no `update_state` on paused threads, `interrupt()` previews, env vars in 3 places, docs in sync) | — | 🔁 | — | also apply in desktop mode |
 
-### 7.9 Summary of flags
-- **Unassigned (11):** data retention · community plugin loading/docs · MIT license · keychain for LLM keys and Google tokens · scheduler · system collector · `ai_usage` sources 3 and 4 · GitHub Projects board · email-classification metric · idle-RAM measurement.
-- **Ordering issue (1):** the Health segment's battery rule (v0.3) depends on the battery collector (v0.4).
-- **Risk today (1):** OTP redaction is planned for v0.6, but the existing Gmail agent already sends email bodies to the LLM.
-- **Plugin contract → v0.2 and `platform/` skeleton → v0.1:** both now land before v0.3 (D-15). Before this change both were planned *in* v0.3.
+### 7.9 Post-v1.0 / not planned
+
+Parked until you schedule them (decided 2026-11-27). Each also appears in its group above.
+
+| # | Item | § | Notes |
+|---|---|---|---|
+| 1 | Data retention: raw 30 days → daily aggregates | 3.3 | collectors keep everything until then |
+| 2 | Community plugin loading + plugin author docs | 3.4 | the contract itself is v0.2 |
+| 3 | MIT license | 3.4 | no `LICENSE` file yet; the README badge/launch may need it |
+| 4 | Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | localhost token in keychain is still v0.1 |
+| 5 | Scheduler (`scheduler/`) | 4, 5 | ⚠️ **blocks v0.3 Health**, v0.6 Watches polling, v1.0 brief |
+| 6 | System collector (psutil every 30 s) | 6.1 | ⚠️ **blocks v0.3 Health** (disk / RAM / CPU) |
+| 7 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
+| 8 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
+| 9 | GitHub Projects board | 8 | process only |
+| 10 | Metric: email classification accuracy in README | 9 | needs a labelled set |
+| 11 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
+
+**Conflict to decide:** items 5 and 6 are hard dependencies of the v0.3 Health segment (its disk/RAM/CPU rules need
+data and a polling loop). Either schedule both in v0.3, or Health can't ship in v0.3.
+
+### 7.10 Summary of flags
+- **Post-v1.0 / not planned (11):** listed in §7.9; two of them (scheduler, system collector) block v0.3 Health.
+- **Ordering issue:** resolved — battery-health rule moved to v0.4 with the battery collector.
+- **Risk today:** OTP redaction in Gmail tools — fixed in #9.
+- **Plugin contract → v0.2 and `platform/` skeleton → v0.1:** both land before v0.3 (D-15).
