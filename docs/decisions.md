@@ -170,6 +170,15 @@ including the agent code.
 **Why:** Gives every planned CLI command a home now without changing deployments or the agent code during the
 `create_agent` migration. A generic top-level `app` package is fine for editable/dev installs, not for PyPI.
 
+## D-25 SQLite memory: brute-force cosine in numpy, not sqlite-vec (2026-11-28)
+**Decision:** In SQLite mode, long-term memory stores L2-normalised float32 embeddings in `memory_chunks` (Alembic
+revision `0003`) and searches the user's own rows with a numpy dot product. The SQLite checkpointer writes to a
+separate `<name>.checkpoints.db` (WAL).
+**Why:** sqlite-vec needs Python's `sqlite3` to allow loadable extensions, which some builds (macOS system Python,
+pyenv) disable, breaking the cross-platform goal. Personal-scale memory (thousands of chunks) searches in
+milliseconds without an index. Revisit with sqlite-vec or an ANN index if memory grows past ~100k chunks. A separate
+checkpoint file avoids "database is locked" between checkpoint writes and the app's own writes.
+
 ## D-26 Desktop mode ignores backend/.env (2026-11-28)
 **Decision:** With `AGENTOS_MODE=desktop`, `config.py` does not call `load_dotenv()`. Settings come only from real
 environment variables, `~/.agentos/config.toml` and the OS keychain. The mode itself may still be set in `.env`.

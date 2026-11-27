@@ -16,7 +16,7 @@ Template: `backend/.env.example`.
 | `GROQ_MODEL` | `qwen/qwen3.8-27b` | | Router + worker model. Must support tool calling and JSON mode. Groq retires models: a `model_not_found` error means pick a current one (console.groq.com/docs/models) |
 | `GROQ_FALLBACK_MODELS` | `openai/gpt-oss-20b,openai/gpt-oss-120b` | | Comma-separated models tried in order when `GROQ_MODEL` fails (retired, rate-limited, down) — for the router and every worker. Each must support tool calling + JSON mode. With fallbacks set, each model retries once so hand-over takes seconds. Empty disables |
 | `GROQ_VISION_MODEL` | `qwen/qwen3.8-27b` | | Must be a Groq **vision** model (image upload + `analyze_image`) |
-| `CHECKPOINTER` | `auto` | | `auto` \| `postgres` \| `redis` \| `memory` |
+| `CHECKPOINTER` | `auto` | | `auto` \| `postgres` \| `redis` \| `sqlite` \| `memory`. `auto`: Postgres → Redis (if `REDIS_URL`) → SQLite (if `DATABASE_URL` is a SQLite file; stored in `<name>.checkpoints.db`) → memory |
 | `REDIS_URL` | — | | Only for `CHECKPOINTER=redis` (needs Redis Stack) |
 | `CORS_ORIGINS` | `*` | | Comma-separated allowed origins, e.g. `https://app.vercel.app,http://localhost:5173`. Credentials are never allowed |
 | `FRONTEND_URL` | `http://localhost:5173` | for OAuth | Where the Google callback redirects (`/dashboard#google_code=…`, or `?google=error`); the dashboard then finishes the connection |

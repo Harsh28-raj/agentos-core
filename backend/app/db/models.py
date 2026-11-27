@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, DateTime, Float, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
@@ -81,6 +81,10 @@ class TurnMetric(Base):
     output_tokens = Column(Integer, nullable=False, default=0)
     tools = Column(Integer, nullable=False, default=0)
     models = Column(String, nullable=True)  # comma separated: shows when a fallback answered
+    # Subsets of input_tokens (prompt caching); server_default fills rows written before revision 0002
+    cache_read_tokens = Column(Integer, nullable=False, default=0, server_default="0")
+    cache_write_tokens = Column(Integer, nullable=False, default=0, server_default="0")
+    cost_usd = Column(Float, nullable=True)  # list price from app/core/pricing.json; NULL if a model had no price
     status = Column(String, nullable=False)  # done | paused | error
 
 
@@ -90,4 +94,17 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
+    created_at = Column(DateTime, default=_utcnow)
+
+
+class MemoryChunk(Base):
+    """Long-term memory on SQLite (desktop mode): one embedded text chunk per row, always scoped to a user.
+    Postgres deployments use PGVector instead (app/db/vector_store.py), so this table stays empty there."""
+    __tablename__ = "memory_chunks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    content = Column(Text, nullable=False)
+    meta = Column(JSON, nullable=True)
+    embedding = Column(LargeBinary, nullable=False)  # float32, L2-normalised
     created_at = Column(DateTime, default=_utcnow)

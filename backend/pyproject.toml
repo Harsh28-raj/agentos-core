@@ -13,7 +13,7 @@ dynamic = ["dependencies"]
 
 [project.optional-dependencies]
 # Keep in sync with requirements-dev.txt (tests/test_cli.py checks this)
-dev = ["pytest==9.2.0", "aiosqlite==0.22.1", "ruff==0.17.6"]
+dev = ["pytest==9.2.0", "ruff==0.17.6"]
 
 [project.scripts]
 agentos = "app.cli:main"
@@ -23,6 +23,7 @@ dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools.package-data]
 "app.db.migrations" = ["script.py.mako"]
+"app.core" = ["pricing.json"]
 
 [tool.setuptools.packages.find]
 # `app` is a namespace package (most folders have no __init__.py); tests, evals and scripts are not shipped

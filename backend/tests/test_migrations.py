@@ -47,8 +47,9 @@ def test_pre_alembic_database_is_adopted_without_losing_data(tmp_path):
     # A database from before Alembic: created by create_all, an old episodic_logs without the late audit
     # columns, and one table (turn_metrics) that never got created.
     with engine.begin() as conn:
+        # only baseline tables could exist before Alembic (later tables come from later revisions)
         Base.metadata.create_all(conn, tables=[t for name, t in Base.metadata.tables.items()
-                                              if name not in {"episodic_logs", "turn_metrics"}])
+                                              if name in OWN_TABLES and name not in {"episodic_logs", "turn_metrics"}])
         conn.execute(sa.text("CREATE TABLE episodic_logs (id INTEGER PRIMARY KEY, thread_id VARCHAR NOT NULL, "
                              "run_id VARCHAR NOT NULL, tool_name VARCHAR, tool_input JSON, tool_output JSON, "
                              "reasoning_steps JSON, status VARCHAR NOT NULL, latency_ms FLOAT, created_at DATETIME)"))

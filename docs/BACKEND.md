@@ -18,6 +18,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
 | `desktop.py` | Desktop mode (`AGENTOS_MODE=desktop`): `apply()` (config.toml defaults, SQLite default, keychain secrets → environment; called by `config.py`), `local_token()`, `token_matches()`, `host_allowed()`, `PROVIDERS` for `agentos keys` |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
+| `pricing.py` + `pricing.json` | Model list prices (USD per 1M tokens, source + check date); `call_cost(model, input, output, cache_read, cache_write)` → USD or `None` for unpriced models; `usage_parts(usage_metadata)` |
 
 ### `app/db/`
 | File | Responsibility |
@@ -26,14 +27,14 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` enables pgvector (separate transaction, sets `PGVECTOR_AVAILABLE`), then applies Alembic migrations. `log_episodic_event()` |
 | `migrate.py` | `migrate(connection)`: adopts a pre-Alembic database at baseline `0001`, then `alembic upgrade head` (called by `init_db()`) |
 | `migrations/` | Alembic: `env.py` (own tables only, `render_as_batch=True`), `baseline.py` (schema of `0001`), `versions/`. CLI config: `backend/alembic.ini` |
-| `vector_store.py` | Lazy PGVector store (FastEmbed `bge-small-en-v1.5`). `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
+| `vector_store.py` | Lazy long-term memory store (FastEmbed `bge-small-en-v1.5`): PGVector on Postgres, `LocalVectorStore` (`memory_chunks` + numpy cosine, per user) on SQLite. `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
 
 ### `app/ai/`
 | File | Responsibility |
 |---|---|
 | `llm.py` | `get_llm()`, `get_vision_llm()`, `now_context()` (date/timezone line for prompts), `context_window()` (safe history tail), `agent_prompt()` (prompt callable for workers) |
 | `llm_wrapper.py` | `FallbackLLMWrapper`: converts tool calls that small Llama models print as JSON text into real tool calls (only for names of tools bound to that model) |
-| `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / MemorySaver, with fallback to memory |
+| `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / AsyncSqliteSaver (`<name>.checkpoints.db`) / MemorySaver, with fallback to memory |
 | `redaction.py` | `redact_codes(text, context="")`: replaces OTP-like codes (4–8 digits near "OTP", "code", "verification", …) with `[REDACTED_CODE]` before email text reaches a model |
 | `agents/supervisor.py` | `build_supervisor_graph(checkpointer, llm=None, worker_llm=None)`, router prompt, hop limit, `MEMBERS` |
 | `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_react_agent` with tools + system prompt |
