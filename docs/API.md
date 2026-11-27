@@ -43,7 +43,7 @@ The run continues (and is checkpointed) even if the client disconnects.
 | `tool_end` | `tool`, `output` (≤150 chars), `status` (`completed`/`failed`), `content` | Tool finished |
 | `token` | `content` | Streamed model text (workers only; router JSON, text-printed tool calls and models called inside tools are never streamed) |
 | `hitl_pause` | `content`, `tool`, `pending_args`, `interrupts`, `pending_count` | **Final** — waiting for approval |
-| `done` | `reply`, `tokens: {input, output, total}`, `models` (models that answered; shows a fallback) | **Final** — authoritative final answer |
+| `done` | `reply`, `tokens: {input, output, total, cache_read, cache_write, cost_usd}` (`cost_usd` null if a model has no price), `models` (models that answered; shows a fallback) | **Final** — authoritative final answer |
 | `error` | `content` | **Final** — friendly error |
 
 ### `POST /chat/approve`
@@ -79,9 +79,11 @@ them returns `429 {detail}` with a `Retry-After` header (seconds). Configure in 
 `{messages_today, daily_message_quota, tokens_today, chat_per_minute, resets_in_seconds}` for the caller (UTC day).
 
 ## Metrics — `GET /system/metrics?days=7`
-The caller's activity for the Insights page (1–90 days): `{days: [{date, turns, tokens, avg_latency_ms}], totals:
-{turns, tokens, avg_latency_ms, p95_latency_ms, approvals_requested, errors, fallback_turns, tool_calls},
-top_tools: [{tool, count}], langsmith}`. Strictly per user.
+The caller's activity for the Insights page (1–90 days): `{days: [{date, turns, tokens, cost_usd, avg_latency_ms}],
+totals: {turns, tokens, cache_read_tokens, cost_usd, cost_unknown_turns, avg_latency_ms, p95_latency_ms,
+approvals_requested, errors, fallback_turns, tool_calls}, top_tools: [{tool, count}], langsmith}`. Strictly per user.
+`cost_usd` is the **list-price** cost from `app/core/pricing.json` (free-tier use is actually billed $0);
+`cost_unknown_turns` counts turns where a model had no price, which are left out of `cost_usd` rather than guessed.
 
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).

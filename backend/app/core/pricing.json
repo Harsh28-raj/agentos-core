@@ -1,0 +1,15 @@
+{
+  "currency": "USD",
+  "unit": "per 1M tokens",
+  "checked": "2026-11-28",
+  "sources": [
+    "https://console.groq.com/docs/models",
+    "https://console.groq.com/docs/prompt-caching"
+  ],
+  "note": "List prices (on-demand). Free-tier usage is billed at $0, but the tracker shows what it would cost. cached_input_discount applies to cache-read tokens. Unknown models get no cost (shown as unknown), never a guess. Community updates welcome.",
+  "models": {
+    "qwen/qwen3.8-27b": {"input": 0.80, "output": 4.00},
+    "openai/gpt-oss-20b": {"input": 0.075, "output": 0.30, "cached_input_discount": 0.5},
+    "openai/gpt-oss-120b": {"input": 0.15, "output": 0.60, "cached_input_discount": 0.5}
+  }
+}

@@ -23,6 +23,7 @@ dependencies = { file = ["requirements.txt"] }
 
 [tool.setuptools.package-data]
 "app.db.migrations" = ["script.py.mako"]
+"app.core" = ["pricing.json"]
 
 [tool.setuptools.packages.find]
 # `app` is a namespace package (most folders have no __init__.py); tests, evals and scripts are not shipped

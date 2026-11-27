@@ -42,10 +42,10 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Multi-agent supervisor, streaming, HITL | ✅ | Keep API contracts stable | — |
 | Model routing (small router model) | ✅ | `get_router_llm()` already separate from the worker model | — |
 | History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
-| Per-turn cost + cache tokens | ❌ | Needed by the tracker. Old team repo checked: nothing to reuse (§5, D-11) | v0.1 |
+| Per-turn cost + cache tokens | ✅ | Migration `0002`: `turn_metrics.cost_usd`, cache-read/write tokens; priced per model call in `iter_events`; shown by `/system/metrics` | v0.1 |
 | Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
 | Database migrations (Alembic) | ✅ | `init_db()` runs `alembic upgrade head`; baseline `0001`; pre-Alembic databases adopted on first start; `render_as_batch=True` (D-12) | v0.1 |
-| `pricing.json` | ❌ | | v0.1 |
+| `pricing.json` | ✅ | `app/core/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
 | AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
 | `agentos usage` CLI command | ❌ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
@@ -100,7 +100,7 @@ One PR per item, each reviewed before merge, in this order:
 | 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after; HITL pause / approve / edit tests must pass; no merge on any regression |
 | 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | ✅ Done |
 | 6 | v0.1 #3: Alembic migrations | ✅ Done (`render_as_batch=True`) |
-| 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
+| 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | ✅ Done (migration `0002`) |
 | 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
 | 9 | v0.1 #6: SQLite checkpointer + local vector store | |
 | 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | `platform/` lands here, before v0.3 (D-15) |
@@ -194,7 +194,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 ### 7.5 Token optimization (§3.5)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| Level 1 — track (cost + cache tokens, `pricing.json`) | 3.5, 6.2 | v0.1 data, v0.2 UI | ❌ | old repo had nothing to reuse (D-11) |
+| Level 1 — track (cost + cache tokens, `pricing.json`) | 3.5, 6.2 | v0.1 data, v0.2 UI | 🟡 | data layer done (migration `0002`, `/system/metrics`); tracker UI in v0.2 |
 | Level 2 — waste detector | 3.5 | v0.2.x | ❌ | |
 | Baseline cost/tokens per task on the eval set | 3.5 | v0.2.x | ❌ | |
 | Level 3 — model routing | 3.5 | existing | ✅ | |

@@ -17,6 +17,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
+| `pricing.py` + `pricing.json` | Model list prices (USD per 1M tokens, source + check date); `call_cost(model, input, output, cache_read, cache_write)` → USD or `None` for unpriced models; `usage_parts(usage_metadata)` |
 
 ### `app/db/`
 | File | Responsibility |
