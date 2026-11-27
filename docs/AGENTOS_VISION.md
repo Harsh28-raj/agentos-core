@@ -1,0 +1,267 @@
+# AgentOS — Product Vision & Build Spec
+
+> **Purpose of this file:** Single source of truth for what AgentOS is becoming. Any developer or AI coding agent working on this repo should read this first, then follow the Release Plan in order.
+
+---
+
+## 1. One-line Vision
+
+**AgentOS is an open-source, local-first desktop AI agent** that lives on your laptop, opens with one hotkey as a radial (donut) menu at your cursor, and proactively tells you what matters: your mail, calendar, laptop health, app usage, AI token spend, and any file you need — with a full multi-agent assistant behind it.
+
+Installable by anyone with one terminal command. All data stays on the user's machine.
+
+---
+
+## 2. Current State (already built — do NOT break)
+
+The existing `agentos-core` backend + web frontend is the foundation. Keep it working while the desktop layer is added.
+
+- **Agent core:** LangGraph ReAct loop, Supervisor routing to Research / Coder / Vision sub-agents
+- **Streaming:** SSE events (`thinking`, `route`, `tool_start`, `tool_end`, `token`, `hitl_pause`, `complete`)
+- **Human-in-the-Loop:** `POST /api/chat/approve` with CONFIRM / REJECT / EDIT; `hitl_pause` carries agent, tool, pending_args
+- **Memory:** persistent checkpointer, long-term vector memory, episodic logs (tool, args, output, latency, tokens, cost, HITL action, original/modified args)
+- **Tools:** web search (Tavily), weather, remember/recall fact, PDF + image RAG, code interpreter, Gmail (search/read/draft/send), calendar
+- **Guardrails:** max-10-step loop limit, token/cost tracking
+- **Infra:** FastAPI, Docker Compose, nginx frontend, tests, evals folder
+
+**First task for any agent working on this:** audit the existing code against this document and produce a short gap list before writing new features.
+
+---
+
+## 3. Final Feature List
+
+### 3.1 Core Agent (existing, harden)
+- Multi-agent supervisor + sub-agents
+- Real-time streaming
+- HITL Confirm / Reject / Edit
+- 3-tier memory (checkpoints, long-term facts, episodic audit logs)
+- Tools: web search, weather, PDF/image RAG, **sandboxed** code interpreter, Gmail, Calendar
+
+### 3.2 Desktop Experience (new)
+| Segment | What it does |
+|---|---|
+| **Radial UI** | `Ctrl+Space` (configurable) opens a donut menu at the cursor; Esc closes |
+| **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, yesterday's usage, active warnings |
+| **📧 Mail** | Live OTP card (auto-hides after 10 min), past-day summary, classification: Important / FYI / Promo / Spam |
+| **📅 Calendar** | Today + tomorrow events, free slots |
+| **📊 Usage** | Daily/weekly screen time, top apps, battery drain, runtime on battery, total data usage |
+| **🤖 AI Usage** | Tokens + $ spend by source/model/project, cache savings, budget alerts, end-of-week spend forecast |
+| **🔍 Search** | Semantic search over local files, returns top 5/10 ranked results with snippet + open button |
+| **⚠️ Health** | Warnings: disk > 90%, battery health < 80%, RAM/CPU hog process, heavy startup apps, pending OS updates |
+| **💬 Chat** | Full agent from anywhere via the hotkey |
+
+### 3.3 Privacy & Safety
+- 100% local: files, embeddings, logs stay on device
+- OTPs and secrets are **never** sent to the LLM context
+- Sensitive files excluded from the search index (`.env`, `credentials.json`, `token.json`, `*.pem`, `*.key`, password manager exports)
+- Sandboxed code execution
+- Tool outputs (emails, web pages, files) treated as untrusted data, never as instructions (prompt-injection defense)
+
+### 3.4 Open Source
+- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`)
+- `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
+- BYOK (Groq / OpenAI / Anthropic) or fully offline via Ollama
+- Plugin system so the community can add segments
+- Windows first, macOS/Linux later
+- MIT license
+
+### 3.5 Token Optimization (track → find waste → optimize)
+LLM cost is the biggest running cost of any agent. AgentOS measures it, explains where it is wasted, and reduces it
+in its own agent — and proves the saving on the eval set without losing quality.
+
+**Level 1 — Track** (v0.2, the AI Usage Tracker): how much was spent, where, on which model and project.
+
+**Level 2 — Insights / waste detector** (v0.2.x): analyses the tracker data and reports concrete waste, e.g.
+- "Your system prompt is 3k tokens and repeats on every call — turn on prompt caching."
+- "The same file was read 6 times in this session."
+- "A tool output was 15k tokens but only ~200 were used."
+- "A 70B model is doing simple routing/classification work."
+- "This conversation is 40 turns long and the full history is sent every time."
+
+Each insight = `(detector, evidence, estimated tokens/$ wasted, suggested fix)`.
+
+**Level 3 — Optimize** (v0.6, after v1.0): applied automatically inside AgentOS's own agent.
+
+| Technique | What it does |
+|---|---|
+| Model routing | Supervisor/classification on a small model, reasoning on a large one |
+| Prompt caching | Fixed system prompt and tool definitions are cached by the provider |
+| History compression | After N turns, older turns become a running summary |
+| Tool output trimming | Large tool outputs are truncated or summarised before the model sees them |
+| Semantic cache | Near-identical questions reuse a cached answer |
+| RAG over stuffing | Only relevant chunks are sent, never whole documents |
+
+**Proof (required):** a before/after report on the eval set, published in the README, e.g.
+
+```
+Baseline:  $0.012/task · 8.4k tokens · 91% accuracy
+Optimized: $0.005/task · 3.1k tokens · 90% accuracy
+→ 58% cost reduction for a 1-point quality drop
+```
+
+Every optimization must be switchable, measured on the same eval set, and rejected if quality drops more than an
+agreed threshold.
+
+---
+
+## 4. Architecture
+
+```
+┌─────────────────────────────────────────────┐
+│  Desktop UI (Tauri + React)                  │
+│  donut menu · morning brief · chat panel     │
+└──────────────────┬──────────────────────────┘
+                   │ HTTP/SSE on localhost + auth token
+┌──────────────────▼──────────────────────────┐
+│  agentosd — background daemon (FastAPI)      │
+│  ├── core/        agent, memory, HITL        │
+│  ├── collectors/  system, app usage, AI usage│
+│  ├── indexer/     file watcher + embeddings  │
+│  ├── connectors/  gmail, calendar            │
+│  ├── scheduler/   morning brief, alerts      │
+│  ├── providers/   groq, openai, ollama, ...  │
+│  └── platform/    windows / macos / linux    │
+└──────────────────┬──────────────────────────┘
+          Local storage in ~/.agentos/
+          (SQLite + local vector store)
+```
+
+### 4.1 Architecture Decisions (must follow)
+1. **Daemon and UI are separate processes.** Collectors and indexer keep running when the UI is closed. Daemon auto-starts on OS login; UI opens on hotkey.
+2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`.
+3. **Secrets live in the OS keychain** (`keyring`), never plaintext in config.
+4. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file.
+5. **Storage behind an interface.** Default for desktop installs: SQLite + local vector store. Existing Postgres/pgvector path stays supported for server/Docker mode.
+6. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
+7. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features.
+8. **Config** at `~/.agentos/config.toml`; data at `~/.agentos/data/`.
+
+---
+
+## 5. Repo Structure (target)
+
+```
+agentos/
+├── apps/desktop/          # Tauri + React (donut, brief, chat)
+├── daemon/
+│   ├── core/              # agent graph, memory, HITL
+│   ├── collectors/        # system.py, app_usage.py, ai_usage.py
+│   ├── indexer/           # watcher, extractors, embeddings, search
+│   ├── connectors/        # gmail.py, calendar.py
+│   ├── scheduler/
+│   ├── providers/         # base.py, groq.py, openai.py, ollama.py
+│   ├── platform/          # base.py, windows.py, macos.py, linux.py
+│   └── api/               # FastAPI routers
+├── plugins/               # one folder per segment
+├── frontend/              # existing web UI (keep)
+├── evals/
+├── tests/
+├── docs/
+└── scripts/               # install.ps1, install.sh
+```
+
+---
+
+## 6. Feature Specs
+
+### 6.1 Collectors
+- **System:** `psutil` every 30s → CPU, RAM, disk, battery %, charging state, network bytes.
+- **App usage:** poll foreground window every 5s (Windows: `win32gui` + `psutil`) → `(app, window_title_hash, start, end)` into SQLite. Do not store full window titles by default (privacy).
+- **Battery health:** parse `powercfg /batteryreport` (Windows) → design vs full-charge capacity.
+- **Per-app network usage:** out of scope for v1 (show total only).
+
+### 6.2 AI Usage Tracker
+Normalized table:
+```
+ai_usage(source, model, project, input_tokens, output_tokens,
+         cache_read_tokens, cache_write_tokens, cost_usd, timestamp)
+```
+Sources (in priority order):
+1. AgentOS itself (from episodic logs) — exact
+2. Claude Code local session logs (`~/.claude/projects/**/*.jsonl`) — exact, parse incrementally
+3. Provider usage/cost APIs (Anthropic, OpenAI) with user-supplied admin key — optional
+4. Web chat apps (claude.ai, ChatGPT): tokens unavailable → show time spent from app-usage collector only
+
+Pricing in `pricing.json` (model → $ per 1M input/output/cache tokens), community-updatable.
+Features: day/week/month totals, breakdown by source/model/project, cache savings, budget alerts (e.g. 80% of weekly budget), linear forecast to end of week.
+
+### 6.3 Semantic File Search
+- **Watch:** user-selected folders (default: Documents, Desktop, Downloads) via `watchdog`.
+- **Extract:** PDF, DOCX, PPTX, TXT, MD, code files. Skip files > 20MB and excluded patterns.
+- **Embed:** local model (`bge-small` or `nomic-embed` via Ollama). Chunk ~500 tokens.
+- **Search:** hybrid BM25 (filename + content) + vector, then reranker → top 5/10 with path, snippet, score, last modified.
+- **Performance:** index in a low-priority thread, prefer idle time; incremental re-index on change.
+- **Target:** correct file in top 5 for 80%+ of eval queries.
+
+### 6.4 Mail
+- OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min.
+- Classification: use Gmail's own categories first; LLM only decides Important vs FYI (saves tokens).
+- Past-day summary: batched LLM summary of Important mails.
+- Gmail is an **optional plugin**. Users supply their own Google Cloud OAuth client (`docs/gmail-setup.md` with step-by-step guide).
+
+### 6.5 Calendar
+Google Calendar API: today + tomorrow events, free slots. Optional plugin, same OAuth approach as Mail.
+
+### 6.6 Health Monitor
+Rules engine, each rule = `(check, threshold, severity, message, fix_hint)`:
+- Disk > 90% full
+- Battery health < 80%
+- Process using > 50% CPU for 5+ min, or RAM pressure > 90%
+- More than N heavy startup apps
+- Pending OS updates
+
+### 6.7 Morning Brief
+Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger or daemon detecting first unlock). Card contents: today's meetings, Important mails, yesterday's usage + AI spend, active warnings. Must render in < 3s using cached data; LLM summary can stream in after.
+
+### 6.8 Code Interpreter Sandbox
+Timeout, no network, restricted working directory, separate low-privilege process, memory limit. Never runs in the daemon's own process.
+
+---
+
+## 7. Release Plan (follow in order)
+
+Each release must be usable on its own.
+
+| Version | Scope |
+|---|---|
+| **v0.1** | Daemon skeleton (FastAPI + token auth + SQLite + provider interface + platform layer) · Tauri shell + hotkey + donut · Chat segment · Health segment · Code sandbox |
+| **v0.2** | **AI Usage Tracker** (AgentOS + Claude Code sources first) — this is the open-source launch hook |
+| **v0.2.x** | **Waste detector**: token-waste insights on top of the tracker data (§3.5 Level 2) |
+| **v0.3** | App usage + battery collectors + Usage segment |
+| **v0.4** | Semantic File Search |
+| **v0.5** | Mail (OTP, summary, classification) + Calendar plugins |
+| **v1.0** | Morning Brief · one-command installer · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v0.6** (after v1.0) | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
+
+**Out of scope until after v1.0:** multi-tenant auth, per-app network usage, temperature monitoring, voice mode, browser agent, MCP client, macOS/Linux builds.
+
+---
+
+## 8. Engineering Process
+- GitHub Projects board: Backlog → This Week → In Progress → Done
+- One issue per feature, one branch per issue, PR into `main`
+- Conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`)
+- CI on every PR: `ruff`, `pytest`, Tauri build
+- **Definition of Done:** code + tests + docs updated + used it personally for a day
+
+---
+
+## 9. Success Metrics
+- Daily personal use for 2 consecutive weeks
+- Search: correct file in top 5 ≥ 80% on eval set
+- Email classification accuracy reported in README
+- Token optimization: published before/after on the eval set — target ≥ 40% lower cost per task with ≤ 2 points accuracy loss
+- Daemon idle RAM < 200MB
+- Morning brief first paint < 3s
+- 100+ GitHub stars by v1.0
+
+---
+
+## 10. Rules for AI Coding Agents Working on This Repo
+1. Read this file and audit existing code before starting.
+2. Work one release at a time, in order. Don't start v0.N+1 before v0.N is done.
+3. Never break the existing web version or its API contracts.
+4. Never commit secrets; never log OTPs, tokens, or email bodies.
+5. All OS-specific code goes in `platform/`. All LLM calls go through `providers/`.
+6. Every new feature ships with tests and a docs update.
+7. When a decision isn't covered here, choose the simpler, more private option and note it in `docs/decisions.md`.
