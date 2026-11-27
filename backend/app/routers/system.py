@@ -33,7 +33,8 @@ async def metrics(days: int = 7, user: CurrentUser = Depends(get_current_user)):
     days = max(1, min(days, 90))
     now = datetime.now(UTC).replace(tzinfo=None)
     since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    buckets = {(since + timedelta(days=i)).strftime("%Y-%m-%d"): {"turns": 0, "tokens": 0, "latency": []} for i in range(days)}
+    buckets = {(since + timedelta(days=i)).strftime("%Y-%m-%d"): {"turns": 0, "tokens": 0, "cost": 0.0, "latency": []}
+               for i in range(days)}
     empty = {"days": [], "totals": {}, "top_tools": [], "langsmith": config.LANGSMITH_TRACING}
     if not postgres.AsyncSessionLocal:
         return empty
@@ -56,6 +57,7 @@ async def metrics(days: int = 7, user: CurrentUser = Depends(get_current_user)):
         if day is not None:
             day["turns"] += 1
             day["tokens"] += tokens
+            day["cost"] += t.cost_usd or 0
             if t.status != "error" and t.latency_ms:
                 day["latency"].append(t.latency_ms)
         if t.status != "error" and t.latency_ms:
@@ -66,12 +68,16 @@ async def metrics(days: int = 7, user: CurrentUser = Depends(get_current_user)):
         return round(values[min(len(values) - 1, int(q * len(values)))]) if values else None
 
     return {
-        "days": [{"date": d, "turns": b["turns"], "tokens": b["tokens"],
+        "days": [{"date": d, "turns": b["turns"], "tokens": b["tokens"], "cost_usd": round(b["cost"], 6),
                   "avg_latency_ms": round(sum(b["latency"]) / len(b["latency"])) if b["latency"] else None}
                  for d, b in buckets.items()],
         "totals": {
             "turns": len(turns),
             "tokens": sum((t.input_tokens or 0) + (t.output_tokens or 0) for t in turns),
+            "cache_read_tokens": sum(t.cache_read_tokens or 0 for t in turns),
+            # list-price cost of turns with known prices; turns with an unpriced model are counted separately
+            "cost_usd": round(sum(t.cost_usd or 0 for t in turns), 6),
+            "cost_unknown_turns": sum(t.cost_usd is None and t.status != "error" for t in turns),
             "avg_latency_ms": round(sum(latencies) / len(latencies)) if latencies else None,
             "p95_latency_ms": pct(latencies, 0.95),
             "approvals_requested": sum(t.status == "paused" for t in turns),
