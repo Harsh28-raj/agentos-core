@@ -248,7 +248,7 @@ Two front ends over the same backend queries:
 - **Target:** correct file in top 5 for 80%+ of eval queries.
 
 ### 6.4 Mail
-- OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email`, `search_emails`) must redact OTPs before returning text to any agent (D-7).
+- OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email_content`, `search_emails`) redact OTPs as `[REDACTED_CODE]` before returning text to any agent (D-7; done ahead of v0.6).
 - OTP endpoint: `GET /api/v1/mail/otp` serves detected codes **directly to the UI card**, with no LLM in the path. It is not exposed as a tool to any agent, requires the same auth, only returns codes from the last 10 minutes, sends `Cache-Control: no-store`, and never logs codes.
 - Classification: use Gmail's own categories first; LLM only decides Important vs FYI (saves tokens).
 - Past-day summary: batched LLM summary of Important mails.
