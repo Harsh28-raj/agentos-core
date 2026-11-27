@@ -128,7 +128,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Model fallback chain | 2 | existing | ✅ | |
 | Tracing: LangSmith | 2 | existing | ✅ | opt-in via env |
 | Tracing: Langfuse | — | **Post-v1.0 / not planned** | ❌ | D-23 |
-| Follow-up replies routed to the asking worker (`gmail-send` eval) | — | v0.1 step 2 | 🔄 #3 | fallback-model eval re-run pending |
+| Follow-up replies routed to the asking worker (`gmail-send` eval) | — | v0.1 step 2 | ✅ #3 | 3/3 on gpt-oss-120b; 3/3 on gpt-oss-20b (primary only, 2026-11-27) |
 | `create_agent` migration (LangGraph 2.0 readiness) | — | v0.1 | ❌ | full evals before/after; blocked on Groq daily quota |
 | Sandboxed code interpreter — POSIX limits | 3.1, 6.8 | existing | 🟡 | macOS crash fixed in 🔄 #6 |
 | Sandboxed code interpreter — Windows (Job Objects + AppContainer) | 6.8 | v0.3 | ❌ | interpreter stays off in desktop mode until then |
