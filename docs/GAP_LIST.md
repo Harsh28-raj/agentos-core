@@ -101,9 +101,9 @@ One PR per item, each reviewed before merge, in this order:
 | 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | |
 | 6 | v0.1 #3: Alembic migrations | `render_as_batch=True` for SQLite |
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
-| 8 | v0.1 #4: provider interface | Groq + Ollama only; OpenAI + Anthropic in v0.2 |
+| 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
 | 9 | v0.1 #6: SQLite checkpointer + local vector store | |
-| 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain token, Host check, `config.toml`) | `platform/` lands here, before v0.3 (D-15) |
+| 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | `platform/` lands here, before v0.3 (D-15) |
 | next | v0.2 starts with the plugin contract | Must land before v0.3 (D-15) |
 | — | README: "Known limitations (demo instance)" for the Render deployment | Separate docs PR |
 
@@ -171,6 +171,11 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Auto-update + uninstaller | 3.4 | v1.0 | ❌ | |
 | `agentos init` wizard | 3.4 | v1.0 | ❌ | |
 | BYOK — Groq + Ollama | 3.4 | v0.1 | ❌ | D-13 |
+| Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | ❌ | D-17 |
+| Fallback across providers (Groq → other keys → Ollama last) | 4.3 | v0.1 | 🟡 | today only between Groq models |
+| Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | ❌ | daily limits not retried |
+| Circuit breaker per provider/model | 4.3 | v0.1 | ❌ | |
+| Friendly limit messages with reset time | 4.3 | v0.1 | 🟡 | today a generic "rate limit reached" |
 | BYOK — OpenAI + Anthropic | 3.4 | v0.2 | ❌ | |
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
 | Community plugin loading + plugin author docs | 3.4 | **Post-v1.0 / not planned** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
@@ -195,7 +200,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 2. Localhost auth token in keychain | 4.1.2 | v0.1 | ❌ | |
 | 3. One identity model, two modes | 4.1.3 | v0.1 | ❌ | D-1 |
 | 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ❌ | |
-| 4. Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
+| 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ❌ | un-parked; reuses the localhost-token keychain code (D-18) |
+| 4. Secrets in OS keychain — Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
 | 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
 | 6. Storage interface | 4.1.6 | v0.1 | 🟡 | SQL tables already dual-DB |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
@@ -240,7 +246,10 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Metric: daemon idle RAM < 200 MB | 9 | **Post-v1.0 / not planned** | ❌ | no measurement planned. Proposed: add a CI/benchmark check in v0.3 |
 | Metric: brief first paint < 3 s | 6.7, 9 | v1.0 | ❌ | |
 | Metric: 100+ stars | 9 | v1.0 | ❌ | |
-| README "Known limitations (demo instance)" | — | v0.1 | ✅ | on this branch |
+| README "Known limitations (demo instance)" | — | v0.1 | ✅ | on this branch; update the quota line when the demo moves to 20/day |
+| Demo: per-user quota 20 messages/day | 4.3 | v0.2 | ❌ | config only (`DAILY_MESSAGE_QUOTA=20` on Render); can be done any time |
+| Demo: optional session-only BYOK (never stored, logged, traced or checkpointed) | 4.3 | v0.2 | ❌ | D-19 |
+| Demo: out-of-quota banner with reset time + "install it yourself" link | 4.3 | v0.2 | ❌ | D-19 |
 | Dependency: Health battery rule needs the battery collector | 6.1, 6.6 | v0.4 | ✅ resolved | rule moved to v0.4 (decided 2026-11-27) |
 | Vision §10 rules 1–8 | 10 | 🔁 | — | |
 | CLAUDE.md rules 1–5 (JWT scoping, no `update_state` on paused threads, `interrupt()` previews, env vars in 3 places, docs in sync) | — | 🔁 | — | also apply in desktop mode |
@@ -254,7 +263,7 @@ Parked until you schedule them (decided 2026-11-27). Each also appears in its gr
 | 1 | Data retention: daily aggregates for all collectors | 3.3 | system samples already get a 30-day delete in v0.3 |
 | 2 | Community plugin loading + plugin author docs | 3.4 | the contract itself is v0.2 |
 | 3 | MIT license | 3.4 | no `LICENSE` file yet; the README badge/launch may need it |
-| 4 | Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | localhost token in keychain is still v0.1 |
+| 4 | Secrets in OS keychain — Google tokens | 4.1.4 | LLM keys moved to v0.1 (D-18); Google tokens stay encrypted in the DB |
 | 5 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
 | 6 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
 | 7 | GitHub Projects board | 8 | process only |
@@ -262,7 +271,8 @@ Parked until you schedule them (decided 2026-11-27). Each also appears in its gr
 | 9 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
 
 ### 7.10 Summary of flags
-- **Post-v1.0 / not planned (9):** listed in §7.9.
+- **Post-v1.0 / not planned (9):** listed in §7.9. Keychain for LLM keys was un-parked to v0.1 (D-18); Google tokens stay parked.
+- **Scaling and rate limits:** provider resilience in v0.1, demo protections in v0.2 (vision §4.3, D-17 to D-19).
 - **Scheduler + system collector:** scheduled in v0.3, before the Health segment (decided 2026-11-27, D-16).
 - **Ordering issue:** resolved — battery-health rule moved to v0.4 with the battery collector.
 - **Risk today:** OTP redaction in Gmail tools — fixed in #9.

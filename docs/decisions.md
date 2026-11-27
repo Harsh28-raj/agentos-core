@@ -111,3 +111,27 @@ CPU, RAM and disk with `psutil` every 30 s into SQLite, deleting samples older t
 RAM and CPU rules; the battery rule stays in v0.4 with the battery collector.
 **Why:** The Health rules need data and a polling loop. The same scheduler is reused by the usage collectors
 (v0.4), Watches polling (v0.6) and the Morning Brief (v1.0), so it is kept small and generic.
+
+## D-17 Provider resilience and a generic OpenAI-compatible provider (2026-11-27)
+**Decision:** `providers/base.py` implements fallback across providers in the user's order (Groq → other configured
+providers → Ollama last), retries transient errors with exponential backoff + jitter (max 3, cap 30 s) honouring
+`Retry-After`, never retries daily-limit errors, and keeps an in-memory circuit breaker per provider/model (open after
+3 failures or a daily-limit error, until the reset time or 60 s, then one trial call). A generic `openai_compat.py`
+provider covers any OpenAI-style API; `groq.py` is a thin wrapper on it. Limit errors produce a friendly message with
+the reset time.
+**Why:** Each install has its own quota (BYOK), so resilience is about never leaving one user stuck. Multiple keys for
+one account don't help (limits are per organization); other providers and Ollama do. One compatible provider file
+gives users many hosts at once.
+
+## D-18 LLM keys in the OS keychain from v0.1 (2026-11-27)
+**Decision:** Un-parked from post-v1.0. Desktop mode (v0.1 #7) stores the user's LLM keys in the keychain with the
+same code as the localhost token. Google tokens stay encrypted in the database and remain parked.
+**Why:** BYOK is how AgentOS scales; keys must never sit in plain-text config.
+
+## D-19 Demo protections (2026-11-27)
+**Decision:** The public demo gets a 20 messages/day per-user quota, optional session-only BYOK and an out-of-quota
+banner with the reset time and an "install it yourself" link. Session keys stay in browser session memory, go with
+each request, are used for that request only, and are never stored, logged, traced (LangSmith) or written into
+`RunnableConfig`/checkpoints. Ships in v0.2, before the open-source launch brings traffic; the quota change is
+config-only and can happen sooner.
+**Why:** The demo is the only place one key is shared by everyone.
