@@ -29,7 +29,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | 1 | Daemon and UI are separate processes, daemon autostarts | Backend is already a separate process; no autostart, no desktop UI | 🟡 | v0.3 |
 | 2 | Localhost API needs an auth token from the keychain | Desktop mode: local token in the keychain, checked in `get_current_user`; Host check on top | ✅ | v0.1 (D-1, D-5) |
 | 3 | Secrets in the OS keychain | Desktop mode: LLM keys, `JWT_SECRET_KEY`, `ENCRYPTION_KEY`, local token in the keychain. Server mode: env vars (unchanged); Google tokens encrypted in the DB | ✅ | v0.1 |
-| 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
+| 4 | LLM provider interface, one file per provider | `app/providers/` built (Groq, Ollama, generic OpenAI-compatible; fallback, backoff, breaker) in #20; agents still call `ChatGroq` in `app/ai/llm.py` until it is wired | 🟡 | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
 | 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables, checkpoints (`AsyncSqliteSaver`) and long-term memory (`memory_chunks`) all work on SQLite and Postgres | ✅ | v0.1 (D-3) |
 | 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.2 (D-15) |
 | 7 | Platform layer for OS calls | `app/platform/` skeleton: per-OS classes, `~/.agentos` folders, keychain, `Unsupported` results; guard test for OS imports | 🟡 | v0.1 skeleton ✅, Windows impls v0.3 (D-15) |
@@ -95,17 +95,17 @@ One small commit per item, in this order. Workflow (since 2026-11-28): docs and 
 | # | Item | Notes |
 |---|---|---|
 | 1 | Step 0: old-repo check | ✅ Done (§5) |
-| 2 | Fix the `gmail-send` eval failure | First confirm tools are bound on each model **before** `with_fallbacks()` |
-| 3 | v0.1 #1: ruff + CI on Windows / macOS / Ubuntu | |
-| 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after; HITL pause / approve / edit tests must pass; no merge on any regression |
+| 2 | Fix the `gmail-send` eval failure | ✅ Done (#3; 3/3 on gpt-oss-120b and gpt-oss-20b) |
+| 3 | v0.1 #1: ruff + CI on Windows / macOS / Ubuntu | ✅ Done (#6) |
+| 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after (`--pin-primary`); HITL pause / approve / edit tests must pass; no merge on any regression. Baseline not started yet (Groq quota) |
 | 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | ✅ Done |
 | 6 | v0.1 #3: Alembic migrations | ✅ Done (`render_as_batch=True`) |
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | ✅ Done (migration `0002`) |
-| 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
+| 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2. 🟡 Part 1 done (#20, not wired); part 2 (wiring, settings, messages in chat, eval) after #4 |
 | 9 | v0.1 #6: SQLite checkpointer + local vector store | ✅ Done (migration `0003`) |
 | 10 | v0.1 #7: `platform/` skeleton + desktop mode (local user, keychain for the localhost token **and LLM keys**, Host check, `config.toml`) | ✅ Done (platform skeleton + desktop mode PRs) |
 | next | v0.2 starts with the plugin contract | Must land before v0.3 (D-15) |
-| — | README: "Known limitations (demo instance)" for the Render deployment | Separate docs PR |
+| — | README: "Known limitations (demo instance)" for the Render deployment | ✅ Done (#5 via #8) |
 
 ## 7. Traceability: vision → release → status
 
@@ -130,7 +130,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Tracing: Langfuse | — | **Post-v1.0 / not planned** | ❌ | D-23 |
 | Follow-up replies routed to the asking worker (`gmail-send` eval) | — | v0.1 step 2 | ✅ #3 | 3/3 on gpt-oss-120b; 3/3 on gpt-oss-20b (primary only, 2026-11-27) |
 | `create_agent` migration (LangGraph 2.0 readiness) | — | v0.1 | ❌ | full evals before/after; blocked on Groq daily quota |
-| Sandboxed code interpreter — POSIX limits | 3.1, 6.8 | existing | 🟡 | macOS crash fixed in 🔄 #6 |
+| Sandboxed code interpreter — POSIX limits | 3.1, 6.8 | existing | 🟡 | macOS crash fixed in #6; limit kills reported as errors (#10) |
 | Sandboxed code interpreter — Windows (Job Objects + AppContainer) | 6.8 | v0.3 | ❌ | interpreter stays off in desktop mode until then |
 | Sandboxed code interpreter — macOS / Linux | 4.2 | v1.2 / v1.3 | ❌ | |
 
@@ -152,8 +152,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 ### 7.3 Privacy & safety (§3.3)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| 100% local storage (desktop mode) | 3.3 | v0.1 → | ❌ | SQLite + local vectors |
-| OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | ahead of v0.6 | 🔄 #9 | `redact_codes()` → `[REDACTED_CODE]` in `search_emails` / `read_email_content` |
+| 100% local storage (desktop mode) | 3.3 | v0.1 → | ✅ | desktop mode: SQLite tables, checkpoints and memory in `~/.agentos/data/`; only LLM / Google / web calls leave the machine |
+| OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | ahead of v0.6 | ✅ #9 | `redact_codes()` → `[REDACTED_CODE]` in `search_emails` / `read_email_content` |
 | `GET /api/v1/mail/otp` non-LLM endpoint | 6.4 | v0.6 | ❌ | D-7 |
 | Sensitive files excluded from the search index | 3.3 | v0.5 | ❌ | |
 | Claude Code logs: usage fields only | 3.3 | v0.2 | ❌ | D-6 |
@@ -174,20 +174,20 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Auto-update | 3.4 | v1.0 | ❌ | |
 | Uninstaller (app, autostart entry, optional data + keychain removal) | 3.4 | v1.0 | ❌ | |
 | `agentos init` wizard | 3.4 | v1.0 | ❌ | |
-| BYOK — Groq + Ollama | 3.4 | v0.1 | ❌ | D-13 |
-| Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | 🔄 | built in `app/providers/`, not wired yet (D-17, D-27) |
-| Fallback across providers (Groq → other keys → Ollama last) | 4.3 | v0.1 | 🟡 | today only between Groq models |
-| Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | 🔄 | daily limits not retried; built, not wired yet |
-| Circuit breaker per provider/model | 4.3 | v0.1 | 🔄 | built, not wired yet |
-| Friendly limit messages with reset time | 4.3 | v0.1 | 🟡 | today a generic "rate limit reached" |
+| BYOK — Groq + Ollama | 3.4 | v0.1 | 🟡 | Groq key in the keychain (desktop mode); Ollama provider built, not wired (D-13, D-27) |
+| Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | 🟡 | built in `app/providers/` (#20), not wired yet (D-17, D-27) |
+| Fallback across providers (Groq → other keys → Ollama last) | 4.3 | v0.1 | 🟡 | built (#20), not wired; live app still falls back only between Groq models |
+| Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | 🟡 | daily limits not retried; built (#20), not wired yet |
+| Circuit breaker per provider/model | 4.3 | v0.1 | 🟡 | built (#20), not wired yet |
+| Friendly limit messages with reset time | 4.3 | v0.1 | 🟡 | texts built (`providers/messages.py`, #20); chat still shows a generic "rate limit reached" until wired |
 | BYOK — OpenAI + Anthropic | 3.4 | v0.2 | ❌ | |
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
 | Community plugin loading + plugin author docs | 3.4 | **Post-v1.0 / not planned** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
 | Windows first, macOS v1.2, Linux v1.3 | 3.4, 4.2 | v0.1–v1.3 | 🟡 | D-9 |
-| MIT license | 3.4 | v0.2 | ❌ | un-parked; no `LICENSE` file yet (D-20) |
-| Launch kit: `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates | 3.4 | v0.2 | ❌ | D-20 |
-| Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ❌ | |
-| Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | ❌ | demo video stays in v1.0 |
+| MIT license | 3.4 | v0.2 | ✅ | `LICENSE` (D-20) |
+| Launch kit: `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates | 3.4 | v0.2 | ✅ | D-20. Turn on private vulnerability reporting when the repo goes public (SECURITY.md points to it) |
+| Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ❌ | needs starter issues filed on GitHub |
+| Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | 🟡 | install steps, license and contributing links ✅; demo GIF needs recording; demo video stays in v1.0 |
 | Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | 🟡 | no-key CI test ✅ (`tests/test_no_key.py`): app starts, keyless endpoints work, chat 503; extend per release as keyless segments ship (D-21) |
 | Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
 
@@ -211,7 +211,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ✅ | |
 | 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ✅ | `agentos keys set groq`; read at startup in desktop mode (D-18) |
 | 4. Secrets in OS keychain — Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
-| 5. Provider interface | 4.1.5 | v0.1 | 🔄 | Groq + Ollama built in `app/providers/`; wiring after the `create_agent` migration |
+| 5. Provider interface | 4.1.5 | v0.1 | 🟡 | Groq + Ollama built in `app/providers/`; wiring after the `create_agent` migration |
 | 6. Storage interface | 4.1.6 | v0.1 | ✅ | tables, checkpoints and memory all dual-DB (SQLite / Postgres) |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
 | 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ✅ | **before v0.3 ✔** (D-15): folders, keychain, per-OS stubs |
@@ -246,7 +246,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 ### 7.8 Engineering process, metrics and rules (§7–§10, CLAUDE.md)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| CI: ruff + Windows/macOS/Ubuntu backend matrix | 4.2, 8 | v0.1 | 🔄 #6 | green on all three |
+| CI: ruff + Windows/macOS/Ubuntu backend matrix | 4.2, 8 | v0.1 | ✅ #6 | green on all three |
 | CI: Tauri build per OS | 4.2, 8 | v0.3 / v1.2 / v1.3 | ❌ | |
 | GitHub Projects board, one issue per feature | 8 | **Post-v1.0 / not planned** | ❌ | process only; set up any time |
 | Conventional commits; Definition of Done | 8 | 🔁 | ✅ | |
@@ -255,7 +255,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Metric: daemon idle RAM < 200 MB | 9 | **Post-v1.0 / not planned** | ❌ | no measurement planned. Proposed: add a CI/benchmark check in v0.3 |
 | Metric: brief first paint < 3 s | 6.7, 9 | v1.0 | ❌ | |
 | Metric: 100+ stars | 9 | v1.0 | ❌ | |
-| README "Known limitations (demo instance)" | — | v0.1 | ✅ | on this branch; update the quota line when the demo moves to 20/day |
+| README "Known limitations (demo instance)" | — | v0.1 | ✅ | #5 via #8; update the quota line when the demo moves to 20/day |
 | Demo: per-user quota 20 messages/day | 4.3 | v0.2 | ❌ | config only (`DAILY_MESSAGE_QUOTA=20` on Render); can be done any time |
 | Demo: optional session-only BYOK (never stored, logged, traced or checkpointed) | 4.3 | v0.2 | ❌ | D-19 |
 | Demo: out-of-quota banner with reset time + "install it yourself" link | 4.3 | v0.2 | ❌ | D-19 |
@@ -300,12 +300,12 @@ estimate turns out wrong.
 | v0.1 | Packaging (`pyproject.toml`, `agentos` command) | S | 0.5 day |
 | v0.1 | Alembic migrations | M | 1 day |
 | v0.1 | Cost + cache-token columns, `pricing.json` | S | 0.5–1 day |
-| v0.1 | Provider layer (OpenAI-compatible base, Groq, Ollama, fallback, backoff, circuit breaker, limit messages) | **L** | 4–6 days |
+| v0.1 | Provider layer (OpenAI-compatible base, Groq, Ollama, fallback, backoff, circuit breaker, limit messages) | **L** | 4–6 days · part 1 ✅ (#20); part 2 (wiring) 1–2 days left |
 | v0.1 | SQLite checkpointer + local vector store | M | 2–3 days |
 | v0.1 | `platform/` skeleton + desktop mode (keychain, Host check, `config.toml`) | M | 2–3 days |
 | v0.1 | No-key CI test | S | 0.5 day |
 | | **v0.1 total** | | **~12–17 days** |
-| **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days |
+| **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days · files ✅; labels + GIF left (~0.5 day) |
 | v0.2 | Plugin contract | M | 2–3 days |
 | v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
 | v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days |

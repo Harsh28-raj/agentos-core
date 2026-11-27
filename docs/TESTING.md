@@ -7,7 +7,7 @@ cd backend
 python -m venv .venv                 # once; .venv is gitignored. Keeps the pins out of your global Python
 .venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt
-pytest            # 111 tests (1 POSIX-only skipped on Windows), ~75 s
+pytest            # ~230 tests (a few POSIX-only ones skipped on Windows), ~3 min
 ruff check .      # lint (config: [tool.ruff] in backend/pyproject.toml); `ruff check . --fix` applies safe fixes
 ```
 

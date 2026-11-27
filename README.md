@@ -410,6 +410,14 @@ Full audit and status: [docs/BUG_AUDIT.md](docs/BUG_AUDIT.md)
 
 ---
 
+## Contributing and license
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the rules every change must follow, and the PR checklist. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+
+Released under the [MIT License](LICENSE).
+
+---
+
 ## Author
 
 <div align="center">
