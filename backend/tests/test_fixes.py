@@ -895,3 +895,20 @@ def test_gmail_prompt_does_not_invite_not_connected_claims():
     from app.ai import prompts
     assert "Do not ask which draft" in prompts.GMAIL
     assert 'Only if a Gmail tool actually returns "Google account is not connected"' in prompts.GMAIL
+
+
+def test_eval_fake_gmail_can_create_and_send_drafts():
+    """The eval fake shadowed its drafts() method with a dict, so every eval draft failed."""
+    from app.ai.tools import gmail
+    from evals import fakes
+    gmail._recent_drafts.clear()
+    svc = fakes.FakeGmail()
+    cfg = {"configurable": {"user_id": "eval"}}
+    original = gmail.gmail_service
+    gmail.gmail_service = lambda uid: svc
+    try:
+        out = gmail.draft_email.invoke({"recipient": "priya@example.com", "subject": "Running late",
+                                        "body": "15 minutes late"}, config=cfg)
+    finally:
+        gmail.gmail_service = original
+    assert out == "Draft created successfully. Draft ID: d1" and "d1" in svc.saved_drafts

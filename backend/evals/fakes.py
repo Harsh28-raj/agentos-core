@@ -30,7 +30,9 @@ INBOX = {
 
 class FakeGmail:
     def __init__(self):
-        self.sent, self.drafts = [], {}
+        # Not `self.drafts`: that name is the drafts() method below. Shadowing it made every
+        # draft_email call in the evals fail with "'dict' object is not callable".
+        self.sent, self.saved_drafts = [], {}
 
     def users(self):
         return self
@@ -75,8 +77,8 @@ class _GmailDrafts:
         self.g = g
 
     def create(self, userId, body):
-        draft_id = f"d{len(self.g.drafts) + 1}"
-        self.g.drafts[draft_id] = body
+        draft_id = f"d{len(self.g.saved_drafts) + 1}"
+        self.g.saved_drafts[draft_id] = body
         return Call({"id": draft_id})
 
     def get(self, userId, id, format="full"):
