@@ -103,3 +103,11 @@ the start of v0.2; the AI Usage segment is the first one built on it. v0.3 only 
 implementations and the first desktop segments.
 **Why:** Both must exist before v0.3, so the desktop shell builds on them instead of inventing ad-hoc paths that
 need reworking later. Each lands with the first feature that actually uses it.
+
+## D-16 Minimal in-daemon scheduler and system collector in v0.3 (2026-11-27)
+**Decision:** v0.3 adds, before the Health segment, a minimal scheduler that runs periodic async jobs inside the
+daemon (no separate service, no stored job state, overlapping runs skipped) and a system collector that samples
+CPU, RAM and disk with `psutil` every 30 s into SQLite, deleting samples older than 30 days. Health ships with disk,
+RAM and CPU rules; the battery rule stays in v0.4 with the battery collector.
+**Why:** The Health rules need data and a polling loop. The same scheduler is reused by the usage collectors
+(v0.4), Watches polling (v0.6) and the Morning Brief (v1.0), so it is kept small and generic.

@@ -137,7 +137,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 |---|---|---|---|---|
 | Radial UI + global hotkey (default `Alt+Shift+Space`, failure prompt) | 3.2 | v0.3 | ❌ | |
 | 💬 Chat segment | 3.2 | v0.3 | ❌ | web chat ✅ |
-| ⚠️ Health segment + rules engine (disk / RAM / CPU rules) | 3.2, 6.6 | v0.3 | ❌ | needs the system collector and scheduler, both parked — ⚠️ see 7.9 |
+| ⚠️ Health segment + rules engine (disk / RAM / CPU rules) | 3.2, 6.6 | v0.3 | ❌ | built after the scheduler and system collector (same release) |
 | Health battery-health rule (< 80%) | 6.6 | v0.4 | ❌ | ships with the battery collector |
 | 🤖 AI Usage segment | 3.2, 6.2 | v0.2 | 🟡 | Insights page shows tokens only |
 | 📊 Usage segment | 3.2 | v0.4 | ❌ | |
@@ -158,7 +158,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Untrusted tool output (prompt-injection defence) | 3.3 | existing | ✅ | `guardrails.py` |
 | Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ❌ | D-5 |
 | No telemetry | 3.3 | 🔁 | ✅ | none sent today |
-| Data retention: raw 30 days → daily aggregates | 3.3 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.4 with the collectors |
+| Data retention: 30-day delete for system samples | 3.3, 6.1 | v0.3 | ❌ | daily cleanup job on the scheduler |
+| Data retention: daily aggregates for all collectors | 3.3 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.4 with the collectors |
 | `agentos wipe` | 3.3 | v1.0 | ❌ | |
 
 ### 7.4 Open source & distribution (§3.4)
@@ -205,14 +206,14 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Alembic migrations (`render_as_batch=True`) | — | v0.1 | ❌ | D-12 |
 | Desktop notifications (with priority) | 4.2 | v0.3 | ❌ | assigned via the v0.3 Windows platform row |
 | First-unlock detection | 4.2, 6.7 | v1.0 | ❌ | for the Morning Brief |
-| Scheduler (`scheduler/`) | 4, 5 | **Post-v1.0 / not planned** | ❌ | ⚠️ **blocks v0.3 Health**; also needed by Watches (v0.6) and the brief (v1.0). Proposed: v0.3 |
+| Scheduler (`scheduler/`, minimal) | 4, 5, 6.10 | v0.3 | ❌ | before the Health segment; reused by v0.4 collectors, v0.6 Watches polling, v1.0 brief (D-16) |
 | `apps/desktop/` Tauri app | 5 | v0.3 | ❌ | |
 | `scripts/` installers | 5 | v1.0 | ❌ | |
 
 ### 7.7 Feature specs (§6)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| System collector (psutil every 30 s) | 6.1 | **Post-v1.0 / not planned** | ❌ | ⚠️ **blocks v0.3 Health** (CPU/RAM/disk data). Proposed: v0.3 |
+| System collector (psutil every 30 s: CPU / RAM / disk → SQLite) | 6.1 | v0.3 | ❌ | before the Health segment; 30-day retention |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
 | `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | ❌ | |
@@ -250,23 +251,19 @@ Parked until you schedule them (decided 2026-11-27). Each also appears in its gr
 
 | # | Item | § | Notes |
 |---|---|---|---|
-| 1 | Data retention: raw 30 days → daily aggregates | 3.3 | collectors keep everything until then |
+| 1 | Data retention: daily aggregates for all collectors | 3.3 | system samples already get a 30-day delete in v0.3 |
 | 2 | Community plugin loading + plugin author docs | 3.4 | the contract itself is v0.2 |
 | 3 | MIT license | 3.4 | no `LICENSE` file yet; the README badge/launch may need it |
 | 4 | Secrets in OS keychain — LLM API keys, Google tokens | 4.1.4 | localhost token in keychain is still v0.1 |
-| 5 | Scheduler (`scheduler/`) | 4, 5 | ⚠️ **blocks v0.3 Health**, v0.6 Watches polling, v1.0 brief |
-| 6 | System collector (psutil every 30 s) | 6.1 | ⚠️ **blocks v0.3 Health** (disk / RAM / CPU) |
-| 7 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
-| 8 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
-| 9 | GitHub Projects board | 8 | process only |
-| 10 | Metric: email classification accuracy in README | 9 | needs a labelled set |
-| 11 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
-
-**Conflict to decide:** items 5 and 6 are hard dependencies of the v0.3 Health segment (its disk/RAM/CPU rules need
-data and a polling loop). Either schedule both in v0.3, or Health can't ship in v0.3.
+| 5 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
+| 6 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
+| 7 | GitHub Projects board | 8 | process only |
+| 8 | Metric: email classification accuracy in README | 9 | needs a labelled set |
+| 9 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
 
 ### 7.10 Summary of flags
-- **Post-v1.0 / not planned (11):** listed in §7.9; two of them (scheduler, system collector) block v0.3 Health.
+- **Post-v1.0 / not planned (9):** listed in §7.9.
+- **Scheduler + system collector:** scheduled in v0.3, before the Health segment (decided 2026-11-27, D-16).
 - **Ordering issue:** resolved — battery-health rule moved to v0.4 with the battery collector.
 - **Risk today:** OTP redaction in Gmail tools — fixed in #9.
 - **Plugin contract → v0.2 and `platform/` skeleton → v0.1:** both land before v0.3 (D-15).
