@@ -55,7 +55,7 @@ async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db))
     except IntegrityError:
         # Two concurrent registrations for the same email
         await db.rollback()
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=400, detail="Email already registered") from None
     await db.refresh(new_user)
     return {"message": "User created successfully", "user": {"id": str(new_user.id), "email": new_user.email}}
 

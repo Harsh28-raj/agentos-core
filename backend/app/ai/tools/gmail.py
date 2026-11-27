@@ -3,7 +3,6 @@ import html
 import re
 import time
 from email.message import EmailMessage
-from typing import Optional
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
@@ -12,7 +11,6 @@ from langgraph.types import interrupt
 from app.ai.guardrails import untrusted
 from app.ai.tools.google_auth import gmail_service, user_id_from
 from app.core.hitl import resolve_approval
-
 
 DRAFT_DEDUP_SECONDS = 120
 _recent_drafts: dict[tuple, tuple[str, float]] = {}  # (user, to, subject, body) -> (draft_id, created)
@@ -161,10 +159,10 @@ def _draft_preview(service, draft_id: str) -> dict:
 
 @tool
 def send_email(
-    draft_id: Optional[str] = None,
-    recipient: Optional[str] = None,
-    subject: Optional[str] = None,
-    body: Optional[str] = None,
+    draft_id: str | None = None,
+    recipient: str | None = None,
+    subject: str | None = None,
+    body: str | None = None,
     config: RunnableConfig = None,
 ) -> str:
     """Send an email, preferably an existing draft. Requires human approval before anything is sent.

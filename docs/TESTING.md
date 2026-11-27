@@ -7,8 +7,13 @@ cd backend
 python -m venv .venv                 # once; .venv is gitignored. Keeps the pins out of your global Python
 .venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt
-pytest            # 92 tests (1 POSIX-only skipped on Windows), ~50 s
+pytest            # 111 tests (1 POSIX-only skipped on Windows), ~75 s
+ruff check .      # lint (config: backend/ruff.toml); `ruff check . --fix` applies safe fixes
 ```
+
+CI (`.github/workflows/ci.yml`) runs `ruff check` once and `pytest` on **Ubuntu, Windows and macOS**
+(`fail-fast: false`, so one OS failing still shows the others). Mark tests that only make sense on one OS with
+`pytest.mark.skipif(sys.platform ...)`.
 
 `tests/conftest.py` sets the environment **before** importing the app: SQLite (`aiosqlite`) database, in-memory
 checkpointer, dummy Groq key, code interpreter off, temp upload dir. Fixtures:

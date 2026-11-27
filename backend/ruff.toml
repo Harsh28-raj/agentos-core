@@ -1,0 +1,14 @@
+# Lint config for the backend. Moves into pyproject.toml when packaging lands (v0.1 #2).
+target-version = "py311"
+line-length = 120
+extend-exclude = ["evals/results"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # line length: left to a formatter later; 692 existing long lines
+    "B008",  # FastAPI's Depends()/File() defaults are the intended pattern
+]
+
+[lint.isort]
+known-first-party = ["app", "evals", "conftest"]

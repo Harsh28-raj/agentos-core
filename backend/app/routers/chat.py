@@ -431,7 +431,7 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_
     try:
         return await run_detached(work())
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
     except Exception as e:
         logger.exception("Chat error")
         _spawn(record_turn(user.id, request.thread_id, "error"))
@@ -478,12 +478,12 @@ async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(limi
                 return await run_turn(graph, cfg, resume_command(interrupts, decide), key)
             except Exception as e:
                 logger.exception("Approve error")
-                raise HTTPException(status_code=500, detail=friendly_error(e))
+                raise HTTPException(status_code=500, detail=friendly_error(e)) from e
 
     try:
         result = await run_detached(work())
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
 
     status = "rejected" if request.action == "REJECT" else "resumed"
     message = {"CONFIRM": "Action approved and resumed.", "EDIT": "Action edited and resumed.",
@@ -571,7 +571,7 @@ async def delete_chat_history(thread_id: str, user: CurrentUser = Depends(get_cu
                                                                    ChatThread.thread_id == thread_id))
                     await session.commit()
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
     return {"status": "success", "message": f"Deleted thread {thread_id}"}
 
 

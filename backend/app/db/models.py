@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import declarative_base
@@ -8,7 +8,7 @@ Base = declarative_base()
 
 def _utcnow():
     # Stored as naive UTC to stay compatible with the existing TIMESTAMP WITHOUT TIME ZONE columns.
-    return datetime.now(timezone.utc).replace(tzinfo=None)
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class EpisodicLog(Base):

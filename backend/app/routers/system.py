@@ -1,9 +1,9 @@
 """Real tool/integration status for the dashboard (replaces the hardcoded 'ONLINE' list)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import func, select
 
 from app.ai.tools.google_auth import is_connected
 from app.core import config
@@ -31,7 +31,7 @@ async def usage(user: CurrentUser = Depends(get_current_user)):
 async def metrics(days: int = 7, user: CurrentUser = Depends(get_current_user)):
     """The caller's assistant activity for the Insights page: turns, latency, tokens, tools, outcomes."""
     days = max(1, min(days, 90))
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(UTC).replace(tzinfo=None)
     since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
     buckets = {(since + timedelta(days=i)).strftime("%Y-%m-%d"): {"turns": 0, "tokens": 0, "latency": []} for i in range(days)}
     empty = {"days": [], "totals": {}, "top_tools": [], "langsmith": config.LANGSMITH_TRACING}

@@ -72,8 +72,8 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | CI: pytest | ✅ | `ci.yml` |
 | CI: frontend check + Docker build | ✅ | `ci.yml` |
 | CI: evals | ✅ | `evals.yml` |
-| CI: ruff | ❌ | Not in `requirements-dev.txt` or CI |
-| CI: OS matrix (windows / macos / ubuntu) | ❌ | Backend tests on all three from v0.1 (D-9) |
+| CI: ruff | ✅ | `backend/ruff.toml` (E, F, W, I, B, UP; E501 and B008 ignored), lint job in `ci.yml` |
+| CI: OS matrix (windows / macos / ubuntu) | ✅ | Backend tests on all three (D-9) |
 | CI: Tauri build | ❌ | Windows in v0.3, macOS in v1.2, Linux in v1.3 |
 | `docs/decisions.md` | ✅ | Created with this audit |
 

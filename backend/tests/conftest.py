@@ -23,7 +23,8 @@ os.environ.update({
 os.environ.pop("REDIS_URL", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from typing import Any, Callable  # noqa: E402
+from collections.abc import Callable  # noqa: E402
+from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -59,7 +60,7 @@ class ScriptedChatModel(BaseChatModel):
 
 
 def route(name: str) -> str:
-    return '{"next": "%s"}' % name
+    return f'{{"next": "{name}"}}'
 
 
 def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:

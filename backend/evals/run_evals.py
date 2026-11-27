@@ -143,7 +143,7 @@ async def main(only: str | None, delay: float) -> int:
     for i, case in enumerate(cases, 1):
         thread = f"eval-{case['id']}"
         out = None
-        for attempt in range(2):
+        for _attempt in range(2):
             try:
                 for prior in case.get("turns", []):
                     await run_turn(graph, thread, prior)

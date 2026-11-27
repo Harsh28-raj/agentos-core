@@ -39,7 +39,7 @@ async def get_current_user(
     try:
         payload = decode_token(authorization.split(" ", 1)[1].strip())
     except jwt.PyJWTError:
-        raise _unauthorized()
+        raise _unauthorized() from None
     email = payload.get("sub")
     if not email:
         raise _unauthorized()
