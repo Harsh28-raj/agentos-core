@@ -95,3 +95,11 @@ Anthropic follow in v0.2.
 - Polling uses Gmail `history.list` with a per-user cursor, falling back to `messages.list` when the cursor expires.
 **Why:** CLAUDE.md rules 1 and 3 (scope by user; side effects need a preview), fewer tokens, and no email ever
 sent without the user seeing it.
+
+## D-15 Plugin contract in v0.2, `platform/` skeleton in v0.1 (2026-11-27)
+**Decision:** The `platform/` layer skeleton (abstract class, OS selection, "unsupported" results) ships in v0.1
+with desktop mode, whose keychain and `~/.agentos/` path code are its first users. The plugin contract ships at
+the start of v0.2; the AI Usage segment is the first one built on it. v0.3 only adds the Windows platform
+implementations and the first desktop segments.
+**Why:** Both must exist before v0.3, so the desktop shell builds on them instead of inventing ad-hoc paths that
+need reworking later. Each lands with the first feature that actually uses it.
