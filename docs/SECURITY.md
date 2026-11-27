@@ -57,7 +57,9 @@ a manipulated agent can still *propose* a harmful email; the human approval is t
 page could otherwise inject code). Approved code runs as a subprocess of the API server with:
 `python -I` (isolated mode), an environment containing only `PATH/HOME/LANG` (no API keys; `SYSTEMROOT` on Windows),
 a throw-away working directory, and on POSIX `RLIMIT_CPU` = timeout, 512 MB address space, 10 MB max file size,
-32 processes (set by a bootstrap inside the child — no thread-unsafe `preexec_fn`), its own process group which is
+32 processes (set by a bootstrap inside the child — no thread-unsafe `preexec_fn`; each limit is capped at the
+existing hard limit, and macOS refuses the 512 MB address-space limit, so there it is skipped while the others still
+apply; on Windows none of these limits exist yet, see the Job Objects plan in `AGENTOS_VISION.md` §6.8), its own process group which is
 killed as a whole on timeout, stdin closed. stdout/stderr go to files capped by the file-size limit (never unbounded
 pipes) and are truncated to 4000 chars.
 

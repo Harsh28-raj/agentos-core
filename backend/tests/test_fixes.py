@@ -272,6 +272,17 @@ def test_54_process_limits_apply(monkeypatch):
     monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
     out = run_python("import resource; print(resource.getrlimit(resource.RLIMIT_NPROC))")
     assert "(32, 32)" in out
+    out = run_python("import resource; print(resource.getrlimit(resource.RLIMIT_CPU))")
+    assert f"({config.CODE_TIMEOUT_SECONDS}, {config.CODE_TIMEOUT_SECONDS})" in out
+
+
+@pytest.mark.skipif(not __import__("sys").platform.startswith("linux"), reason="macOS rejects RLIMIT_AS")
+def test_54_memory_limit_applies_on_linux(monkeypatch):
+    from app.ai.tools.code_interpreter import MEMORY_LIMIT_BYTES, run_python
+    from app.core import config
+    monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
+    out = run_python("import resource; print(resource.getrlimit(resource.RLIMIT_AS))")
+    assert f"({MEMORY_LIMIT_BYTES}, {MEMORY_LIMIT_BYTES})" in out
 
 
 def test_54_output_is_capped_and_timeouts_kill(monkeypatch):
