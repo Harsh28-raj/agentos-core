@@ -11,7 +11,7 @@
 | Daily usage (quota, tokens) | Postgres `usage_daily` (messages, tokens) | `(user_id, day)` unique, day = UTC date |
 | Conversation list (sidebar) | Postgres `chat_threads` (title, created_at, updated_at) | `(user_id, thread_id)` unique |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
-| Long-term memory (facts, uploaded docs) | pgvector collection `agent_memory` (langchain-postgres tables), text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
+| Long-term memory (facts, uploaded docs) | Postgres: pgvector collection `agent_memory` (langchain-postgres tables). SQLite: `memory_chunks` table (revision `0003`). Text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
 | Uploaded images | Local disk `UPLOAD_DIR/<user_id>/<uuid>.<ext>` | per user folder |
 | Frontend session | `localStorage`: `access_token`, `theme`, `agentos_thread_<user_id>` | per browser |
 
@@ -46,10 +46,14 @@ Timestamps are naive UTC (`created_at + 'Z'` when displaying).
 
 ## Checkpointer selection (`app/ai/checkpointer.py`)
 
-`CHECKPOINTER=auto` (default): Postgres if `DATABASE_URL` is Postgres → else Redis if `REDIS_URL` → else memory.
+`CHECKPOINTER=auto` (default): Postgres if `DATABASE_URL` is Postgres → else Redis if `REDIS_URL` → else SQLite if
+`DATABASE_URL` is a SQLite file → else memory.
 - **Postgres**: `AsyncPostgresSaver` over a psycopg `AsyncConnectionPool` (`autocommit`, `prepare_threshold=0` for PgBouncer/Neon).
   Verified: an approval paused in one process is resumable after a restart.
 - **Redis**: `AsyncRedisSaver` — needs **Redis Stack** (RediSearch/RedisJSON). Plain Redis fails `FT.INFO` and falls back to memory.
+- **SQLite** (desktop mode): `AsyncSqliteSaver` in a **separate file** next to the database
+  (`agentos.db` → `agentos.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
+  `tests/test_sqlite_storage.py`: an approval paused by one process is resumed by a new process from the file.
 - **Memory**: development only; everything is lost on restart. Logged as a warning.
 - If the chosen store is unreachable at startup the app logs an error and falls back to memory (it does not crash).
 - The checkpoint pool checks each connection before use and retires idle ones (`max_idle=240`), so connections
@@ -73,6 +77,10 @@ latest user message and everything after it.
 ## Long-term memory
 
 - Embeddings: FastEmbed `BAAI/bge-small-en-v1.5` (CPU, downloaded on first use; first memory call is slow).
-- Requires the `vector` extension; `PGVECTOR_AVAILABLE` reflects whether `CREATE EXTENSION` succeeded.
+- **Postgres:** requires the `vector` extension; `PGVECTOR_AVAILABLE` reflects whether `CREATE EXTENSION` succeeded.
+- **SQLite (desktop mode):** `LocalVectorStore` stores each chunk's L2-normalised float32 embedding in `memory_chunks`
+  and searches with a brute-force cosine over **the user's own rows only** (numpy); a search without a `user_id`
+  filter is refused. Fast for personal-scale memory (thousands of chunks) and needs no native SQLite extension, so it
+  works on every OS. `/system/status` shows "Local (SQLite)".
 - `add_to_memory` / `search_memory` raise `MemoryUnavailable` or DB errors; tools turn them into messages,
   `/upload` returns `503`.

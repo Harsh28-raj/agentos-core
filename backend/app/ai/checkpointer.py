@@ -4,15 +4,18 @@ The API is fully async (ainvoke / astream_events), so only async savers work: th
 RedisSaver raised NotImplementedError on every async call.
 
 CHECKPOINTER=auto (default) picks Postgres when DATABASE_URL is Postgres, else Redis when
-REDIS_URL is set, else in-memory (state is lost on restart - development only).
+REDIS_URL is set, else SQLite when DATABASE_URL is a SQLite file (desktop mode; stored in a separate
+`<name>.checkpoints.db` next to it so checkpoint writes never lock the app's tables), else in-memory
+(state is lost on restart - development only).
 """
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from langgraph.checkpoint.memory import MemorySaver
 
 from app.core import config
-from app.db.postgres import IS_POSTGRES, PSYCOPG_URL
+from app.db.postgres import IS_POSTGRES, IS_SQLITE, PSYCOPG_URL, SYNC_URL
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +27,21 @@ def _choice() -> str:
         return "postgres"
     if config.REDIS_URL:
         return "redis"
+    if IS_SQLITE and sqlite_checkpoint_path():
+        return "sqlite"
     return "memory"
+
+
+def sqlite_checkpoint_path(sync_url: str | None = None) -> Path | None:
+    """`sqlite:///data/agentos.db` -> `data/agentos.checkpoints.db`; None for in-memory SQLite."""
+    url = sync_url if sync_url is not None else SYNC_URL
+    if not url.startswith("sqlite:///"):
+        return None
+    db = url[len("sqlite:///"):].split("?", 1)[0]
+    if not db or db == ":memory:":
+        return None
+    path = Path(db)
+    return path.with_name(f"{path.stem}.checkpoints.db")
 
 
 @asynccontextmanager
@@ -77,6 +94,28 @@ async def open_checkpointer():
                 return
             finally:
                 await cm.__aexit__(None, None, None)
+
+    elif kind == "sqlite" and (path := sqlite_checkpoint_path()):
+        try:
+            import aiosqlite
+            from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+
+            path.parent.mkdir(parents=True, exist_ok=True)
+            conn = await aiosqlite.connect(path)
+            await conn.execute("PRAGMA journal_mode=WAL")  # readers don't block the writer
+            saver = AsyncSqliteSaver(conn)
+            await saver.setup()
+        except Exception as e:
+            logger.error(f"SQLite checkpointer unavailable, falling back to memory: {e}")
+            if "conn" in locals():
+                await conn.close()
+        else:
+            try:
+                logger.info(f"Checkpointer: SQLite ({path})")
+                yield saver, "sqlite"
+                return
+            finally:
+                await conn.close()
 
     logger.warning("Checkpointer: in-memory. Conversations and pending approvals are lost on restart.")
     yield MemorySaver(), "memory"
