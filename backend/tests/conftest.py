@@ -14,6 +14,11 @@ os.environ.update({
     "UPLOAD_DIR": f"{_TMP}/uploads",
     "TAVILY_API_KEY": "",
     "ENABLE_CODE_INTERPRETER": "false",
+    # The suite registers many users from one client: limits are tested explicitly in test_fixes.py
+    "RATE_LIMIT_AUTH_PER_MINUTE": "100000",
+    "RATE_LIMIT_CHAT_PER_MINUTE": "100000",
+    "RATE_LIMIT_UPLOAD_PER_MINUTE": "100000",
+    "DAILY_MESSAGE_QUOTA": "100000",
 })
 os.environ.pop("REDIS_URL", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -59,6 +64,14 @@ def route(name: str) -> str:
 
 def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    from app.core.ratelimit import limiter
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest.fixture

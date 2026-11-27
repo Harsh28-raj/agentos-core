@@ -71,6 +71,13 @@ Body `{title: str (1–80)}` → `{thread_id, title}` · `404` if the thread is 
 ### `DELETE /chat/history/{thread_id}`
 Deletes all checkpoints of that thread, its audit rows and its sidebar entry. `{status: "success", message}` · `409` while a run is in progress.
 
+## Rate limits
+Per-minute limits (sliding window, per user; auth per client IP) and a per-user daily message quota. Exceeding any of
+them returns `429 {detail}` with a `Retry-After` header (seconds). Configure in [CONFIGURATION.md](CONFIGURATION.md).
+
+## Usage — `GET /system/usage`
+`{messages_today, daily_message_quota, tokens_today, chat_per_minute, resets_in_seconds}` for the caller (UTC day).
+
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).
 - PDF (≤ 300 pages, parsed with `pypdf`) → text extracted; image → described by `GROQ_VISION_MODEL`, then (only if

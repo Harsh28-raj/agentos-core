@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.core.deps import CurrentUser, get_current_user, get_db
+from app.core.ratelimit import limit_auth
 from app.core.security import (
     MAX_PASSWORD_BYTES,
     burn_password_check,
@@ -40,7 +41,7 @@ def _normalize(email: str) -> str:
     return email.strip().lower()
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
+@router.post("/register", status_code=status.HTTP_201_CREATED, dependencies=[Depends(limit_auth)])
 async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db)):
     email = _normalize(request.email)
     existing = (await db.execute(select(User).where(func.lower(User.email) == email))).scalars().first()
@@ -59,7 +60,7 @@ async def register(request: RegisterRequest, db: AsyncSession = Depends(get_db))
     return {"message": "User created successfully", "user": {"id": str(new_user.id), "email": new_user.email}}
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(limit_auth)])
 async def login(request: AuthRequest, db: AsyncSession = Depends(get_db)):
     email = _normalize(request.email)
     user = (await db.execute(select(User).where(func.lower(User.email) == email))).scalars().first()

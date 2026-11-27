@@ -113,6 +113,7 @@ checked by `npm run check` (lint + types + build), **L**.
 |---|---|---|---|---|
 | 79 | 🟠 | Sending the same message twice ("hlo") got "I couldn't produce an answer": the router answered FINISH for a new message | A new user message always goes to a worker (code guard + router rule) | T, live |
 | 80 | 🟠 | Prompts were short per-agent texts with no shared rules; injection defence was a single sentence in some prompts | `prompts.py` (shared `BASE_RULES` + structured role prompts) and `guardrails.py` (delimited, tag-proof, flagged untrusted content) | T, live |
+| 82 | 🟠 | No rate limiting or quotas: login brute force, one user could exhaust the Groq quota | Per-IP auth limit, per-user chat/upload limits, daily message quota in Postgres, token usage, 429 + Retry-After, usage shown in the UI | T |
 | 81 | 🟡 | No conversation list: "New chat" made old conversations unreachable | `chat_threads` table, `GET/PATCH /chat/threads`, sidebar with grouping, rename, delete | T, E2E |
 
 ## Partially fixed / open
@@ -122,7 +123,7 @@ checked by `npm run check` (lint + types + build), **L**.
 | 26 | Theme toggle ignored by dashboard | **Fixed** for dashboard and auth pages; landing page visuals remain dark-only by design choice |
 | 3 | Code interpreter isolation | Mitigated and off by default; needs an external sandbox to be safe for multi-user use |
 | — | `create_react_agent` is deprecated in LangGraph 1.x (removed in 2.0) | Pinned to 1.2.x; migrate to `langchain.agents.create_agent` before upgrading |
-| — | Rate limiting, JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" |
+| — | JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" (rate limiting done, #82) |
 | — | Uploaded images on local disk | Lost on Render redeploys unless `UPLOAD_DIR` is a persistent disk |
 | — | Real-provider behaviour (routing quality — verified live with Groq `qwen/qwen3.8-27b` for chat/tools/streaming/approvals; Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |
 | 50 | One-run-per-thread lock | Per process: with several uvicorn workers or instances it needs a shared lock (Postgres advisory lock / Redis) |

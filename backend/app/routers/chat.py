@@ -28,6 +28,7 @@ from app.ai.agents.supervisor import MEMBERS
 from app.core import config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
+from app.core.ratelimit import count_message, limit_chat, record_tokens
 from app.db.models import ChatThread, EpisodicLog, _utcnow
 from app.db.postgres import AsyncSessionLocal, log_episodic_event
 
@@ -227,10 +228,14 @@ async def audit_decisions(user, thread_id, interrupts, decide, feedback=None):
         )
 
 
-def _log_in_background(**kwargs):
-    task = asyncio.create_task(log_episodic_event(**kwargs))
+def _spawn(coro):
+    task = asyncio.create_task(coro)
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
+
+
+def _log_in_background(**kwargs):
+    _spawn(log_episodic_event(**kwargs))
 
 
 # Tool results that report a failure (tools return errors as text, never raise)
@@ -331,6 +336,9 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
                 if text:
                     yield {"type": "token", "content": text}
 
+    # Model tokens of this run count towards the user's daily usage (key: agentos_new:<uid>_<thread>)
+    _spawn(record_tokens(key.split(":", 1)[-1].split("_", 1)[0], input_tokens + output_tokens))
+
     interrupts = await pending_interrupts(graph, cfg)
     if interrupts:
         # A tool paused by interrupt() never emits on_tool_end; it is re-run on resume
@@ -386,7 +394,7 @@ async def resolve_input(graph, cfg, user, thread_id, message):
 # ---------------------------------------------------------------- endpoints
 
 @router.post("/chat")
-async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_current_user),
+async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_message),
                         graph=Depends(get_graph)):
     cfg = graph_config(user, request.thread_id)
     key = session_key(user, request.thread_id)
@@ -409,7 +417,7 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_cu
 
 
 @router.post("/chat/approve")
-async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(get_current_user),
+async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(limit_chat),
                        graph=Depends(get_graph)):
     """Confirms, rejects, or edits the action(s) waiting for approval.
 
@@ -462,7 +470,7 @@ async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(get_
 
 
 @router.post("/chat/stream")
-async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends(get_current_user),
+async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_message),
                                graph=Depends(get_graph)):
     """Streams execution events over Server-Sent Events:
     thinking, route, tool_start, tool_end, token, hitl_pause, done, error."""

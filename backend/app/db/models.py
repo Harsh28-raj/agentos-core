@@ -56,6 +56,18 @@ class ChatThread(Base):
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, index=True)
 
 
+class UsageDaily(Base):
+    """Per-user usage for one UTC day: enforces the daily message quota and feeds the usage panel."""
+    __tablename__ = "usage_daily"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_usage_user_day"),)
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    day = Column(String, nullable=False)  # YYYY-MM-DD (UTC)
+    messages = Column(Integer, nullable=False, default=0)
+    tokens = Column(Integer, nullable=False, default=0)
+
+
 class User(Base):
     __tablename__ = "users"
 

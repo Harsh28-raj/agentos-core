@@ -5,6 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.ai.tools.google_auth import is_connected
 from app.core import config
 from app.core.deps import CurrentUser, get_current_user
+from app.core.ratelimit import usage_today
 from app.db import postgres
 from app.db.vector_store import memory_status
 from app.routers.integrations import oauth_configured
@@ -14,6 +15,12 @@ router = APIRouter(prefix="/api/v1/system", tags=["System"])
 
 def _tool(name: str, ok: bool, detail: str) -> dict:
     return {"name": name, "status": "ONLINE" if ok else "OFFLINE", "detail": detail}
+
+
+@router.get("/usage")
+async def usage(user: CurrentUser = Depends(get_current_user)):
+    """Today's message count against the daily quota, and model tokens used."""
+    return await usage_today(user.id)
 
 
 @router.get("/status")

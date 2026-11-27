@@ -7,7 +7,7 @@ import { TaskBoard } from '../components/dashboard/TaskBoard'
 import { MemoryViewer } from '../components/dashboard/MemoryViewer'
 import { btn } from '../components/common/ui'
 import { useAuth } from '../hooks/useAuth'
-import { useThreadLogs, useThreads } from '../hooks/useDashboardData'
+import { useThreadLogs, useThreads, useUsage } from '../hooks/useDashboardData'
 import { chatService } from '../services/chatService'
 
 const threadStorageKey = (userId: string) => `agentos_thread_${userId}`
@@ -25,6 +25,7 @@ export default function DashboardPage() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { logs, error } = useThreadLogs(threadId, refreshKey)
   const { threads, loaded, setThreads } = useThreads(refreshKey)
+  const usage = useUsage(refreshKey)
 
   const openThread = useCallback(
     (id: string) => {
@@ -102,6 +103,7 @@ export default function DashboardPage() {
             onNewThread={startNewThread}
             onActivity={refresh}
             onBusyChange={setBusy}
+            usage={usage}
             leading={
               <button className={`${btn.icon} lg:hidden`} onClick={() => setDrawerOpen(true)} aria-label="Show conversations">
                 <PanelLeft size={18} />

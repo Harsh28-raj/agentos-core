@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { chatService } from '../services/chatService'
-import type { LogEntry, SystemStatus, ThreadSummary } from '../types'
+import type { LogEntry, SystemStatus, ThreadSummary, Usage } from '../types'
 
 /** Audit log of one thread, re-fetched whenever `refreshKey` changes. */
 export function useThreadLogs(threadId: string, refreshKey: number) {
@@ -23,6 +23,22 @@ export function useThreadLogs(threadId: string, refreshKey: number) {
   }, [threadId, refreshKey])
 
   return { logs, error }
+}
+
+/** Today's message count against the daily quota, refreshed after every turn. */
+export function useUsage(refreshKey: number) {
+  const [usage, setUsage] = useState<Usage | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    chatService
+      .usage()
+      .then((u) => !cancelled && setUsage(u))
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [refreshKey])
+  return usage
 }
 
 /** The user's conversations for the history sidebar, re-fetched whenever `refreshKey` changes. */

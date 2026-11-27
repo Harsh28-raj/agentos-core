@@ -27,6 +27,11 @@ Template: `backend/.env.example`.
 | `MAX_AGENT_HOPS` | `3` | | Max worker runs per user message |
 | `RECURSION_LIMIT` | `25` | | LangGraph recursion limit per run |
 | `MAX_UPLOAD_MB` | `10` | | Upload size limit |
+| `RATE_LIMIT_CHAT_PER_MINUTE` | `20` | | Per user: `/chat`, `/chat/stream`, `/chat/approve`. `0` disables |
+| `RATE_LIMIT_UPLOAD_PER_MINUTE` | `5` | | Per user: `/upload`. `0` disables |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | | Per client IP: `/auth/login`, `/auth/register` (brute-force guard). `0` disables |
+| `DAILY_MESSAGE_QUOTA` | `200` | | Messages per user per UTC day (stored in `usage_daily`). `0` disables |
+| `TRUST_PROXY_HEADERS` | `false` | | Read the client IP from `X-Forwarded-For`. Enable only behind a reverse proxy you control, or clients can spoof their IP |
 | `UPLOAD_DIR` | `backend/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |

@@ -684,3 +684,64 @@ def test_81_threads_are_listed_titled_renamed_and_deleted(client, llms, make_use
     assert client.delete("/api/v1/chat/history/a1", headers=alice["headers"]).status_code == 200
     ids = [t["thread_id"] for t in client.get("/api/v1/chat/threads", headers=alice["headers"]).json()["threads"]]
     assert ids == ["a2"]
+
+
+# ------------------------------------------------------------ #82 rate limits and quotas
+
+def test_82_chat_per_minute_limit(client, llms, make_user, monkeypatch):
+    from app.core import config
+    router_llm, worker_llm = llms
+    user = make_user()
+    monkeypatch.setattr(config, "RATE_LIMIT_CHAT_PER_MINUTE", 2)
+    for _ in range(2):
+        router_llm.script += [route("research_agent"), route("FINISH")]
+        worker_llm.script += ["ok"]
+        assert chat(client, user, "hi").status_code == 200
+    res = chat(client, user, "hi")
+    assert res.status_code == 429 and int(res.headers["Retry-After"]) >= 1
+    assert "too quickly" in res.json()["detail"]
+    # Limits are per user
+    other = make_user()
+    router_llm.script += [route("research_agent"), route("FINISH")]
+    worker_llm.script += ["ok"]
+    assert chat(client, other, "hi").status_code == 200
+
+
+def test_82_daily_quota_and_usage(client, llms, make_user, monkeypatch):
+    from app.core import config
+    router_llm, worker_llm = llms
+    user = make_user()
+    monkeypatch.setattr(config, "DAILY_MESSAGE_QUOTA", 2)
+    for _ in range(2):
+        router_llm.script += [route("research_agent"), route("FINISH")]
+        worker_llm.script += ["ok"]
+        chat(client, user, "hi")
+    res = client.post("/api/v1/chat/stream", json={"message": "hi"}, headers=user["headers"])
+    assert res.status_code == 429 and "all 2 messages" in res.json()["detail"]
+    usage = client.get("/api/v1/system/usage", headers=user["headers"]).json()
+    assert usage["messages_today"] == 2 and usage["daily_message_quota"] == 2 and usage["resets_in_seconds"] > 0
+
+
+def test_82_auth_brute_force_limit(client, monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config, "RATE_LIMIT_AUTH_PER_MINUTE", 3)
+    body = {"email": "nobody@example.com", "password": "wrongpass1"}
+    codes = [client.post("/api/v1/auth/login", json=body).status_code for _ in range(4)]
+    assert codes == [401, 401, 401, 429]
+
+
+def test_82_upload_limit(client, make_user, monkeypatch):
+    from app.core import config
+    monkeypatch.setattr(config, "RATE_LIMIT_UPLOAD_PER_MINUTE", 1)
+    user = make_user()
+    send = lambda: client.post("/api/v1/upload", files={"file": ("n.txt", b"x", "text/plain")}, headers=user["headers"])
+    assert send().status_code == 400  # counted, then rejected for its type
+    assert send().status_code == 429
+
+
+def test_82_sliding_window_unit():
+    from app.core.ratelimit import SlidingWindow
+    w = SlidingWindow()
+    assert w.hit("k", 2, window=60) == 0 and w.hit("k", 2, window=60) == 0
+    assert w.hit("k", 2, window=60) > 0
+    assert w.hit("k", 0) == 0  # 0 disables the limit

@@ -65,6 +65,12 @@ pipes) and are truncated to 4000 chars.
 (including `/proc/<pid>/environ` of the server process and a `.env` file on disk). Enable it only for trusted,
 single-user deployments, or replace `run_python()` with an isolated runner (container/gVisor/Firecracker/E2B).
 
+## Rate limits and quotas
+
+`app/core/ratelimit.py`: login/register are limited per client IP (brute force), chat/approve/upload per user, and
+each user has a daily message quota stored in Postgres. Model tokens are counted per user per day (`usage_daily`).
+Per-minute windows are in memory (one process) — behind several instances use a shared store (Redis).
+
 ## Uploads and vision
 
 `analyze_image` accepts only a bare file name and resolves it inside `UPLOAD_DIR/<user_id>/`; traversal and
@@ -75,7 +81,6 @@ other extensions are rejected (tested). Uploads are limited to `MAX_UPLOAD_MB` a
 
 | Gap | Impact | Suggested fix |
 |---|---|---|
-| No rate limiting on `/auth/*` and chat | Brute force, Groq quota exhaustion | slowapi / reverse-proxy limits |
 | JWT stored in `localStorage` | Readable by any XSS on the frontend origin | httpOnly cookie + CSRF protection |
 | No token revocation / refresh | Logout is client-side only; tokens live 7 days | short-lived access + refresh tokens, deny-list |
 | No email verification / password reset | Anyone can register any address | verification email flow |

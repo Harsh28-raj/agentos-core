@@ -19,7 +19,7 @@ import { Markdown } from './Markdown'
 import { btn, focusRing } from '../common/ui'
 import { chatService } from '../../services/chatService'
 import { ApiError } from '../../services/apiClient'
-import type { ChatReply, InterruptData, PendingAction, StreamEvent } from '../../types'
+import type { ChatReply, InterruptData, PendingAction, StreamEvent, Usage } from '../../types'
 
 interface Message {
   id: string
@@ -53,6 +53,8 @@ interface Props {
   onBusyChange?: (busy: boolean) => void
   /** Optional control shown before the title (e.g. the mobile conversations button) */
   leading?: ReactNode
+  /** Today's usage against the daily quota (shown under the composer) */
+  usage?: Usage | null
 }
 
 let nextId = 0
@@ -63,7 +65,7 @@ const msg = (role: Message['role'], content: string, tone?: Message['tone']): Me
   tone,
 })
 
-export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, leading }: Props) {
+export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, leading, usage }: Props) {
   const [messages, setMessages] = useState<Message[]>([])
   const [pending, setPending] = useState<PendingAction[] | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -340,9 +342,17 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
               <ArrowUp size={18} strokeWidth={2.5} />
             </button>
           </div>
-          <p className="mt-1.5 hidden px-1 text-[11px] text-fg-subtle sm:block">
-            Enter to send · Shift + Enter for a new line · PDFs and images go to long-term memory
-          </p>
+          <div className="mt-1.5 flex items-center justify-between gap-3 px-1 text-[11px] text-fg-subtle">
+            <p className="hidden sm:block">Enter to send · Shift + Enter for a new line · PDFs and images go to long-term memory</p>
+            {usage && usage.daily_message_quota > 0 && (
+              <p
+                className={`shrink-0 ${usage.messages_today >= usage.daily_message_quota * 0.9 ? 'font-semibold text-warning' : ''}`}
+                title={`${usage.tokens_today.toLocaleString()} model tokens used today. Resets at midnight UTC.`}
+              >
+                {usage.messages_today} of {usage.daily_message_quota} messages today
+              </p>
+            )}
+          </div>
         </div>
       </form>
     </section>

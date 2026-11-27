@@ -8,7 +8,8 @@ from pypdf import PdfReader
 
 from app.ai.tools.vision import IMAGE_EXTENSIONS, describe_image_bytes, user_upload_dir
 from app.core import config
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentUser
+from app.core.ratelimit import limit_upload
 from app.db.vector_store import add_to_memory
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ async def _read_limited(file: UploadFile) -> bytes:
 
 
 @router.post("/upload")
-async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(get_current_user)):
+async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(limit_upload)):
     """Parses a PDF or image and stores its content in the caller's long-term memory."""
     name = file.filename or "upload"
     ext = "." + name.rsplit(".", 1)[-1].lower() if "." in name else ""

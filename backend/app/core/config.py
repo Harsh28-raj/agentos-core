@@ -73,6 +73,14 @@ RECURSION_LIMIT = _int("RECURSION_LIMIT", 25)
 ENABLE_CODE_INTERPRETER = _bool("ENABLE_CODE_INTERPRETER", False)
 CODE_TIMEOUT_SECONDS = _int("CODE_TIMEOUT_SECONDS", 15)
 
+# --- Rate limits and quotas (0 disables a limit) ---
+RATE_LIMIT_CHAT_PER_MINUTE = _int("RATE_LIMIT_CHAT_PER_MINUTE", 20)      # per user: chat, stream, approve
+RATE_LIMIT_UPLOAD_PER_MINUTE = _int("RATE_LIMIT_UPLOAD_PER_MINUTE", 5)   # per user
+RATE_LIMIT_AUTH_PER_MINUTE = _int("RATE_LIMIT_AUTH_PER_MINUTE", 10)      # per client IP: login, register
+DAILY_MESSAGE_QUOTA = _int("DAILY_MESSAGE_QUOTA", 200)                   # per user per UTC day
+# Only behind a reverse proxy you control: take the client IP from X-Forwarded-For
+TRUST_PROXY_HEADERS = _bool("TRUST_PROXY_HEADERS", False)
+
 # --- Uploads ---
 MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 10)
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", Path(__file__).resolve().parents[2] / "uploads")).resolve()

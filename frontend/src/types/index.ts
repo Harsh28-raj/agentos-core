@@ -68,6 +68,14 @@ export interface LogEntry {
   created_at: string | null
 }
 
+export interface Usage {
+  messages_today: number
+  daily_message_quota: number
+  tokens_today: number
+  chat_per_minute: number
+  resets_in_seconds: number
+}
+
 export interface ToolInfo {
   name: string
   status: 'ONLINE' | 'OFFLINE'
