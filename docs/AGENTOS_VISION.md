@@ -71,14 +71,15 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `agentos wipe` deletes `~/.agentos/` and keychain entries
 
 ### 3.4 Open Source
-- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`), plus a signed installer for people who don't want to pipe a script into a shell
-- Windows code signing for the installer and Tauri binary (unsigned builds trigger SmartScreen warnings)
-- Auto-update (Tauri updater for the app, version check for the daemon) and a clean uninstaller
+- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`) and a downloadable installer
+- **v1.0 ships unsigned builds** with step-by-step bypass instructions in the docs (SmartScreen "More info → Run anyway", and the equivalent for `irm | iex`). Code signing for the installer and Tauri binary comes after v1.0 (D-22)
+- Auto-update (Tauri updater for the app, version check for the daemon) and an **uninstaller** that removes the app, the daemon autostart entry and, if the user chooses, `~/.agentos/` and keychain entries (v1.0)
 - `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
 - BYOK (Groq / OpenAI / Anthropic / any OpenAI-compatible host) or fully offline via Ollama — see §4.3
 - Plugin system so the community can add segments
 - Windows first (v0.1–v1.1), then macOS (v1.2) and Linux (v1.3) — see §4.2
-- MIT license
+- **MIT license**, added with the v0.2 launch kit (D-20)
+- **v0.2 launch kit:** `LICENSE`, `CONTRIBUTING.md`, a root `SECURITY.md` (how to report a vulnerability; the internal rules stay in `docs/SECURITY.md`), issue and PR templates, `good first issue` labels on a starter set of issues, and a README with install steps and a demo GIF
 
 ### 3.5 Token Optimization (track → find waste → optimize)
 LLM cost is the biggest running cost of any agent. AgentOS measures it, explains where it is wasted, and reduces it
@@ -118,6 +119,19 @@ Optimized: $0.005/task · 3.1k tokens · 90% accuracy
 
 Every optimization must be switchable, measured on the same eval set, and rejected if quality drops more than an
 agreed threshold.
+
+
+### 3.6 Works without an LLM key
+AgentOS must be useful before the user adds any key (D-21):
+- **No key needed:** AI Usage tracker and waste detector (parsing and rules only), Usage segment and collectors,
+  Health, semantic file search, the Morning Brief's cached cards, the OTP card, and the `agentos usage` CLI.
+- **Key (or Ollama) needed:** chat and the agents, mail summaries and Important/FYI classification, Watches reply
+  classification, and the brief's streamed LLM summary. Without one, these show "Add a key or install Ollama" and
+  the rest of the segment still works (e.g. mail falls back to Gmail's own categories; a watch still reports "new
+  reply" without a type).
+- **Search embeddings run locally:** Ollama if installed, otherwise a small bundled embedding model running in
+  process, so search needs neither a key nor Ollama (choice made in v0.5).
+- The daemon starts and every keyless segment works with no key configured; CI runs a **no-key test** from v0.1.
 
 ---
 
@@ -282,7 +296,8 @@ Two front ends over the same backend queries:
 - **Embed:** local model (`bge-small` or `nomic-embed` via Ollama). Chunk ~500 tokens.
 - **Search:** hybrid BM25 (filename + content) + vector, then reranker → top 5/10 with path, snippet, score, last modified.
 - **Performance:** index in a low-priority thread, prefer idle time; incremental re-index on change.
-- **Target:** correct file in top 5 for 80%+ of eval queries.
+- **Eval set (built in v0.5):** 30–50 realistic queries (by topic, by vague description, by filename fragment, by content phrase), each labelled with the file(s) that should be found, over a fixed sample folder checked into `evals/`.
+- **Target:** the right file in the top 5 for 80%+ of the queries.
 
 ### 6.4 Mail
 - OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email`, `search_emails`) must redact OTPs before returning text to any agent (D-7).
@@ -390,19 +405,19 @@ hook and runs fine on the existing backend and web UI (D-4).
 
 | Version | Scope |
 |---|---|
-| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq (thin wrapper on a generic OpenAI-compatible provider) + Ollama**, fallback across providers, retry with backoff + `Retry-After`, circuit breaker, friendly limit messages with reset time (§4.3) · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.agentos/` paths via `platformdirs`) · desktop mode: local user, localhost token **and LLM keys** in keychain, Host check, `~/.agentos/config.toml`. Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
-| **v0.2 — AI Usage Tracker** | **OpenAI + Anthropic providers** · **demo protections** (20 messages/day, session-only BYOK, out-of-quota banner; §4.3) · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
+| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq (thin wrapper on a generic OpenAI-compatible provider) + Ollama**, fallback across providers, retry with backoff + `Retry-After`, circuit breaker, friendly limit messages with reset time (§4.3) · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.agentos/` paths via `platformdirs`) · desktop mode: local user, localhost token **and LLM keys** in keychain, Host check, `~/.agentos/config.toml`. Daemon starts and keyless features work **without an LLM key** (no-key test in CI, §3.6). Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
+| **v0.2 — AI Usage Tracker** | **launch kit** (MIT `LICENSE`, `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates, `good first issue` labels, README with install steps + demo GIF) · **OpenAI + Anthropic providers** · **demo protections** (20 messages/day, session-only BYOK, out-of-quota banner; §4.3) · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
 | **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · Windows `platform/` implementations (autostart, notifications, startup apps, OS updates) · **scheduler** (minimal, §6.10) · **system collector** (CPU / RAM / disk every 30 s → SQLite, 30-day retention) · then Chat segment + Health segment (disk / RAM / CPU rules) on the plugin contract · Windows code sandbox · Tauri build in CI. Requires the plugin contract (v0.2) and the `platform/` skeleton (v0.1) |
 | **v0.4** | App usage + battery collectors + Usage segment + battery-health rule (< 80%) in the Health segment |
-| **v0.5** | Semantic File Search |
+| **v0.5** | Semantic File Search (local embeddings, works without a key) · **search eval set of 30–50 labelled queries**; target: right file in top 5 for 80%+ |
 | **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
-| **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v1.0** | Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |
 | **v1.3 — Linux** | `platform/linux.py` · systemd user service · X11 app usage (Wayland marked unsupported) · bubblewrap sandbox · AppImage / `.deb` · Linux Tauri build in CI |
 
-**Post-v1.0 / not planned:** 9 items from the vision that no release covers yet are parked in [GAP_LIST.md §7.9](GAP_LIST.md) until they are explicitly scheduled.
+**Post-v1.0 / not planned:** 10 items from the vision that no release covers yet are parked in [GAP_LIST.md §7.9](GAP_LIST.md) until they are explicitly scheduled.
 
 **Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client. macOS and Linux builds come in v1.2 and v1.3. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
 

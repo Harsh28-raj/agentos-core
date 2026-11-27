@@ -135,3 +135,27 @@ each request, are used for that request only, and are never stored, logged, trac
 `RunnableConfig`/checkpoints. Ships in v0.2, before the open-source launch brings traffic; the quota change is
 config-only and can happen sooner.
 **Why:** The demo is the only place one key is shared by everyone.
+
+## D-20 MIT license and a launch kit in v0.2 (2026-11-27)
+**Decision:** Un-parked. v0.2 adds an MIT `LICENSE`, `CONTRIBUTING.md`, a root `SECURITY.md` for vulnerability
+reports (the internal rules stay in `docs/SECURITY.md`), issue and PR templates, `good first issue` labels on a
+starter set of issues, and a README with install steps and a demo GIF.
+**Why:** v0.2 is the open-source launch; without a license the code isn't legally reusable, and contributors need
+a clear way in.
+
+## D-21 Works without an LLM key (2026-11-27)
+**Decision:** The daemon starts and the AI Usage tracker, waste detector, Usage, Health, search, OTP card, cached
+brief cards and `agentos usage` work with no key. Only chat/agents and LLM-based mail features (summaries,
+Important/FYI, Watches classification, brief summary) need a key or Ollama, and they degrade with a clear message.
+Search embeddings run locally (Ollama if present, else a bundled in-process model). A no-key CI test exists from v0.1.
+**Why:** A first-run user should get value before configuring anything, and most segments don't need an LLM.
+
+## D-22 Unsigned builds first, code signing after v1.0 (2026-11-27)
+**Decision:** v1.0 ships unsigned installers with documented bypass steps and includes an uninstaller. Code signing
+is parked until after v1.0.
+**Why:** Signing certificates cost money and setup time; documented bypass steps are enough for early adopters.
+
+## D-23 Langfuse tracing parked (2026-11-27)
+**Decision:** Not scheduled. LangSmith tracing stays as the existing opt-in option.
+**Why:** A second tracer adds scope without helping the v0.2.x waste detector, which uses AgentOS's own usage data.
+Revisit if self-hosted tracing is wanted for local-first privacy.

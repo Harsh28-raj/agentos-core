@@ -60,7 +60,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Calendar: today/tomorrow, free slots | 🟡 | Availability tool exists | v0.6 |
 | Watches (expected-reply tracking, vision §6.9) | ❌ | Needs: `watches` + `gmail_sync` tables (Alembic), `create_watch` tool with `interrupt()` preview (D-14), auto-suggest from sent mail, local matcher (thread → domain → company name), 5-min `history.list` poller in the scheduler, reply classifier, desktop notifications via `platform/`, 7-day follow-up draft sent only via `send_email` approval, Morning Brief section. Reuses Gmail tools, guardrails and OTP redaction | v0.6 |
 | Morning Brief | ❌ | | v1.0 |
-| Installer, `agentos init`, signing, auto-update | ❌ | | v1.0 |
+| Installer (unsigned first), uninstaller, `agentos init`, auto-update | ❌ | signing after v1.0 (D-22) | v1.0 |
 | Optimizer layer + before/after report | 🟡 | Routing and trimming exist; caching, compression, output trimming, semantic cache missing | v1.1 |
 | macOS support | ❌ | `platform/macos.py`, launchd, notarized `.dmg` (vision §4.2) | v1.2 |
 | Linux support | ❌ | `platform/linux.py`, systemd user service, AppImage/`.deb` (vision §4.2) | v1.3 |
@@ -126,6 +126,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Episodic audit logs | 3.1 | existing | ✅ | no tokens/cost (by design; cost goes in `turn_metrics`) |
 | Tools: web, weather, calculator, PDF/image, Gmail, Calendar | 3.1 | existing | ✅ | |
 | Model fallback chain | 2 | existing | ✅ | |
+| Tracing: LangSmith | 2 | existing | ✅ | opt-in via env |
+| Tracing: Langfuse | — | **Post-v1.0 / not planned** | ❌ | D-23 |
 | Follow-up replies routed to the asking worker (`gmail-send` eval) | — | v0.1 step 2 | 🔄 #3 | fallback-model eval re-run pending |
 | `create_agent` migration (LangGraph 2.0 readiness) | — | v0.1 | ❌ | full evals before/after; blocked on Groq daily quota |
 | Sandboxed code interpreter — POSIX limits | 3.1, 6.8 | existing | 🟡 | macOS crash fixed in 🔄 #6 |
@@ -167,8 +169,10 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 |---|---|---|---|---|
 | Packaging (`pyproject.toml`, `agentos` command) | — | v0.1 | ❌ | prerequisite for every CLI item |
 | One-command install (ps1 / sh / `uv tool install`) | 3.4 | v1.0 | ❌ | needs packaging (v0.1) + PyPI publish |
-| Signed installer + Windows code signing | 3.4 | v1.0 | ❌ | |
-| Auto-update + uninstaller | 3.4 | v1.0 | ❌ | |
+| Downloadable installer, unsigned, with bypass steps in docs | 3.4 | v1.0 | ❌ | D-22 |
+| Code signing (installer + Tauri binary) | 3.4 | **Post-v1.0 / not planned** | ❌ | after v1.0 (D-22) |
+| Auto-update | 3.4 | v1.0 | ❌ | |
+| Uninstaller (app, autostart entry, optional data + keychain removal) | 3.4 | v1.0 | ❌ | |
 | `agentos init` wizard | 3.4 | v1.0 | ❌ | |
 | BYOK — Groq + Ollama | 3.4 | v0.1 | ❌ | D-13 |
 | Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | ❌ | D-17 |
@@ -180,7 +184,12 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
 | Community plugin loading + plugin author docs | 3.4 | **Post-v1.0 / not planned** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
 | Windows first, macOS v1.2, Linux v1.3 | 3.4, 4.2 | v0.1–v1.3 | 🟡 | D-9 |
-| MIT license | 3.4 | **Post-v1.0 / not planned** | ❌ | no `LICENSE` file in the repo. Proposed: v0.2 (open-source launch) |
+| MIT license | 3.4 | v0.2 | ❌ | un-parked; no `LICENSE` file yet (D-20) |
+| Launch kit: `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates | 3.4 | v0.2 | ❌ | D-20 |
+| Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ❌ | |
+| Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | ❌ | demo video stays in v1.0 |
+| Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | ❌ | no-key CI test from v0.1; each keyless segment checked in its release (D-21) |
+| Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
 
 ### 7.5 Token optimization (§3.5)
 | Item | § | Release | Status | Notes |
@@ -228,7 +237,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Budget alerts + weekly forecast | 6.2 | v0.2 | ❌ | in the web UI; desktop notifications only from v0.3 |
 | `agentos usage` CLI | 6.2 | v0.2 | ❌ | needs packaging (v0.1) |
 | Semantic search: watcher, extractors, embeddings, hybrid + rerank | 6.3 | v0.5 | ❌ | |
-| Search eval set (top-5 ≥ 80%) | 6.3, 9 | v0.5 | ❌ | the eval set itself must be built in v0.5 |
+| Search eval set: 30–50 labelled queries over a fixed sample folder (top-5 ≥ 80%) | 6.3, 9 | v0.5 | ❌ | |
 | Mail classification (Gmail categories + LLM Important/FYI) | 6.4 | v0.6 | ❌ | |
 | `docs/gmail-setup.md` (bring-your-own OAuth client) | 6.4 | v0.6 | ❌ | implied by v0.6 |
 | Calendar today/tomorrow + free slots | 6.5 | v0.6 | 🟡 | |
@@ -262,16 +271,17 @@ Parked until you schedule them (decided 2026-11-27). Each also appears in its gr
 |---|---|---|---|
 | 1 | Data retention: daily aggregates for all collectors | 3.3 | system samples already get a 30-day delete in v0.3 |
 | 2 | Community plugin loading + plugin author docs | 3.4 | the contract itself is v0.2 |
-| 3 | MIT license | 3.4 | no `LICENSE` file yet; the README badge/launch may need it |
-| 4 | Secrets in OS keychain — Google tokens | 4.1.4 | LLM keys moved to v0.1 (D-18); Google tokens stay encrypted in the DB |
-| 5 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
-| 6 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
-| 7 | GitHub Projects board | 8 | process only |
-| 8 | Metric: email classification accuracy in README | 9 | needs a labelled set |
-| 9 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
+| 3 | Secrets in OS keychain — Google tokens | 4.1.4 | LLM keys moved to v0.1 (D-18); Google tokens stay encrypted in the DB |
+| 4 | `ai_usage` source 3: provider usage/cost APIs | 6.2 | optional |
+| 5 | `ai_usage` source 4: web chat time from app usage | 6.2 | needs the v0.4 collector |
+| 6 | GitHub Projects board | 8 | process only |
+| 7 | Metric: email classification accuracy in README | 9 | needs a labelled set |
+| 8 | Metric: daemon idle RAM < 200 MB | 9 | no measurement |
+| 9 | Code signing (installer + Tauri binary) | 3.4 | v1.0 ships unsigned with bypass steps (D-22) |
+| 10 | Langfuse tracing | — | LangSmith already exists; revisit if self-hosted tracing is wanted (D-23) |
 
 ### 7.10 Summary of flags
-- **Post-v1.0 / not planned (9):** listed in §7.9. Keychain for LLM keys was un-parked to v0.1 (D-18); Google tokens stay parked.
+- **Post-v1.0 / not planned (10):** listed in §7.9. MIT license un-parked to v0.2 (D-20); code signing and Langfuse added (D-22, D-23). Keychain for LLM keys was un-parked to v0.1 (D-18); Google tokens stay parked.
 - **Scaling and rate limits:** provider resilience in v0.1, demo protections in v0.2 (vision §4.3, D-17 to D-19).
 - **Scheduler + system collector:** scheduled in v0.3, before the Health segment (decided 2026-11-27, D-16).
 - **Ordering issue:** resolved — battery-health rule moved to v0.4 with the battery collector.
