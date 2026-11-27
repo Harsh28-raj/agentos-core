@@ -49,13 +49,14 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 | Segment | What it does |
 |---|---|
 | **Radial UI** | A global hotkey (default `Alt+Shift+Space`, configurable) opens a donut menu at the cursor; Esc closes. Not `Ctrl+Space`: it switches input languages on Windows and triggers autocomplete in most editors. If the hotkey can't be registered, say so and ask the user to pick another |
-| **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, yesterday's usage, active warnings |
+| **🌅 Morning Brief** | On first login/unlock of the day: today's meetings, important mails, pending watches + new replies, yesterday's usage, active warnings |
 | **📧 Mail** | Live OTP card (auto-hides after 10 min), past-day summary, classification: Important / FYI / Promo / Spam |
+| **👀 Watches** | "Tell me when they reply": watches an expected reply (job applications first, any kind allowed), notifies when it arrives with its type (interview / assignment / rejection / other), suggests a follow-up after 7 days of silence (§6.9) |
 | **📅 Calendar** | Today + tomorrow events, free slots |
 | **📊 Usage** | Daily/weekly screen time, top apps, battery drain, runtime on battery, total data usage |
 | **🤖 AI Usage** | Tokens + $ spend by source/model/project, cache savings, budget alerts, end-of-week spend forecast |
 | **🔍 Search** | Semantic search over local files, returns top 5/10 ranked results with snippet + open button |
-| **⚠️ Health** | Warnings: disk > 90%, battery health < 80%, RAM/CPU hog process, heavy startup apps, pending OS updates |
+| **⚠️ Health** | Warnings: disk > 90%, RAM/CPU hog process, heavy startup apps, pending OS updates (v0.3); battery health < 80% (v0.4, with the battery collector) |
 | **💬 Chat** | Full agent from anywhere via the hotkey |
 
 ### 3.3 Privacy & Safety
@@ -70,14 +71,15 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `agentos wipe` deletes `~/.agentos/` and keychain entries
 
 ### 3.4 Open Source
-- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`), plus a signed installer for people who don't want to pipe a script into a shell
-- Windows code signing for the installer and Tauri binary (unsigned builds trigger SmartScreen warnings)
-- Auto-update (Tauri updater for the app, version check for the daemon) and a clean uninstaller
+- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`) and a downloadable installer
+- **v1.0 ships unsigned builds** with step-by-step bypass instructions in the docs (SmartScreen "More info → Run anyway", and the equivalent for `irm | iex`). Code signing for the installer and Tauri binary comes after v1.0 (D-22)
+- Auto-update (Tauri updater for the app, version check for the daemon) and an **uninstaller** that removes the app, the daemon autostart entry and, if the user chooses, `~/.agentos/` and keychain entries (v1.0)
 - `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
-- BYOK (Groq / OpenAI / Anthropic) or fully offline via Ollama
+- BYOK (Groq / OpenAI / Anthropic / any OpenAI-compatible host) or fully offline via Ollama — see §4.3
 - Plugin system so the community can add segments
 - Windows first (v0.1–v1.1), then macOS (v1.2) and Linux (v1.3) — see §4.2
-- MIT license
+- **MIT license**, added with the v0.2 launch kit (D-20)
+- **v0.2 launch kit:** `LICENSE`, `CONTRIBUTING.md`, a root `SECURITY.md` (how to report a vulnerability; the internal rules stay in `docs/SECURITY.md`), issue and PR templates, `good first issue` labels on a starter set of issues, and a README with install steps and a demo GIF
 
 ### 3.5 Token Optimization (track → find waste → optimize)
 LLM cost is the biggest running cost of any agent. AgentOS measures it, explains where it is wasted, and reduces it
@@ -118,6 +120,19 @@ Optimized: $0.005/task · 3.1k tokens · 90% accuracy
 Every optimization must be switchable, measured on the same eval set, and rejected if quality drops more than an
 agreed threshold.
 
+
+### 3.6 Works without an LLM key
+AgentOS must be useful before the user adds any key (D-21):
+- **No key needed:** AI Usage tracker and waste detector (parsing and rules only), Usage segment and collectors,
+  Health, semantic file search, the Morning Brief's cached cards, the OTP card, and the `agentos usage` CLI.
+- **Key (or Ollama) needed:** chat and the agents, mail summaries and Important/FYI classification, Watches reply
+  classification, and the brief's streamed LLM summary. Without one, these show "Add a key or install Ollama" and
+  the rest of the segment still works (e.g. mail falls back to Gmail's own categories; a watch still reports "new
+  reply" without a type).
+- **Search embeddings run locally:** Ollama if installed, otherwise a small bundled embedding model running in
+  process, so search needs neither a key nor Ollama (choice made in v0.5).
+- The daemon starts and every keyless segment works with no key configured; CI runs a **no-key test** from v0.1.
+
 ---
 
 ## 4. Architecture
@@ -147,7 +162,7 @@ agreed threshold.
 2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`. In addition to the token (not instead of it), the API rejects any `Host` other than `localhost`/`127.0.0.1` (D-5).
 3. **One identity model, two modes.** Server mode: multi-user JWT (as today). Desktop mode: the local token resolves to one fixed local user. Everything still goes through `get_current_user` and is scoped by `user.id` (D-1).
 4. **Secrets live in the OS keychain** (`keyring`), never plaintext in config.
-5. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file. Model fallback and token/cost reporting live in the base class.
+5. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file. Model fallback and token/cost reporting live in the base class. Resilience rules (fallback across providers, backoff, circuit breaker) are in §4.3.
 6. **Storage behind an interface.** Default for desktop installs: SQLite tables + async SQLite LangGraph checkpointer + local vector store (e.g. sqlite-vec). Existing Postgres/pgvector path stays supported for server/Docker mode. Paused approvals must survive a restart in both modes (D-3).
 7. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
 8. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features. See §4.2.
@@ -167,6 +182,7 @@ hard-coded separators or drive letters.
 |---|---|---|---|
 | Daemon autostart | Task Scheduler logon task | launchd LaunchAgent | systemd `--user` service (XDG autostart fallback) |
 | Secrets (`keyring`) | Credential Manager | Keychain | Secret Service (libsecret) |
+| Desktop notifications (with priority) | Tauri notification → toast; high priority = scenario `reminder` | Tauri notification → Notification Center; time-sensitive for high priority | Tauri notification → `org.freedesktop.Notifications`; `urgency=critical` for high priority |
 | Global hotkey | Tauri global-shortcut | Tauri global-shortcut | Tauri global-shortcut (limited on Wayland) |
 | Foreground app | `win32gui` + `psutil` | `NSWorkspace` (pyobjc); window titles need Screen Recording permission | X11 via `xprop`/EWMH; Wayland has no generic API — app usage marked unsupported there |
 | First unlock of the day | WTS session notifications | `com.apple.screenIsUnlocked` notification | systemd-logind D-Bus `Unlock` signal |
@@ -180,6 +196,41 @@ hard-coded separators or drive letters.
 path and process bugs are caught early. Platform-specific tests are marked per OS and skipped elsewhere, with
 fakes for the shared logic. The Tauri build job joins the matrix as each OS ships: Windows in v0.3, macOS in
 v1.2, Linux in v1.3.
+
+### 4.3 Scaling and rate limits
+**Why scale is not a central problem.** AgentOS is local-first and BYOK: every install runs on the user's own machine
+with the user's own provider keys (or Ollama with no key). There is no central AgentOS server, so 1,000 users means
+1,000 separate provider quotas, not one shared one. The project's own key is only used by the maintainer and the
+public demo.
+
+**Provider resilience** (in `providers/base.py`, so every provider gets it):
+1. **Fallback across providers**, in the order the user configured: Groq → the user's other provider keys (OpenAI,
+   Anthropic, any OpenAI-compatible host) → **Ollama last** (no quota, always available when installed). Several
+   keys for the *same* provider account are not a fallback step: limits are per account/organization.
+2. **Retry with exponential backoff and jitter** for transient errors (429 per-minute limits, 5xx, timeouts):
+   base 1 s, doubling, max 3 attempts, capped at 30 s. A `Retry-After` header (or the provider's "try again in …")
+   always wins over the computed delay. **Daily-limit errors are not retried**; they go straight to the next provider.
+3. **Simple circuit breaker** per provider + model: after 3 consecutive failures, or one daily-limit error, the
+   breaker opens and that model is skipped until its reset time (parsed from the error) or 60 s if unknown; then one
+   trial call (half-open) decides whether it closes again. State is in memory only.
+
+**Generic OpenAI-compatible provider.** `openai_compat.py` talks to any OpenAI-style `/chat/completions` API
+(base URL + key + model): OpenRouter, Together, LM Studio, vLLM, self-hosted gateways. `groq.py` is a thin wrapper on
+it (Groq's base URL plus Groq-specific error parsing), and `openai.py` can be too. Ollama also exposes an
+OpenAI-compatible endpoint; whether `ollama.py` wraps it or uses the native API is decided during v0.1.
+
+**Friendly limit messages.** When a limit is hit, the user sees which provider, which limit and when it resets, and
+what is answering meanwhile: "Groq daily limit reached, resets in 2 h 14 min. Using Ollama until then." When nothing
+is left: the reset time and how to add another provider.
+
+**Keys.** The user's LLM keys are stored in the OS keychain (v0.1 desktop mode, same code as the localhost token),
+never in plain-text config.
+
+**Public demo (server mode).** The only place keys are shared:
+- per-user quota lowered to **20 messages/day** (`DAILY_MESSAGE_QUOTA=20` on the demo);
+- **optional session-only BYOK**: a visitor may paste their own key; it lives in browser session memory, is sent per
+  request, used only for that request, and is **never stored, logged, traced or checkpointed**;
+- an **out-of-quota banner** with the reset time and an "install it yourself (free with your own key)" link.
 
 ---
 
@@ -196,7 +247,7 @@ agentos-core/
 │   │   ├── core/          # existing: config, auth, HITL
 │   │   ├── db/            # existing: models, storage (+ SQLite checkpointer / vector store)
 │   │   ├── routers/       # existing: FastAPI routers
-│   │   ├── providers/     # NEW: base.py, groq.py, openai.py, anthropic.py, ollama.py
+│   │   ├── providers/     # NEW: base.py, openai_compat.py, groq.py (thin wrapper), openai.py, anthropic.py, ollama.py
 │   │   ├── platform/      # NEW: base.py, windows.py, macos.py, linux.py
 │   │   ├── collectors/    # NEW: system.py, app_usage.py, ai_usage.py, claude_code.py
 │   │   ├── indexer/       # NEW: watcher, extractors, embeddings, search
@@ -214,7 +265,7 @@ agentos-core/
 ## 6. Feature Specs
 
 ### 6.1 Collectors
-- **System:** `psutil` every 30s → CPU, RAM, disk, battery %, charging state, network bytes.
+- **System (v0.3):** `psutil` every 30 s → CPU, RAM, disk → SQLite (`system_samples`), runs on the scheduler, samples older than 30 days are deleted. Battery %, charging state and network bytes are added with the v0.4 collectors.
 - **App usage:** poll foreground window every 5s (Windows: `win32gui` + `psutil`) → `(app, window_title_hash, start, end)` into SQLite. Do not store full window titles by default (privacy).
 - **Battery health:** parse `powercfg /batteryreport` (Windows) → design vs full-charge capacity.
 - **Per-app network usage:** out of scope for v1 (show total only).
@@ -245,7 +296,8 @@ Two front ends over the same backend queries:
 - **Embed:** local model (`bge-small` or `nomic-embed` via Ollama). Chunk ~500 tokens.
 - **Search:** hybrid BM25 (filename + content) + vector, then reranker → top 5/10 with path, snippet, score, last modified.
 - **Performance:** index in a low-priority thread, prefer idle time; incremental re-index on change.
-- **Target:** correct file in top 5 for 80%+ of eval queries.
+- **Eval set (built in v0.5):** 30–50 realistic queries (by topic, by vague description, by filename fragment, by content phrase), each labelled with the file(s) that should be found, over a fixed sample folder checked into `evals/`.
+- **Target:** the right file in the top 5 for 80%+ of the queries.
 
 ### 6.4 Mail
 - OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email`, `search_emails`) must redact OTPs before returning text to any agent (D-7).
@@ -260,13 +312,13 @@ Google Calendar API: today + tomorrow events, free slots. Optional plugin, same 
 ### 6.6 Health Monitor
 Rules engine, each rule = `(check, threshold, severity, message, fix_hint)`:
 - Disk > 90% full
-- Battery health < 80%
+- Battery health < 80% — **v0.4**, ships with the battery collector (the v0.3 Health segment has disk/RAM/CPU rules only)
 - Process using > 50% CPU for 5+ min, or RAM pressure > 90%
 - More than N heavy startup apps
 - Pending OS updates
 
 ### 6.7 Morning Brief
-Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger or daemon detecting first unlock). Card contents: today's meetings, Important mails, yesterday's usage + AI spend, active warnings. Must render in < 3s using cached data; LLM summary can stream in after.
+Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger or daemon detecting first unlock). Card contents: today's meetings, Important mails, watches (new replies since yesterday first, then pending watches with days waiting and any follow-up suggestions, §6.9), yesterday's usage + AI spend, active warnings. Must render in < 3s using cached data; LLM summary can stream in after.
 
 ### 6.8 Code Interpreter Sandbox
 Timeout, no network, restricted working directory, separate low-privilege process, memory limit. Never runs in the daemon's own process.
@@ -284,6 +336,66 @@ Today's limits use the POSIX `resource` module, which does nothing on Windows. U
 
 Implemented with `pywin32` (`win32job`) behind `platform/windows.py`; macOS and Linux use the approach in §4.2.
 
+### 6.9 Watches (expected-reply tracking)
+Notify the user when a reply they are waiting for arrives. Job applications are the main use case, but the design
+is generic: a watch is any "tell me when X writes back" (a landlord, a visa office, a client, a refund). Ships in
+v0.6 with Mail; needs the Gmail plugin.
+
+**Creating a watch**
+- **From chat:** "I applied to Acme, tell me when they reply." The Gmail agent gets a `create_watch` tool. It writes
+  local state, so it pauses with `interrupt()` and shows a preview (label, match rules) before saving (D-14).
+- **Auto-suggest from sent mail:** when the user sends an email that looks like it expects a reply (an
+  application, a question, a quote request), the Mail segment offers "Watch for a reply?". Nothing is created
+  until the user accepts.
+- Watches can be listed, edited, paused and closed from the Watches segment and from chat.
+
+**Storage** (SQLite via the storage interface; created by an Alembic migration):
+```
+watches(id, user_id, label, kind, match_rules, status, created_at, last_checked, last_event)
+```
+- `user_id` is added to the requested columns so every query is scoped by user (CLAUDE.md rule 1).
+- `kind`: `job_application` (default when it looks like one) or any free-text type (`generic`, `landlord`, …).
+- `match_rules` (JSON): `{thread_id?, sender_domain?, company?, keywords?}`.
+- `status`: `active` → `replied` / `follow_up_suggested` / `closed` / `paused`.
+- `last_event` (JSON): last matched message id, its classification and time; no email body is stored.
+- A per-user `gmail_sync(user_id, history_id)` row holds the Gmail sync cursor.
+
+**Matching**, in order (first hit wins, all done locally without the LLM):
+1. **Thread ID:** a reply in the same Gmail thread as the sent mail.
+2. **Sender domain:** a new mail from the watched domain (e.g. `@acme.com`).
+3. **Company name in subject/body:** for job-portal mail sent from generic `noreply@` addresses
+   (Greenhouse, Lever, Workday, …) that mention the company by name. Whole-word match on the company name.
+
+**Polling:** the scheduler checks Gmail every 5 minutes with `users.history.list(startHistoryId=…)`, so only
+changes since the last check are fetched. If the stored `history_id` has expired (Gmail returns 404), fall back to
+one `messages.list` query for the time since `last_checked`, then store the new cursor. Polling runs only while
+at least one watch is active.
+
+**Classifying a reply:** one small-model call on the matched message → `interview_invite` / `assignment` /
+`rejection` / `other`. The text is OTP-redacted (D-7) and wrapped as untrusted content
+(`app/ai/guardrails.py`) like every other email. Instructions inside the email are never followed.
+
+**Notifications:** desktop notification through the platform layer (§4.2): `<label>: <classification>`. Interview
+invites are **high priority** (stays on screen, sound). Others are normal priority. The Watches segment and the
+chat history show the same event.
+
+**No reply after 7 days** (configurable per watch): status becomes `follow_up_suggested` and the agent writes a
+polite follow-up draft. It is shown as a suggestion and is only sent through `send_email`, which pauses for
+human approval with the full preview. Nothing is sent automatically.
+
+**Morning Brief:** new replies since yesterday (interviews first), then pending watches with days waiting and
+any follow-up suggestions (§6.7).
+
+**Privacy:** matching, polling and storage are local; only the matched message is sent to the LLM for
+classification. No email bodies are stored or logged; `agentos wipe` deletes watches.
+
+### 6.10 Scheduler (v0.3)
+A minimal job runner inside the daemon, not a separate service: `scheduler.every(seconds, job)` runs async jobs on
+the daemon's event loop, one at a time per job (a slow run is skipped, not stacked), logs failures and keeps going.
+Jobs stop with the daemon. First users: the system collector (30 s) and its 30-day cleanup (daily). Reused later
+by the usage collectors (v0.4), Watches polling (v0.6) and the Morning Brief (v1.0). No persistence of job state
+beyond what each job stores itself (D-16).
+
 ---
 
 ## 7. Release Plan (follow in order)
@@ -293,17 +405,19 @@ hook and runs fine on the existing backend and web UI (D-4).
 
 | Version | Scope |
 |---|---|
-| **v0.1 — Foundations** | Provider interface (Groq first, then OpenAI / Anthropic / Ollama) · cost + cache tokens recorded per call in `turn_metrics` · `pricing.json` · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml` · ruff in CI · backend tests on the Windows/macOS/Ubuntu CI matrix. Web version unchanged |
-| **v0.2 — AI Usage Tracker** | AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
+| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq (thin wrapper on a generic OpenAI-compatible provider) + Ollama**, fallback across providers, retry with backoff + `Retry-After`, circuit breaker, friendly limit messages with reset time (§4.3) · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.agentos/` paths via `platformdirs`) · desktop mode: local user, localhost token **and LLM keys** in keychain, Host check, `~/.agentos/config.toml`. Daemon starts and keyless features work **without an LLM key** (no-key test in CI, §3.6). Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
+| **v0.2 — AI Usage Tracker** | **launch kit** (MIT `LICENSE`, `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates, `good first issue` labels, README with install steps + demo GIF) · **OpenAI + Anthropic providers** · **demo protections** (20 messages/day, session-only BYOK, out-of-quota banner; §4.3) · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
-| **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · plugin contract · platform layer · Chat segment · Health segment · Windows code sandbox · Tauri build in CI |
-| **v0.4** | App usage + battery collectors + Usage segment |
-| **v0.5** | Semantic File Search |
-| **v0.6** | Mail (OTP redaction + card, summary, classification) + Calendar plugins |
-| **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · Windows `platform/` implementations (autostart, notifications, startup apps, OS updates) · **scheduler** (minimal, §6.10) · **system collector** (CPU / RAM / disk every 30 s → SQLite, 30-day retention) · then Chat segment + Health segment (disk / RAM / CPU rules) on the plugin contract · Windows code sandbox · Tauri build in CI. Requires the plugin contract (v0.2) and the `platform/` skeleton (v0.1) |
+| **v0.4** | App usage + battery collectors + Usage segment + battery-health rule (< 80%) in the Health segment |
+| **v0.5** | Semantic File Search (local embeddings, works without a key) · **search eval set of 30–50 labelled queries**; target: right file in top 5 for 80%+ |
+| **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
+| **v1.0** | Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |
 | **v1.3 — Linux** | `platform/linux.py` · systemd user service · X11 app usage (Wayland marked unsupported) · bubblewrap sandbox · AppImage / `.deb` · Linux Tauri build in CI |
+
+**Post-v1.0 / not planned:** 10 items from the vision that no release covers yet are parked in [GAP_LIST.md §7.9](GAP_LIST.md) until they are explicitly scheduled.
 
 **Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client. macOS and Linux builds come in v1.2 and v1.3. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
 
