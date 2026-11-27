@@ -58,6 +58,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Semantic file search | ❌ | PDF extraction exists (`pypdf`) and can be reused | v0.5 |
 | Mail: OTP card, classification, summary | 🟡 | Gmail tools exist; no OTP redaction in the tools, no `GET /api/v1/mail/otp` endpoint (D-7), no classification | v0.6 |
 | Calendar: today/tomorrow, free slots | 🟡 | Availability tool exists | v0.6 |
+| Watches (expected-reply tracking, vision §6.9) | ❌ | Needs: `watches` + `gmail_sync` tables (Alembic), `create_watch` tool with `interrupt()` preview (D-14), auto-suggest from sent mail, local matcher (thread → domain → company name), 5-min `history.list` poller in the scheduler, reply classifier, desktop notifications via `platform/`, 7-day follow-up draft sent only via `send_email` approval, Morning Brief section. Reuses Gmail tools, guardrails and OTP redaction | v0.6 |
 | Morning Brief | ❌ | | v1.0 |
 | Installer, `agentos init`, signing, auto-update | ❌ | | v1.0 |
 | Optimizer layer + before/after report | 🟡 | Routing and trimming exist; caching, compression, output trimming, semantic cache missing | v1.1 |

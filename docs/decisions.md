@@ -84,3 +84,14 @@ become the baseline revision; the hand-written `ALTER TABLE` calls in `init_db()
 **Decision:** The v0.1 provider interface ships with Groq (today's provider) and Ollama (offline). OpenAI and
 Anthropic follow in v0.2.
 **Why:** Two providers, one cloud and one local, are enough to prove the interface; a smaller v0.1 ships sooner.
+
+## D-14 Watches: local matching, approval to create, approval to follow up (2026-11-27)
+**Decision:**
+- `create_watch` pauses with `interrupt()` and a preview before saving, like `remember_fact`.
+- Matching (thread ID → sender domain → company name) runs locally with no LLM; only a matched message is
+  sent to a small model for classification, OTP-redacted and wrapped as untrusted content.
+- The `watches` table gets a `user_id` column on top of the requested fields.
+- Follow-up drafts after 7 days are suggestions only and are sent through `send_email` approval.
+- Polling uses Gmail `history.list` with a per-user cursor, falling back to `messages.list` when the cursor expires.
+**Why:** CLAUDE.md rules 1 and 3 (scope by user; side effects need a preview), fewer tokens, and no email ever
+sent without the user seeing it.
