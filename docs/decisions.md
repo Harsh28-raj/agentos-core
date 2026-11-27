@@ -30,8 +30,11 @@ already done by other tools, so the waste detector is the differentiator and sho
 
 ## D-5 Localhost API checks the Host header (2026-11-27)
 **Decision:** In desktop mode the API rejects requests whose `Host` is not `127.0.0.1:<port>` or
-`localhost:<port>`, and CORS allows only the desktop app origin.
-**Why:** Defence against DNS rebinding from a malicious web page, on top of the token.
+`localhost:<port>`, and CORS allows only the desktop app origin. This check is **in addition to** the localhost
+auth token, never a replacement for it: every request must pass both, and a correct Host header without a valid
+token is still rejected.
+**Why:** Defence against DNS rebinding from a malicious web page. The token stops other local programs; the Host
+check stops browser pages that try to reach the API through a rebound domain.
 
 ## D-6 Claude Code log parser reads usage fields only (2026-11-27)
 **Decision:** The parser extracts model, token counts, timestamps, session id and project path. It never
@@ -40,8 +43,27 @@ stores prompts, responses or tool content.
 
 ## D-7 OTPs are redacted at the Gmail tool layer (2026-11-27)
 **Decision:** `read_email` / `search_emails` replace detected OTP codes with `[OTP hidden]` before the text
-reaches any model. The OTP card reads codes through a separate UI-only endpoint.
-**Why:** The existing Gmail agent sends email bodies to the LLM, so a segment-only rule would not hold.
+reaches any model. The OTP card gets codes from a separate non-LLM endpoint, `GET /api/v1/mail/otp`:
+- normal auth (token + Host check), scoped by `user.id`
+- not registered as a tool, so no agent can call it
+- returns only codes detected in the last 10 minutes, with `Cache-Control: no-store`
+- never writes codes to logs, episodic logs or metrics
+**Why:** The existing Gmail agent sends email bodies to the LLM, so a segment-only rule would not hold, and the
+UI still needs the real code.
 
-## D-8 Optimizer release is v1.1, not v0.6 (2026-11-27)
-**Decision:** Renamed to avoid a version number lower than v1.0 shipping after it.
+## D-8 Release numbering after v1.0 (2026-11-27)
+**Decision:** v1.1 = optimizer layer (was "v0.6 after v1.0"), v1.2 = macOS, v1.3 = Linux.
+**Why:** Version numbers should only go up. Platforms come after the optimizer so the Windows product is
+complete first.
+
+## D-9 Cross-platform from day one, shipped one OS at a time (2026-11-27)
+**Decision:** All OS calls go through the `platform/` interface from the first OS feature, paths use
+`pathlib`/`platformdirs`, and the backend test job runs on Windows, macOS and Ubuntu from v0.1. Only Windows
+implementations ship before v1.2.
+**Why:** Keeps the macOS and Linux ports as additions instead of rewrites, and catches path/process bugs early.
+
+## D-10 Windows sandbox uses Job Objects (2026-11-27)
+**Decision:** The Windows code interpreter runs in a Job Object (memory, CPU time/rate, process count,
+kill-on-close) inside an AppContainer with no network capability, via `pywin32` in `platform/windows.py`.
+**Why:** Python's `resource` module doesn't exist on Windows, so today's limits do nothing there. Job Objects are
+the native Windows way to enforce them.

@@ -65,7 +65,7 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - Claude Code / other tool logs: read usage fields only, never prompts, responses or code (D-6)
 - Sandboxed code execution
 - Tool outputs (emails, web pages, files) treated as untrusted data, never as instructions (prompt-injection defense — already built)
-- Localhost API: token **and** Host-header check, against DNS rebinding (D-5)
+- Localhost API: the token is always required; a Host-header check is added on top of it against DNS rebinding, never instead of it (D-5)
 - **No telemetry.** Nothing is sent to the AgentOS project unless the user opts in
 - **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `agentos wipe` deletes `~/.agentos/` and keychain entries
 
@@ -76,7 +76,7 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
 - BYOK (Groq / OpenAI / Anthropic) or fully offline via Ollama
 - Plugin system so the community can add segments
-- Windows first, macOS/Linux later
+- Windows first (v0.1–v1.1), then macOS (v1.2) and Linux (v1.3) — see §4.2
 - MIT license
 
 ### 3.5 Token Optimization (track → find waste → optimize)
@@ -144,14 +144,42 @@ agreed threshold.
 
 ### 4.1 Architecture Decisions (must follow)
 1. **Daemon and UI are separate processes.** Collectors and indexer keep running when the UI is closed. Daemon auto-starts on OS login; UI opens on hotkey. The existing `backend/` *is* the daemon (D-2).
-2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`. The API also rejects any `Host` other than `localhost`/`127.0.0.1` (D-5).
+2. **Localhost API requires an auth token.** Generate a random token at install, store it in the OS keychain; UI sends it on every request. No other local app may call tools like `send_email`. In addition to the token (not instead of it), the API rejects any `Host` other than `localhost`/`127.0.0.1` (D-5).
 3. **One identity model, two modes.** Server mode: multi-user JWT (as today). Desktop mode: the local token resolves to one fixed local user. Everything still goes through `get_current_user` and is scoped by `user.id` (D-1).
 4. **Secrets live in the OS keychain** (`keyring`), never plaintext in config.
 5. **LLM Provider interface.** One abstract class; each provider is one file. Adding a provider = adding one file. Model fallback and token/cost reporting live in the base class.
 6. **Storage behind an interface.** Default for desktop installs: SQLite tables + async SQLite LangGraph checkpointer + local vector store (e.g. sqlite-vec). Existing Postgres/pgvector path stays supported for server/Docker mode. Paused approvals must survive a restart in both modes (D-3).
 7. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
-8. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features.
+8. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features. See §4.2.
 9. **Config** at `~/.agentos/config.toml` in desktop mode (env vars still override, and stay the only source in server mode); data at `~/.agentos/data/`.
+
+### 4.2 Cross-platform
+Windows ships first; macOS follows in v1.2 and Linux in v1.3 (D-9). The code is written for all three from day one
+so the ports are additions, not rewrites.
+
+**`platform/` layer.** `platform/base.py` defines one abstract `Platform` class; `windows.py`, `macos.py` and
+`linux.py` implement it, and `platform/__init__.py` picks one from `sys.platform`. Features only call the
+interface. A method that an OS doesn't support yet returns an explicit "unsupported" result, and the segment
+shows "not available on this OS" instead of crashing. Paths always come from `pathlib` / `platformdirs`, never
+hard-coded separators or drive letters.
+
+| Capability | Windows (v0.3+) | macOS (v1.2) | Linux (v1.3) |
+|---|---|---|---|
+| Daemon autostart | Task Scheduler logon task | launchd LaunchAgent | systemd `--user` service (XDG autostart fallback) |
+| Secrets (`keyring`) | Credential Manager | Keychain | Secret Service (libsecret) |
+| Global hotkey | Tauri global-shortcut | Tauri global-shortcut | Tauri global-shortcut (limited on Wayland) |
+| Foreground app | `win32gui` + `psutil` | `NSWorkspace` (pyobjc); window titles need Screen Recording permission | X11 via `xprop`/EWMH; Wayland has no generic API — app usage marked unsupported there |
+| First unlock of the day | WTS session notifications | `com.apple.screenIsUnlocked` notification | systemd-logind D-Bus `Unlock` signal |
+| Battery health | `powercfg /batteryreport` | `ioreg -rn AppleSmartBattery` | `/sys/class/power_supply/BAT*/` |
+| Startup apps | Run registry keys + Startup folder + scheduled tasks | LaunchAgents + Login Items | `~/.config/autostart` + systemd user units |
+| Pending OS updates | Windows Update (PowerShell/COM) | `softwareupdate -l` | PackageKit (distro-agnostic) |
+| Code sandbox | Job Objects + AppContainer (§6.8) | `resource` limits + `sandbox-exec` profile | `resource` limits + bubblewrap (namespaces, no network) |
+| Installer | `install.ps1` + signed MSI/NSIS | `install.sh` + signed, notarized `.dmg` | `install.sh` + AppImage / `.deb` |
+
+**CI matrix.** The backend test job runs on `windows-latest`, `macos-latest` and `ubuntu-latest` from v0.1, so
+path and process bugs are caught early. Platform-specific tests are marked per OS and skipped elsewhere, with
+fakes for the shared logic. The Tauri build job joins the matrix as each OS ships: Windows in v0.3, macOS in
+v1.2, Linux in v1.3.
 
 ---
 
@@ -206,6 +234,11 @@ Sources (in priority order):
 Pricing in `pricing.json` (model → $ per 1M input/output/cache tokens), community-updatable.
 Features: day/week/month totals, breakdown by source/model/project, cache savings, budget alerts (e.g. 80% of weekly budget), linear forecast to end of week.
 
+Two front ends over the same backend queries:
+- **Web UI:** the existing Insights page.
+- **CLI:** `agentos usage` prints the same numbers in the terminal, e.g. `agentos usage --period week --by model`,
+  with `--json` for scripts. It reads the local SQLite store directly, so it works without the server or UI running.
+
 ### 6.3 Semantic File Search
 - **Watch:** user-selected folders (default: Documents, Desktop, Downloads) via `watchdog`.
 - **Extract:** PDF, DOCX, PPTX, TXT, MD, code files. Skip files > 20MB and excluded patterns.
@@ -216,6 +249,7 @@ Features: day/week/month totals, breakdown by source/model/project, cache saving
 
 ### 6.4 Mail
 - OTP detection: regex (4–8 digit codes) + sender/subject patterns. OTP shown **only in UI**, never in LLM context, auto-hidden after 10 min. The existing Gmail tools (`read_email`, `search_emails`) must redact OTPs before returning text to any agent (D-7).
+- OTP endpoint: `GET /api/v1/mail/otp` serves detected codes **directly to the UI card**, with no LLM in the path. It is not exposed as a tool to any agent, requires the same auth, only returns codes from the last 10 minutes, sends `Cache-Control: no-store`, and never logs codes.
 - Classification: use Gmail's own categories first; LLM only decides Important vs FYI (saves tokens).
 - Past-day summary: batched LLM summary of Important mails.
 - Gmail is an **optional plugin**. Users supply their own Google Cloud OAuth client (`docs/gmail-setup.md` with step-by-step guide).
@@ -236,7 +270,19 @@ Triggered on first login/unlock of the day (Windows Task Scheduler logon trigger
 
 ### 6.8 Code Interpreter Sandbox
 Timeout, no network, restricted working directory, separate low-privilege process, memory limit. Never runs in the daemon's own process.
-Today's limits use the POSIX `resource` module, which does nothing on Windows. The Windows sandbox needs a Job Object (memory/CPU/process limits), a restricted token or AppContainer, and blocked network access. Until it exists, the code interpreter stays **off** in desktop mode.
+Today's limits use the POSIX `resource` module, which does nothing on Windows. Until the Windows sandbox below exists, the code interpreter stays **off** in desktop mode.
+
+**Windows sandbox plan (v0.3):**
+1. **Job Objects for memory and CPU limits.** Start the interpreter suspended, assign it to a Job Object, then resume it. The job sets:
+   - `JOB_OBJECT_LIMIT_PROCESS_MEMORY` / `JOB_OBJECT_LIMIT_JOB_MEMORY`: memory cap (512MB, same as today's POSIX limit)
+   - CPU: `JOB_OBJECT_LIMIT_JOB_TIME` for total CPU time, plus `JOB_OBJECT_CPU_RATE_CONTROL` to cap CPU share
+   - `JOB_OBJECT_LIMIT_ACTIVE_PROCESS`: process count cap (no fork bombs)
+   - `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`: every child dies when the daemon closes the job, including on timeout
+2. **No network, no filesystem outside the work dir:** run inside an AppContainer with no capabilities (no `internetClient`), with access granted only to a fresh per-run working directory.
+3. **Low privilege:** AppContainer token; clean environment as today.
+4. **Tests:** memory bomb, CPU loop, fork bomb, network call and reading a file outside the work dir must each fail cleanly on the Windows CI runner.
+
+Implemented with `pywin32` (`win32job`) behind `platform/windows.py`; macOS and Linux use the approach in §4.2.
 
 ---
 
@@ -247,8 +293,8 @@ hook and runs fine on the existing backend and web UI (D-4).
 
 | Version | Scope |
 |---|---|
-| **v0.1 — Foundations** | Provider interface (Groq first, then OpenAI / Anthropic / Ollama) · cost + cache tokens recorded per call in `turn_metrics` · `pricing.json` · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml` · ruff in CI. Web version unchanged |
-| **v0.2 — AI Usage Tracker** | AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page. **Open-source launch hook** |
+| **v0.1 — Foundations** | Provider interface (Groq first, then OpenAI / Anthropic / Ollama) · cost + cache tokens recorded per call in `turn_metrics` · `pricing.json` · SQLite checkpointer + local vector store (approvals survive restart) · desktop mode: local user, localhost token in keychain, Host check, `~/.agentos/config.toml` · ruff in CI · backend tests on the Windows/macOS/Ubuntu CI matrix. Web version unchanged |
+| **v0.2 — AI Usage Tracker** | AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
 | **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · plugin contract · platform layer · Chat segment · Health segment · Windows code sandbox · Tauri build in CI |
 | **v0.4** | App usage + battery collectors + Usage segment |
@@ -256,8 +302,10 @@ hook and runs fine on the existing backend and web UI (D-4).
 | **v0.6** | Mail (OTP redaction + card, summary, classification) + Calendar plugins |
 | **v1.0** | Morning Brief · one-command + signed installer · auto-update · uninstall/`agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
+| **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |
+| **v1.3 — Linux** | `platform/linux.py` · systemd user service · X11 app usage (Wayland marked unsupported) · bubblewrap sandbox · AppImage / `.deb` · Linux Tauri build in CI |
 
-**Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client, macOS/Linux builds. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
+**Out of scope until after v1.0:** per-app network usage, temperature monitoring, voice mode, browser agent, MCP client. macOS and Linux builds come in v1.2 and v1.3. (The existing multi-user server mode stays as it is; no new multi-tenant features.)
 
 ---
 
@@ -265,7 +313,7 @@ hook and runs fine on the existing backend and web UI (D-4).
 - GitHub Projects board: Backlog → This Week → In Progress → Done
 - One issue per feature, one branch per issue, PR into `main`
 - Conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`)
-- CI on every PR: `pytest`, frontend check, Docker build, evals (all exist today); `ruff` (v0.1) and Tauri build (v0.3) to be added
+- CI on every PR: `pytest`, frontend check, Docker build, evals (all exist today); to be added: `ruff` and the Windows/macOS/Ubuntu backend test matrix (v0.1), Tauri build per OS as each ships (Windows v0.3, macOS v1.2, Linux v1.3) — see §4.2
 - **Definition of Done:** code + tests + docs updated + used it personally for a day
 
 ---

@@ -42,22 +42,25 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Multi-agent supervisor, streaming, HITL | ✅ | Keep API contracts stable | — |
 | Model routing (small router model) | ✅ | `get_router_llm()` already separate from the worker model | — |
 | History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
-| Per-turn cost + cache tokens | ❌ | Needed by the tracker | v0.1 |
+| Per-turn cost + cache tokens | ❌ | Needed by the tracker. **First check the old team repo** (see §5) for earlier token/cost tracking code to reuse | v0.1 |
 | `pricing.json` | ❌ | | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
 | AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
+| `agentos usage` CLI command | ❌ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
 | Waste detector | ❌ | | v0.2.x |
 | Baseline cost-per-task eval report | ❌ | Eval suite exists; add cost/tokens per task to its output | v0.2.x |
 | Desktop shell (Tauri, hotkey, donut) | ❌ | | v0.3 |
 | Health segment | ❌ | | v0.3 |
-| Windows code sandbox | ❌ | Needs Job Objects + no network; keep the interpreter off on desktop until done | v0.3 |
+| Windows code sandbox | ❌ | Job Objects for memory/CPU/process limits + AppContainer with no network (D-10); keep the interpreter off on desktop until done | v0.3 |
 | App usage + battery collectors | ❌ | | v0.4 |
 | Semantic file search | ❌ | PDF extraction exists (`pypdf`) and can be reused | v0.5 |
-| Mail: OTP card, classification, summary | 🟡 | Gmail tools exist; no OTP redaction (D-7), no classification | v0.6 |
+| Mail: OTP card, classification, summary | 🟡 | Gmail tools exist; no OTP redaction in the tools, no `GET /api/v1/mail/otp` endpoint (D-7), no classification | v0.6 |
 | Calendar: today/tomorrow, free slots | 🟡 | Availability tool exists | v0.6 |
 | Morning Brief | ❌ | | v1.0 |
 | Installer, `agentos init`, signing, auto-update | ❌ | | v1.0 |
 | Optimizer layer + before/after report | 🟡 | Routing and trimming exist; caching, compression, output trimming, semantic cache missing | v1.1 |
+| macOS support | ❌ | `platform/macos.py`, launchd, notarized `.dmg` (vision §4.2) | v1.2 |
+| Linux support | ❌ | `platform/linux.py`, systemd user service, AppImage/`.deb` (vision §4.2) | v1.3 |
 
 ## 4. Engineering process (vision §8)
 
@@ -67,5 +70,12 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | CI: frontend check + Docker build | ✅ | `ci.yml` |
 | CI: evals | ✅ | `evals.yml` |
 | CI: ruff | ❌ | Not in `requirements-dev.txt` or CI |
-| CI: Tauri build | ❌ | Add with v0.3 |
+| CI: OS matrix (windows / macos / ubuntu) | ❌ | Backend tests on all three from v0.1 (D-9) |
+| CI: Tauri build | ❌ | Windows in v0.3, macOS in v1.2, Linux in v1.3 |
 | `docs/decisions.md` | ✅ | Created with this audit |
+
+## 5. Code to reuse from the old team repo
+
+| Task | Status | Release |
+|---|---|---|
+| Check the old team repo `sarthakkaushik927/AgentOS` (branch `backend-dev`) for the earlier token/cost tracking code (per-call token counts, cost calculation, pricing data). Reuse it in the v0.1 provider layer if it fits the current models and tests; otherwise note in [decisions.md](decisions.md) why it wasn't used. | ❌ Not checked yet | v0.1 |
