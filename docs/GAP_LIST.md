@@ -186,7 +186,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Windows first, macOS v1.2, Linux v1.3 | 3.4, 4.2 | v0.1–v1.3 | 🟡 | D-9 |
 | MIT license | 3.4 | v0.2 | ✅ | `LICENSE` (D-20) |
 | Launch kit: `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates | 3.4 | v0.2 | ✅ | D-20. Turn on private vulnerability reporting when the repo goes public (SECURITY.md points to it) |
-| Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ❌ | needs starter issues filed on GitHub |
+| Launch kit: `good first issue` labels on starter issues | 3.4 | v0.2 | ✅ | #21–#25 |
 | Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | 🟡 | install steps, license and contributing links ✅; demo GIF needs recording; demo video stays in v1.0 |
 | Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | 🟡 | no-key CI test ✅ (`tests/test_no_key.py`): app starts, keyless endpoints work, chat 503; extend per release as keyless segments ship (D-21) |
 | Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
@@ -305,7 +305,7 @@ estimate turns out wrong.
 | v0.1 | `platform/` skeleton + desktop mode (keychain, Host check, `config.toml`) | M | 2–3 days |
 | v0.1 | No-key CI test | S | 0.5 day |
 | | **v0.1 total** | | **~12–17 days** |
-| **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days · files ✅; labels + GIF left (~0.5 day) |
+| **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days · files and starter issues ✅; demo GIF left |
 | v0.2 | Plugin contract | M | 2–3 days |
 | v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
 | v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days |
