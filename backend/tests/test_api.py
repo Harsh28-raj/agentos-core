@@ -74,7 +74,8 @@ def test_supervisor_chains_agents_with_hop_limit(client, llms, make_user, monkey
     # A confused router keeps picking workers: the hop cap (3) must stop it
     router_llm.script += [route("research_agent"), route("coder_agent"), route("research_agent")]
     worker_llm.script += ["step 1", "step 2", "step 3"]
-    res = client.post("/api/v1/chat", json={"message": "do many things", "thread_id": "t1"}, headers=user["headers"]).json()
+    res = client.post("/api/v1/chat", json={"message": "check the weather, then do the maths, then also look it up",
+                                            "thread_id": "t1"}, headers=user["headers"]).json()
     assert res["reply"] == "step 3"
     assert router_llm.script == [] and worker_llm.script == []
 

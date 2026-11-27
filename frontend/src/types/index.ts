@@ -76,6 +76,22 @@ export interface Usage {
   resets_in_seconds: number
 }
 
+export interface Metrics {
+  days: { date: string; turns: number; tokens: number; avg_latency_ms: number | null }[]
+  totals: {
+    turns?: number
+    tokens?: number
+    avg_latency_ms?: number | null
+    p95_latency_ms?: number | null
+    approvals_requested?: number
+    errors?: number
+    fallback_turns?: number
+    tool_calls?: number
+  }
+  top_tools: { tool: string; count: number }[]
+  langsmith: boolean
+}
+
 export interface ToolInfo {
   name: string
   status: 'ONLINE' | 'OFFLINE'

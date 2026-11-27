@@ -783,3 +783,50 @@ def test_83_fallback_chain_is_built_from_config(monkeypatch):
     monkeypatch.setattr(config, "GROQ_FALLBACK_MODELS", [])
     primary, fallbacks = llm.chat_models()
     assert fallbacks == [] and primary.max_retries == 5
+
+
+# ------------------------------------------------------------ #84 observability
+
+def test_84_turns_are_measured_and_reported(client, llms, make_user, calendar):
+    router_llm, worker_llm = llms
+    alice, bob = make_user(), make_user()
+    router_llm.script += [route("research_agent"), route("FINISH")]
+    worker_llm.script += ["hello!"]
+    chat(client, alice, "hi")
+    pause_on_calendar(client, llms, alice, thread="t2")  # a turn that pauses for approval
+
+    def ready():
+        m = client.get("/api/v1/system/metrics?days=7", headers=alice["headers"]).json()
+        return m if m["totals"].get("turns") == 2 else None
+    m = eventually(ready)
+    assert m and m["totals"]["approvals_requested"] == 1 and m["totals"]["avg_latency_ms"] is not None
+    assert len(m["days"]) == 7 and m["days"][-1]["turns"] == 2
+    assert any(t["tool"] == "create_calendar_event" for t in m["top_tools"])
+    # Strictly per user
+    assert client.get("/api/v1/system/metrics", headers=bob["headers"]).json()["totals"]["turns"] == 0
+
+
+def test_84_runs_are_tagged_for_tracing():
+    from app.core.deps import CurrentUser
+    from app.routers.chat import graph_config
+    cfg = graph_config(CurrentUser(id="7", email="a@b.c"), "t1")
+    assert cfg["metadata"] == {"user_id": "7", "thread_id": "t1"} and "agentos" in cfg["tags"]
+
+
+# ------------------------------------------------------------ #85 no extra worker after a complete answer
+
+def test_85_second_worker_only_for_multi_step_requests(client, llms, make_user):
+    router_llm, worker_llm = llms
+    user = make_user()
+    # The router wants a second worker, but the request was a single step: finish after the first answer
+    router_llm.script += [route("gmail_agent"), route("research_agent")]
+    worker_llm.script += ["You have 2 emails from your boss."]
+    assert chat(client, user, "Do I have any emails from my boss?").json()["reply"] == "You have 2 emails from your boss."
+    assert router_llm.script == [] and worker_llm.script == []  # research_agent never ran
+
+
+def test_85_multi_step_wording():
+    from app.ai.agents.supervisor import asks_for_more_than_one_step as multi
+    assert multi("Check my calendar, then email Rahul") and multi("Am I free at 4pm? If so, invite Rahul")
+    assert multi("What's the weather in Paris and send it to priya@example.com")
+    assert not multi("Do I have any emails from my boss?") and not multi("What's the weather in Paris, and what is 25*4?")

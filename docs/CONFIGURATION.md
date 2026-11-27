@@ -28,6 +28,9 @@ Template: `backend/.env.example`.
 | `MAX_AGENT_HOPS` | `3` | | Max worker runs per user message |
 | `RECURSION_LIMIT` | `25` | | LangGraph recursion limit per run |
 | `MAX_UPLOAD_MB` | `10` | | Upload size limit |
+| `LANGSMITH_TRACING` | `false` | | Send a full trace of every run (router, agents, tools, tokens, timing) to LangSmith. Traces contain message, email and document text |
+| `LANGSMITH_API_KEY` | — | for tracing | Key from smith.langchain.com |
+| `LANGSMITH_PROJECT` | `agentos` | | LangSmith project name. Runs are tagged `agentos` with `user_id` / `thread_id` metadata |
 | `RATE_LIMIT_CHAT_PER_MINUTE` | `20` | | Per user: `/chat`, `/chat/stream`, `/chat/approve`. `0` disables |
 | `RATE_LIMIT_UPLOAD_PER_MINUTE` | `5` | | Per user: `/upload`. `0` disables |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | | Per client IP: `/auth/login`, `/auth/register` (brute-force guard). `0` disables |

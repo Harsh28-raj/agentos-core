@@ -28,6 +28,7 @@
   --color-warning: rgb(var(--warning));
   --color-danger: rgb(var(--danger));
   --color-info: rgb(var(--info));
+  --color-chart-1: rgb(var(--chart-1));
 
   --animate-typing: typing 1.2s ease-in-out infinite;
   --animate-fade-up: fade-up 0.35s ease-out both;
@@ -48,6 +49,7 @@
   --warning: 180 83 9;        /* #B45309 */
   --danger: 220 38 38;        /* #DC2626 */
   --info: 37 99 235;          /* #2563EB */
+  --chart-1: 21 128 61;       /* #15803D — validated (dataviz) on white */
   color-scheme: light;
 }
 
@@ -66,6 +68,7 @@
   --warning: 251 191 36;      /* #FBBF24 */
   --danger: 248 113 113;      /* #F87171 */
   --info: 96 165 250;         /* #60A5FA */
+  --chart-1: 22 163 74;       /* #16A34A — validated (dataviz) on #111827 */
   color-scheme: dark;
 }
 

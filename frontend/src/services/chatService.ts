@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../env'
 import { ApiError, apiClient, authHeaders, errorMessage, notifyUnauthorized } from './apiClient'
-import type { ApprovalAction, ChatReply, HistoryResponse, LogEntry, StreamEvent, SystemStatus, ThreadSummary, Usage } from '../types'
+import type { ApprovalAction, ChatReply, HistoryResponse, LogEntry, StreamEvent, Metrics, SystemStatus, ThreadSummary, Usage } from '../types'
 
 export const chatService = {
   threads: () => apiClient.get<{ threads: ThreadSummary[] }>('/chat/threads'),
@@ -25,6 +25,7 @@ export const chatService = {
   logs: (threadId: string) => apiClient.get<{ logs: LogEntry[] }>(`/logs/${threadId}`),
   systemStatus: () => apiClient.get<SystemStatus>('/system/status'),
   usage: () => apiClient.get<Usage>('/system/usage'),
+  metrics: (days: number) => apiClient.get<Metrics>(`/system/metrics?days=${days}`),
   googleStatus: () => apiClient.get<{ configured: boolean; connected: boolean }>('/integrations/google/status'),
   googleAuthorize: () => apiClient.post<{ url: string }>('/integrations/google/authorize'),
   googleComplete: (code: string, state: string) =>

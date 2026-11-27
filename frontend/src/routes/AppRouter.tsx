@@ -5,6 +5,7 @@ import { AppShell } from '../layouts/AppShell'
 import LoginPage from '../pages/LoginPage'
 import RegisterPage from '../pages/RegisterPage'
 import DashboardPage from '../pages/DashboardPage'
+import InsightsPage from '../pages/InsightsPage'
 import LandingPage from '../pages/LandingPage'
 
 export function AppRouter() {
@@ -21,6 +22,7 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/insights" element={<InsightsPage />} />
           </Route>
         </Route>
 

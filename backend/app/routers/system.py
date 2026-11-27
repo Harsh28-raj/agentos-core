@@ -1,5 +1,8 @@
 """Real tool/integration status for the dashboard (replaces the hardcoded 'ONLINE' list)."""
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import func, select
 from fastapi.concurrency import run_in_threadpool
 
 from app.ai.tools.google_auth import is_connected
@@ -7,6 +10,7 @@ from app.core import config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.ratelimit import usage_today
 from app.db import postgres
+from app.db.models import EpisodicLog, TurnMetric
 from app.db.vector_store import memory_status
 from app.routers.integrations import oauth_configured
 
@@ -21,6 +25,63 @@ def _tool(name: str, ok: bool, detail: str) -> dict:
 async def usage(user: CurrentUser = Depends(get_current_user)):
     """Today's message count against the daily quota, and model tokens used."""
     return await usage_today(user.id)
+
+
+@router.get("/metrics")
+async def metrics(days: int = 7, user: CurrentUser = Depends(get_current_user)):
+    """The caller's assistant activity for the Insights page: turns, latency, tokens, tools, outcomes."""
+    days = max(1, min(days, 90))
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    since = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    buckets = {(since + timedelta(days=i)).strftime("%Y-%m-%d"): {"turns": 0, "tokens": 0, "latency": []} for i in range(days)}
+    empty = {"days": [], "totals": {}, "top_tools": [], "langsmith": config.LANGSMITH_TRACING}
+    if not postgres.AsyncSessionLocal:
+        return empty
+    async with postgres.AsyncSessionLocal() as session:
+        turns = (await session.execute(
+            select(TurnMetric).where(TurnMetric.user_id == user.id, TurnMetric.created_at >= since)
+        )).scalars().all()
+        tool_rows = (await session.execute(
+            select(EpisodicLog.tool_name, func.count())
+            .where(EpisodicLog.thread_id.startswith(f"agentos_new:{user.id}_", autoescape=True),
+                   EpisodicLog.status == "started", EpisodicLog.created_at >= since)
+            .group_by(EpisodicLog.tool_name).order_by(func.count().desc()).limit(6)
+        )).all()
+
+    latencies = []
+    primary = {config.GROQ_MODEL, config.GROQ_VISION_MODEL}
+    for t in turns:
+        day = buckets.get(t.created_at.strftime("%Y-%m-%d"))
+        tokens = (t.input_tokens or 0) + (t.output_tokens or 0)
+        if day is not None:
+            day["turns"] += 1
+            day["tokens"] += tokens
+            if t.status != "error" and t.latency_ms:
+                day["latency"].append(t.latency_ms)
+        if t.status != "error" and t.latency_ms:
+            latencies.append(t.latency_ms)
+    latencies.sort()
+
+    def pct(values, q):
+        return round(values[min(len(values) - 1, int(q * len(values)))]) if values else None
+
+    return {
+        "days": [{"date": d, "turns": b["turns"], "tokens": b["tokens"],
+                  "avg_latency_ms": round(sum(b["latency"]) / len(b["latency"])) if b["latency"] else None}
+                 for d, b in buckets.items()],
+        "totals": {
+            "turns": len(turns),
+            "tokens": sum((t.input_tokens or 0) + (t.output_tokens or 0) for t in turns),
+            "avg_latency_ms": round(sum(latencies) / len(latencies)) if latencies else None,
+            "p95_latency_ms": pct(latencies, 0.95),
+            "approvals_requested": sum(t.status == "paused" for t in turns),
+            "errors": sum(t.status == "error" for t in turns),
+            "fallback_turns": sum(bool(t.models) and any(m not in primary for m in t.models.split(",")) for t in turns),
+            "tool_calls": sum(t.tools or 0 for t in turns),
+        },
+        "top_tools": [{"tool": name, "count": n} for name, n in tool_rows if name and not name.startswith("HITL_")],
+        "langsmith": config.LANGSMITH_TRACING,
+    }
 
 
 @router.get("/status")

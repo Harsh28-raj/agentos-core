@@ -13,6 +13,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 import weakref
 from contextlib import asynccontextmanager
 from typing import Any, Literal
@@ -28,7 +29,7 @@ from app.ai.agents.supervisor import MEMBERS
 from app.core import config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
-from app.core.ratelimit import count_message, limit_chat, record_tokens
+from app.core.ratelimit import count_message, limit_chat, record_turn
 from app.db.models import ChatThread, EpisodicLog, _utcnow
 from app.db.postgres import AsyncSessionLocal, log_episodic_event
 
@@ -99,7 +100,17 @@ def graph_config(user: CurrentUser, thread_id: str) -> dict:
     return {
         "configurable": {"thread_id": session_key(user, thread_id), "user_id": user.id},
         "recursion_limit": config.RECURSION_LIMIT,
+        # Shown on every trace in LangSmith (when enabled) so runs can be filtered by user/thread
+        "run_name": "agentos-turn",
+        "tags": ["agentos"],
+        "metadata": {"user_id": user.id, "thread_id": thread_id},
     }
+
+
+def _key_parts(key: str) -> tuple[str, str]:
+    """agentos_new:<user_id>_<thread_id> -> (user_id, thread_id). User ids are numeric."""
+    user_id, _, thread_id = key.split(":", 1)[-1].partition("_")
+    return user_id, thread_id
 
 
 def get_graph(request: Request):
@@ -294,6 +305,7 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
     so /chat, /chat/approve and /chat/stream all leave the same trail. The final event is
     either {"type": "hitl_pause", ...} or {"type": "done", ...}."""
     input_tokens = output_tokens = 0
+    started_at, tools_used = time.monotonic(), 0
     last_route = None
     open_tools: dict[str, str] = {}  # run_id -> tool name, for tools that started but did not finish
     gates: dict[str, TokenGate] = {}
@@ -309,6 +321,7 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
         elif kind == "on_chain_start" and name == "supervisor" and node == name:
             last_route = None
         elif kind == "on_tool_start":
+            tools_used += 1
             tool_input = event.get("data", {}).get("input", {})
             open_tools[run_id] = name
             _log_in_background(thread_id=key, run_id=event.get("run_id", "unknown"), status="started",
@@ -342,10 +355,11 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
                 if text:
                     yield {"type": "token", "content": text}
 
-    # Model tokens of this run count towards the user's daily usage (key: agentos_new:<uid>_<thread>)
-    _spawn(record_tokens(key.split(":", 1)[-1].split("_", 1)[0], input_tokens + output_tokens))
-
     interrupts = await pending_interrupts(graph, cfg)
+    # One metrics row per turn (Insights page); its tokens also count towards today's usage
+    user_id, thread_id = _key_parts(key)
+    _spawn(record_turn(user_id, thread_id, "paused" if interrupts else "done", (time.monotonic() - started_at) * 1000,
+                       input_tokens, output_tokens, tools_used, models))
     if interrupts:
         # A tool paused by interrupt() never emits on_tool_end; it is re-run on resume
         for open_run_id, tool_name in open_tools.items():
@@ -420,6 +434,7 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_
         raise HTTPException(status_code=409, detail=BUSY_DETAIL)
     except Exception as e:
         logger.exception("Chat error")
+        _spawn(record_turn(user.id, request.thread_id, "error"))
         return {"reply": friendly_error(e), "error": True}
 
 
@@ -507,6 +522,7 @@ async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends
             await queue.put({"type": "error", "content": BUSY_DETAIL})
         except Exception as e:
             logger.exception("Stream error")
+            _spawn(record_turn(user.id, request.thread_id, "error"))
             await queue.put({"type": "error", "content": friendly_error(e)})
         finally:
             await queue.put(None)

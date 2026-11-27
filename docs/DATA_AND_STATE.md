@@ -7,6 +7,7 @@
 | Users | Postgres `users` | `id` (int), `email` unique |
 | Conversation + paused approvals | LangGraph checkpointer (Postgres tables created by `AsyncPostgresSaver.setup()`) | thread key `agentos_new:<user_id>_<thread_id>` |
 | Audit trail (tool calls, approvals) | Postgres `episodic_logs` | `thread_id` column = the same thread key |
+| Per-turn metrics (Insights) | Postgres `turn_metrics` (latency_ms, input/output tokens, tools, models, status done/paused/error) | `user_id` (idx), `created_at` (idx) |
 | Daily usage (quota, tokens) | Postgres `usage_daily` (messages, tokens) | `(user_id, day)` unique, day = UTC date |
 | Conversation list (sidebar) | Postgres `chat_threads` (title, created_at, updated_at) | `(user_id, thread_id)` unique |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |

@@ -68,6 +68,22 @@ class UsageDaily(Base):
     tokens = Column(Integer, nullable=False, default=0)
 
 
+class TurnMetric(Base):
+    """One row per chat turn: latency, tokens, models and outcome, for the Insights page."""
+    __tablename__ = "turn_metrics"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    thread_id = Column(String, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, index=True)
+    latency_ms = Column(Float, nullable=False, default=0)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    tools = Column(Integer, nullable=False, default=0)
+    models = Column(String, nullable=True)  # comma separated: shows when a fallback answered
+    status = Column(String, nullable=False)  # done | paused | error
+
+
 class User(Base):
     __tablename__ = "users"
 

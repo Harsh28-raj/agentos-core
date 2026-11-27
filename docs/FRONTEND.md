@@ -21,6 +21,7 @@ API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` a
 | `services/authService.ts` | login / register / me |
 | `services/chatService.ts` | history, clear, approve (with `interruptId`/`interruptIds`), logs, system status, Google status/authorize/complete/disconnect, upload, **`stream()`** (SSE over `fetch` + `ReadableStream`) |
 | `types/index.ts`, `types/auth.ts` | API types: `ChatReply`, `InterruptData`, `StreamEvent`, `LogEntry`, `SystemStatus`, `User` |
+| `pages/InsightsPage.tsx` | `/insights`: 7/30-day stat tiles (turns, average and p95 response time, tokens, approvals, fallback answers, errors, tracing), tokens-per-day bar chart (hover/focus tooltip, table view; colour validated with the dataviz checker), most used tools |
 | `pages/DashboardPage.tsx` | Owns `threadId` (localStorage `agentos_thread_<userId>`), `refreshKey` and the thread list (`useThreads`); three columns on desktop (conversations · chat · tools), drawer + stacked panels on mobile |
 | `components/dashboard/ThreadSidebar.tsx` | Conversation history: New chat, conversations grouped Today / Yesterday / Previous 7 days / Older, active highlight, inline rename, delete. Desktop column; drawer on smaller screens |
 | `components/dashboard/ChatPanel.tsx` | Loads history (+ pending approvals), streams messages, shows live status, approval card, upload, new/delete conversation; reloads the thread on `409` |

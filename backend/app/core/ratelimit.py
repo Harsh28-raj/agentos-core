@@ -145,6 +145,23 @@ async def record_tokens(user_id: str, tokens: int) -> None:
         pass
 
 
+async def record_turn(user_id: str, thread_id: str, status: str, latency_ms: float = 0, input_tokens: int = 0,
+                      output_tokens: int = 0, tools: int = 0, models: list[str] | None = None) -> None:
+    """Stores one turn for the Insights page and adds its tokens to today's usage (best effort)."""
+    from app.db.models import TurnMetric
+    if not AsyncSessionLocal:
+        return
+    try:
+        async with AsyncSessionLocal() as session:
+            session.add(TurnMetric(user_id=user_id, thread_id=thread_id, status=status, latency_ms=round(latency_ms, 1),
+                                   input_tokens=input_tokens, output_tokens=output_tokens, tools=tools,
+                                   models=",".join(models or []) or None))
+            await session.commit()
+    except Exception:
+        pass
+    await record_tokens(user_id, input_tokens + output_tokens)
+
+
 async def usage_today(user_id: str) -> dict:
     messages = tokens = 0
     if AsyncSessionLocal:

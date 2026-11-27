@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { LogOut, Moon, Sun } from 'lucide-react'
 import { Logo } from '../components/common/Logo'
 import { btn } from '../components/common/ui'
@@ -16,6 +16,22 @@ export function AppShell() {
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 h-14">
           <div className="flex items-center gap-4 min-w-0">
             <Logo to="/dashboard" />
+            <nav className="flex items-center rounded-lg border border-line bg-canvas p-0.5" aria-label="Sections">
+              {[
+                { to: '/dashboard', label: 'Assistant' },
+                { to: '/insights', label: 'Insights' },
+              ].map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `rounded-md px-3 py-1 text-sm font-semibold transition-colors ${isActive ? 'bg-surface text-fg shadow-sm' : 'text-fg-muted hover:text-fg'}`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </nav>
             <SystemStatusBar />
           </div>
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">

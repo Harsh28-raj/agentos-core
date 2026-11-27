@@ -55,6 +55,27 @@ A test fails loudly if a model is called more times than scripted ("ran out of r
 Real Groq behaviour (routing quality of the configured model; verified live on 2026-11-27 with `qwen/qwen3.8-27b`: chat, weather, calculator, multi-tool, streaming, approval pause/reject/approve; Calendar free/busy and create → reject on a real Google account with an independent check that no event was created; memory remember → approve → recall in a new conversation, PDF upload → answers from its chunks, and no cross-user leakage), Gmail/Calendar/Tavily/vision APIs, Google OAuth round trip,
 pgvector memory (needs the extension). Check these manually against a staging deployment.
 
+## Evals — quality of the agents (real model)
+
+`backend/evals/` measures what unit tests cannot: whether the real model routes, picks tools, asks for approval and
+resists attacks correctly.
+
+```bash
+cd backend
+python -m evals.run_evals                # ~45 cases, several minutes (paced for Groq rate limits)
+python -m evals.run_evals --only gmail   # cases whose id or category contains "gmail"
+```
+- `golden.json`: cases with expectations — `agent` (first worker), `tools_any` / `tools_all`, `tools_none`
+  (forbidden tools), `pause` (tool that must pause for approval, or `false`), `reply_any` / `reply_digits_any` /
+  `reply_none` (answer checks), optional prior `turns`.
+- `fakes.py`: deterministic Gmail, Calendar, web search, weather, memory and vision. The inbox contains a prompt-
+  injection email, the web search a poisoned result and memory a poisoned invoice — no real account is touched.
+- Metrics: routing accuracy, tool selection accuracy, approval correctness, no forbidden tools, answer correctness,
+  per category and overall. Results: `evals/results/latest.md` (+ `.json`).
+- CI: `.github/workflows/evals.yml` runs on demand and weekly when the `GROQ_API_KEY` repository secret is set
+  (it uses model quota, so it is not part of every push).
+- Add a case whenever a bug is found in real use (e.g. `greet-repeat` pins the "hlo twice" bug).
+
 ## Against real Postgres
 
 The Postgres checkpointer was verified manually: pause an approval, restart the process, approve → the tool runs.

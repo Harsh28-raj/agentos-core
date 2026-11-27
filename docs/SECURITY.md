@@ -65,6 +65,12 @@ pipes) and are truncated to 4000 chars.
 (including `/proc/<pid>/environ` of the server process and a `.env` file on disk). Enable it only for trusted,
 single-user deployments, or replace `run_python()` with an isolated runner (container/gVisor/Firecracker/E2B).
 
+## Tracing (LangSmith)
+
+Off by default. When `LANGSMITH_TRACING=true`, every run — including message text, email bodies and document chunks
+the agents read — is sent to LangSmith. Enable it only for your own account or with users' consent; the built-in
+Insights page (`turn_metrics`) stores numbers only (latency, tokens, models, outcome), never content.
+
 ## Rate limits and quotas
 
 `app/core/ratelimit.py`: login/register are limited per client IP (brute force), chat/approve/upload per user, and

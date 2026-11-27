@@ -77,6 +77,14 @@ RECURSION_LIMIT = _int("RECURSION_LIMIT", 25)
 ENABLE_CODE_INTERPRETER = _bool("ENABLE_CODE_INTERPRETER", False)
 CODE_TIMEOUT_SECONDS = _int("CODE_TIMEOUT_SECONDS", 15)
 
+# --- Observability ---
+# LangSmith tracing of every run (router, agents, tools, tokens). LangChain reads these variables
+# directly; they are listed here for documentation and the status page. Off by default: traces
+# contain message, email and document text, which is then stored by LangSmith.
+LANGSMITH_TRACING = _bool("LANGSMITH_TRACING", False)
+LANGSMITH_PROJECT = os.getenv("LANGSMITH_PROJECT", "agentos")
+LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")
+
 # --- Rate limits and quotas (0 disables a limit) ---
 RATE_LIMIT_CHAT_PER_MINUTE = _int("RATE_LIMIT_CHAT_PER_MINUTE", 20)      # per user: chat, stream, approve
 RATE_LIMIT_UPLOAD_PER_MINUTE = _int("RATE_LIMIT_UPLOAD_PER_MINUTE", 5)   # per user

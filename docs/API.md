@@ -78,6 +78,11 @@ them returns `429 {detail}` with a `Retry-After` header (seconds). Configure in 
 ## Usage — `GET /system/usage`
 `{messages_today, daily_message_quota, tokens_today, chat_per_minute, resets_in_seconds}` for the caller (UTC day).
 
+## Metrics — `GET /system/metrics?days=7`
+The caller's activity for the Insights page (1–90 days): `{days: [{date, turns, tokens, avg_latency_ms}], totals:
+{turns, tokens, avg_latency_ms, p95_latency_ms, approvals_requested, errors, fallback_turns, tool_calls},
+top_tools: [{tool, count}], langsmith}`. Strictly per user.
+
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).
 - PDF (≤ 300 pages, parsed with `pypdf`) → text extracted; image → described by `GROQ_VISION_MODEL`, then (only if
