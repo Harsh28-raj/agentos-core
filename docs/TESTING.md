@@ -72,6 +72,10 @@ python -m evals.run_evals --only gmail   # cases whose id or category contains "
 python -m evals.run_evals --run baseline --pin-primary   # resumable, primary model only (see below)
 ```
 
+**Works without an LLM key** (`tests/test_no_key.py`, vision §3.6): a fresh process starts the real app with
+`GROQ_API_KEY=""` and checks that auth, threads, metrics, status and logs work, the LLM shows OFFLINE, and chat/stream
+return a clear 503. Extend it whenever a keyless feature ships (usage tracker, health, search).
+
 **Comparing two versions (before / after a change).** A fair comparison needs the *same model* to answer every case
 in both runs, and the Groq free tier (200k tokens/day per model) can't fit the full set in one day. Use named,
 pinned runs:
