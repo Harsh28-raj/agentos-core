@@ -90,6 +90,25 @@ def _read(path: str) -> str:
         return f.read(MAX_OUTPUT_CHARS + 1)
 
 
+def _exit_note(returncode: int | None) -> str:
+    """Explains an abnormal exit. A process killed by a resource limit has no output of its own, and used to be
+    reported as "executed successfully" (seen on macOS, where RLIMIT_CPU can fire before the wall-clock timeout)."""
+    if not returncode:
+        return ""
+    if returncode < 0:  # POSIX: killed by a signal
+        sig = -returncode
+        if sig == getattr(signal, "SIGXCPU", None):
+            return f"Error: Code execution timed out (CPU time limit of {config.CODE_TIMEOUT_SECONDS} seconds)."
+        if sig == getattr(signal, "SIGXFSZ", None):
+            return "Error: Code was stopped for writing too much output or file data (file size limit)."
+        try:
+            name = signal.Signals(sig).name
+        except ValueError:
+            name = str(sig)
+        return f"Error: Code was killed by signal {name} (a resource limit was probably reached)."
+    return f"Error: Code exited with status {returncode}."
+
+
 def run_python(code: str) -> str:
     """Executes already-approved code. Callers must have obtained human approval."""
     if not config.ENABLE_CODE_INTERPRETER:
@@ -120,6 +139,9 @@ def run_python(code: str) -> str:
         output += f"Output:\n{stdout}\n"
     if stderr:
         output += f"Error:\n{stderr}\n"
+    note = _exit_note(proc.returncode)
+    if note and not stderr:  # a traceback already explains a normal error exit
+        output += note
     output = output or "Code executed successfully with no output."
     return output[:MAX_OUTPUT_CHARS]
 
