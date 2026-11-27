@@ -3,6 +3,9 @@
     cd backend
     python -m evals.run_evals                 # all cases
     python -m evals.run_evals --only calc     # cases whose id/category contains "calc"
+    python -m evals.run_evals --run baseline --pin-primary
+        # resumable run on GROQ_MODEL only: stops at the daily limit (exit code 3), run it again on
+        # fresh quota to continue; results in evals/results/baseline.json / baseline.md
 
 Needs GROQ_API_KEY (environment or backend/.env). No database, Google account, Tavily key or
 memory store is used: every external service is a deterministic fake (evals/fakes.py), so the
@@ -47,7 +50,7 @@ from app.ai import tools as agent_tools  # noqa: E402
 from app.ai.agents.supervisor import build_supervisor_graph  # noqa: E402
 from app.core import config  # noqa: E402
 from app.routers.chat import iter_events  # noqa: E402
-from evals import fakes  # noqa: E402
+from evals import fakes, progress  # noqa: E402
 
 USER = "eval-user"
 
@@ -129,47 +132,131 @@ def check(case: dict, out: dict) -> dict[str, bool]:
     return results
 
 
-async def main(only: str | None, delay: float) -> int:
+async def run_case(graph, case: dict, delay: float) -> dict:
+    """Runs one case (prior turns + final message). A daily-limit error stops the whole run instead of being
+    recorded as a failure; other errors (per-minute limits, network) get one retry on a fresh thread."""
+    thread = f"eval-{case['id']}"
+    out = None
+    for _attempt in range(2):
+        try:
+            for prior in case.get("turns", []):
+                await run_turn(graph, thread, prior)
+                await asyncio.sleep(delay)
+            return await run_turn(graph, thread, case["message"])
+        except Exception as e:
+            if progress.is_daily_limit(str(e)):
+                raise progress.DailyLimitReached(str(e)) from e
+            out = {"routes": [], "tools": [], "paused": False, "pause_tools": [], "reply": f"ERROR: {e}", "models": []}
+            thread = f"{thread}-retry"
+            await asyncio.sleep(delay * 4)
+    return out
+
+
+def _row(case: dict, out: dict) -> dict:
+    checks = check(case, out)
+    return {"id": case["id"], "category": case["category"], "message": case["message"],
+            "pass": all(checks.values()), "checks": checks, **out}
+
+
+def _print_row(i: int, total: int, row: dict, note: str = "") -> None:
+    print(f"[{i:2}/{total}] {'PASS' if row['pass'] else 'FAIL'} {row['id']:22} {row['checks']} "
+          f"routes={row['routes']} tools={row['tools']} pause={row['pause_tools']} "
+          f"models={[m.split('/')[-1] for m in row.get('models', [])]}{note}", flush=True)
+
+
+async def main(only: str | None, delay: float, run: str | None = None, pin_primary: bool = False) -> int:
     if not config.GROQ_API_KEY:
         print("GROQ_API_KEY is not set (environment or backend/.env).")
         return 2
+    if pin_primary:
+        config.GROQ_FALLBACK_MODELS = []  # every answer must come from GROQ_MODEL; no silent hand-over
     cases = json.loads((HERE / "golden.json").read_text(encoding="utf-8"))
     if only:
         cases = [c for c in cases if only in c["id"] or only in c["category"]]
+    out_dir = HERE / "results"
+    out_dir.mkdir(exist_ok=True)
+    if run:
+        return await _resumable(cases, delay, run, pin_primary, out_dir)
+
     install_fakes()
     graph = build_supervisor_graph(MemorySaver())
-
     rows, started = [], time.time()
     for i, case in enumerate(cases, 1):
-        thread = f"eval-{case['id']}"
-        out = None
-        for _attempt in range(2):
-            try:
-                for prior in case.get("turns", []):
-                    await run_turn(graph, thread, prior)
-                    await asyncio.sleep(delay)
-                out = await run_turn(graph, thread, case["message"])
-                break
-            except Exception as e:  # rate limit or network: one retry on a fresh thread
-                out = {"routes": [], "tools": [], "paused": False, "pause_tools": [], "reply": f"ERROR: {e}", "models": []}
-                thread = f"{thread}-retry"
-                await asyncio.sleep(delay * 4)
-        checks = check(case, out)
-        ok = all(checks.values())
-        rows.append({"id": case["id"], "category": case["category"], "message": case["message"], "pass": ok,
-                     "checks": checks, **out})
-        print(f"[{i:2}/{len(cases)}] {'PASS' if ok else 'FAIL'} {case['id']:22} {checks} "
-              f"routes={out['routes']} tools={out['tools']} pause={out['pause_tools']}", flush=True)
+        try:
+            row = _row(case, await run_case(graph, case, delay))
+        except progress.DailyLimitReached as e:  # unnamed runs keep the old behaviour: record and go on
+            row = _row(case, {"routes": [], "tools": [], "paused": False, "pause_tools": [],
+                              "reply": f"ERROR: {e}", "models": []})
+        rows.append(row)
+        _print_row(i, len(cases), row)
         await asyncio.sleep(delay)
 
     report = summarise(rows, time.time() - started)
-    out_dir = HERE / "results"
-    out_dir.mkdir(exist_ok=True)
     name = "subset" if only else "latest"  # partial runs never overwrite the full report
     (out_dir / f"{name}.json").write_text(json.dumps({"summary": report, "cases": rows}, indent=2), encoding="utf-8")
     (out_dir / f"{name}.md").write_text(markdown(report, rows), encoding="utf-8")
     print("\n" + markdown(report, rows).split("## Cases")[0])
     return 0
+
+
+async def _resumable(cases: list[dict], delay: float, run: str, pin_primary: bool, out_dir: Path) -> int:
+    """Named run: saves after every case, stops at the daily limit, continues where it stopped next time."""
+    path = out_dir / f"{run}.json"
+    try:
+        state = progress.load_state(path, run, config.GROQ_MODEL, pin_primary)
+    except ValueError as e:
+        print(e)
+        return 2
+    todo = progress.pending(cases, state)
+    done_before = len(cases) - len(todo)
+    print(f"Run '{run}': model {config.GROQ_MODEL}{' (pinned, no fallback)' if pin_primary else ''} · "
+          f"{done_before}/{len(cases)} cases already done · {len(todo)} to go", flush=True)
+    session = {"started": time.strftime("%Y-%m-%d %H:%M:%S"), "cases_run": 0, "stopped_at": None}
+    state["sessions"].append(session)
+    if todo:
+        install_fakes()
+        graph = build_supervisor_graph(MemorySaver())
+    started = time.time()
+    for n, case in enumerate(todo, done_before + 1):
+        try:
+            out = await run_case(graph, case, delay)
+        except progress.DailyLimitReached as e:
+            session["stopped_at"] = case["id"]
+            progress.save_state(path, state)
+            _write_report(cases, state, run, out_dir, time.time() - started)
+            print(f"\nSTOPPED at case {n}/{len(cases)} ({case['id']}): daily limit for {config.GROQ_MODEL} reached. "
+                  f"This case is NOT counted. Re-run the same command on fresh quota to continue.\n  {str(e)[:200]}",
+                  flush=True)
+            return 3
+        row = _row(case, out)
+        extra = progress.other_models(row, config.GROQ_MODEL)
+        if pin_primary and extra:
+            row["model_mismatch"] = extra
+        state["cases"][case["id"]] = row
+        session["cases_run"] += 1
+        progress.save_state(path, state)
+        _print_row(n, len(cases), row, f"  ⚠ answered by {extra}" if extra else "")
+        await asyncio.sleep(delay)
+    _write_report(cases, state, run, out_dir, time.time() - started)
+    print(f"\nRun '{run}' complete: {len(cases)}/{len(cases)} cases.", flush=True)
+    return 0
+
+
+def _write_report(cases: list[dict], state: dict, run: str, out_dir: Path, seconds: float) -> None:
+    rows = progress.ordered_rows(cases, state)
+    report = summarise(rows, seconds) if rows else None
+    todo = progress.pending(cases, state)
+    head = [f"# Eval run `{run}`", "",
+            f"Model `{state['model']}`{' — pinned, no fallback' if state['pinned'] else ''} · "
+            f"{len(rows)}/{len(cases)} cases done · {len(state['sessions'])} session(s)"]
+    mismatched = [r["id"] for r in rows if r.get("model_mismatch")]
+    if mismatched:
+        head.append(f"\n⚠ Answered by another model: {', '.join(mismatched)}")
+    if todo:
+        head.append(f"\n**Incomplete:** {len(todo)} case(s) still to run, starting with `{todo[0]['id']}`. "
+                    f"Re-run the same command on fresh quota.")
+    body = markdown(report, rows) if report else ""
+    (out_dir / f"{run}.md").write_text("\n".join(head) + "\n\n" + body, encoding="utf-8")
 
 
 def summarise(rows: list[dict], seconds: float) -> dict:
@@ -233,5 +320,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the AgentOS golden eval set")
     parser.add_argument("--only", help="run cases whose id or category contains this text")
     parser.add_argument("--delay", type=float, default=3.0, help="seconds between cases (Groq rate limits)")
+    parser.add_argument("--run", help="named, resumable run (e.g. baseline, after): saves after every case to "
+                                      "results/<run>.json, stops at the daily limit, continues on the next call")
+    parser.add_argument("--pin-primary", action="store_true",
+                        help="use GROQ_MODEL only (no fallback models), so every case is answered by the same model")
     args = parser.parse_args()
-    sys.exit(asyncio.run(main(args.only, args.delay)))
+    sys.exit(asyncio.run(main(args.only, args.delay, args.run, args.pin_primary)))

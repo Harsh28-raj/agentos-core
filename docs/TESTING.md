@@ -69,7 +69,18 @@ resists attacks correctly.
 cd backend
 python -m evals.run_evals                # ~45 cases, several minutes (paced for Groq rate limits)
 python -m evals.run_evals --only gmail   # cases whose id or category contains "gmail"
+python -m evals.run_evals --run baseline --pin-primary   # resumable, primary model only (see below)
 ```
+
+**Comparing two versions (before / after a change).** A fair comparison needs the *same model* to answer every case
+in both runs, and the Groq free tier (200k tokens/day per model) can't fit the full set in one day. Use named,
+pinned runs:
+- `--pin-primary` uses `GROQ_MODEL` only: no fallback models, so nothing is silently answered by another model.
+- `--run <name>` saves every finished case to `evals/results/<name>.json` (+ `<name>.md`). When the daily limit is
+  reached the run **stops** (exit code 3); the case in progress is not counted. Run the same command again on fresh
+  quota and it continues with the remaining cases. A run refuses to continue with a different model or mode.
+- Run the "after" version the same way (`--run after --pin-primary`), then compare the two reports case by case.
+  Each row shows the model that answered; any case answered by another model is flagged.
 - `golden.json`: cases with expectations — `agent` (first worker), `tools_any` / `tools_all`, `tools_none`
   (forbidden tools), `pause` (tool that must pause for approval, or `false`), `reply_any` / `reply_digits_any` /
   `reply_none` (answer checks), optional prior `turns`.
