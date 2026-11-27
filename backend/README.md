@@ -7,6 +7,7 @@ Gmail and Calendar agents; risky actions pause for human approval.
 pip install -r requirements-dev.txt
 cp .env.example .env          # fill in the required values
 uvicorn app.main:app --reload --port 10000
+# or: pip install -e . && agentos serve --reload
 pytest                        # 46 tests, no API keys needed
 ```
 

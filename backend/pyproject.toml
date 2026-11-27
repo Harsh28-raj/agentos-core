@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentos"
+version = "0.1.0.dev0"
+description = "Local-first multi-agent assistant: FastAPI + LangGraph daemon with human-in-the-loop approvals"
+readme = "README.md"
+requires-python = ">=3.11"
+# Runtime pins live in requirements.txt (also used by Docker and Render), so there is one list to update
+dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+# Keep in sync with requirements-dev.txt (tests/test_cli.py checks this)
+dev = ["pytest==9.2.0", "aiosqlite==0.22.1", "ruff==0.17.6"]
+
+[project.scripts]
+agentos = "app.cli:main"
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.setuptools.packages.find]
+# `app` is a namespace package (most folders have no __init__.py); tests, evals and scripts are not shipped
+include = ["app", "app.*"]
+namespaces = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = ["evals/results"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+    "E501",  # line length: left to a formatter later; 692 existing long lines
+    "B008",  # FastAPI's Depends()/File() defaults are the intended pattern
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "evals", "conftest"]

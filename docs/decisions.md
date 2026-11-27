@@ -160,3 +160,12 @@ is parked until after v1.0.
 **Decision:** Not scheduled. LangSmith tracing stays as the existing opt-in option.
 **Why:** A second tracer adds scope without helping the v0.2.x waste detector, which uses AgentOS's own usage data.
 Revisit if self-hosted tracing is wanted for local-first privacy.
+
+## D-24 Packaging: one dependency list, import package stays `app` for now (2026-11-28)
+**Decision:** `backend/pyproject.toml` defines the `agentos` distribution and the `agentos` command
+(`app.cli:main`). Its dependencies are read from `requirements.txt`, which Docker and Render keep using, so there is
+one list of pins. The ruff config moved into `[tool.ruff]`. The import package stays `app` (a namespace package);
+renaming it to `agentos` is deferred until before the first PyPI release (v1.0), because it touches every import,
+including the agent code.
+**Why:** Gives every planned CLI command a home now without changing deployments or the agent code during the
+`create_agent` migration. A generic top-level `app` package is fine for editable/dev installs, not for PyPI.

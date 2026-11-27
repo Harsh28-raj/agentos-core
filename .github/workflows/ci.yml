@@ -43,6 +43,10 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+      - name: Package installs and the agentos command runs
+        run: |
+          pip install --no-deps -e .
+          agentos --version
 
   frontend:
     name: Frontend lint, typecheck, build

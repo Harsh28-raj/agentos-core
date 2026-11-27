@@ -43,7 +43,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Model routing (small router model) | ✅ | `get_router_llm()` already separate from the worker model | — |
 | History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
 | Per-turn cost + cache tokens | ❌ | Needed by the tracker. Old team repo checked: nothing to reuse (§5, D-11) | v0.1 |
-| Python packaging (`pyproject.toml`, `agentos` console command) | ❌ | Only `requirements.txt` today. Needed for `agentos usage` / `init` / `wipe` and `uv tool install agentos` | v0.1 |
+| Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
 | Database migrations (Alembic) | ❌ | Today `init_db()` runs `create_all` plus hand-written `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, which SQLite rejects. Use Alembic with `render_as_batch=True` so column changes work on SQLite (D-12) | v0.1 |
 | `pricing.json` | ❌ | | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
@@ -72,7 +72,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | CI: pytest | ✅ | `ci.yml` |
 | CI: frontend check + Docker build | ✅ | `ci.yml` |
 | CI: evals | ✅ | `evals.yml` |
-| CI: ruff | ✅ | `backend/ruff.toml` (E, F, W, I, B, UP; E501 and B008 ignored), lint job in `ci.yml` |
+| CI: ruff | ✅ | `[tool.ruff]` in `backend/pyproject.toml` (E, F, W, I, B, UP; E501 and B008 ignored), lint job in `ci.yml` |
 | CI: OS matrix (windows / macos / ubuntu) | ✅ | Backend tests on all three (D-9) |
 | CI: Tauri build | ❌ | Windows in v0.3, macOS in v1.2, Linux in v1.3 |
 | `docs/decisions.md` | ✅ | Created with this audit |
@@ -98,7 +98,7 @@ One PR per item, each reviewed before merge, in this order:
 | 2 | Fix the `gmail-send` eval failure | First confirm tools are bound on each model **before** `with_fallbacks()` |
 | 3 | v0.1 #1: ruff + CI on Windows / macOS / Ubuntu | |
 | 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after; HITL pause / approve / edit tests must pass; no merge on any regression |
-| 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | |
+| 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | ✅ Done |
 | 6 | v0.1 #3: Alembic migrations | `render_as_batch=True` for SQLite |
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
 | 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
@@ -167,7 +167,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 ### 7.4 Open source & distribution (§3.4)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| Packaging (`pyproject.toml`, `agentos` command) | — | v0.1 | ❌ | prerequisite for every CLI item |
+| Packaging (`pyproject.toml`, `agentos` command) | — | v0.1 | ✅ | `agentos serve`; CI installs it and runs `agentos --version` (D-24) |
 | One-command install (ps1 / sh / `uv tool install`) | 3.4 | v1.0 | ❌ | needs packaging (v0.1) + PyPI publish |
 | Downloadable installer, unsigned, with bypass steps in docs | 3.4 | v1.0 | ❌ | D-22 |
 | Code signing (installer + Tauri binary) | 3.4 | **Post-v1.0 / not planned** | ❌ | after v1.0 (D-22) |
