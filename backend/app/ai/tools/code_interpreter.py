@@ -76,7 +76,7 @@ def _kill(proc: subprocess.Popen) -> None:
 
 
 def _read(path: str) -> str:
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         return f.read(MAX_OUTPUT_CHARS + 1)
 
 

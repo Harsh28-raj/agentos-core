@@ -30,7 +30,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 
 ## Conventions for contributors (human or AI)
 
-- Backend tests: `cd backend && pip install -r requirements-dev.txt && pytest` (no API keys needed).
+- Backend tests: `cd backend && pip install -r requirements-dev.txt && pytest` (no API keys needed). Lint: `ruff check .`
 - Frontend checks: `cd frontend && npm run check` (lint + typecheck + build).
 - New env vars go in `backend/app/core/config.py` **and** [CONFIGURATION.md](CONFIGURATION.md) **and** `backend/.env.example`.
 - New endpoints must depend on `get_current_user` and scope data by `user.id` (see [SECURITY.md](SECURITY.md)).

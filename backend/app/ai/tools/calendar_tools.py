@@ -1,4 +1,3 @@
-from typing import List, Optional
 
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import tool
@@ -45,7 +44,7 @@ def create_calendar_event(
     summary: str,
     start_time: str,
     end_time: str,
-    attendees: Optional[List[str]] = None,
+    attendees: list[str] | None = None,
     description: str = "",
     config: RunnableConfig = None,
 ) -> str:

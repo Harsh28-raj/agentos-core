@@ -118,7 +118,7 @@ async def google_complete(request: CompleteRequest, user: CurrentUser = Depends(
         encrypted = encrypt_token(json.loads(flow.credentials.to_json()))
     except Exception:
         logger.exception("Google OAuth token exchange failed")
-        raise HTTPException(status_code=400, detail="Google sign-in failed. Please try again.")
+        raise HTTPException(status_code=400, detail="Google sign-in failed. Please try again.") from None
     async with AsyncSessionLocal() as session:
         record = (await session.execute(
             select(UserToken).where(UserToken.user_id == user.id, UserToken.service_name == "google")

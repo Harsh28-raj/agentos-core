@@ -10,6 +10,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 
 ## Commands
 - Backend tests (no keys needed): `cd backend && pip install -r requirements-dev.txt && pytest`
+- Backend lint: `cd backend && ruff check .` (CI runs it; tests run on Ubuntu, Windows and macOS)
 - Backend dev server: `cd backend && uvicorn app.main:app --reload --port 10000`
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`
 
