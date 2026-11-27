@@ -29,7 +29,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | 1 | Daemon and UI are separate processes, daemon autostarts | Backend is already a separate process; no autostart, no desktop UI | 🟡 | v0.3 |
 | 2 | Localhost API needs an auth token from the keychain | JWT auth for a multi-user web app; no local token, no Host-header check | ❌ | v0.1 (D-1, D-5) |
 | 3 | Secrets in the OS keychain | Secrets come from env vars; Google tokens are encrypted in the DB | ❌ | v0.1 |
-| 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1 |
+| 4 | LLM provider interface, one file per provider | All calls go to `ChatGroq` in `app/ai/llm.py` (with Groq-model fallback) | ❌ | v0.1: Groq + Ollama · v0.2: OpenAI + Anthropic |
 | 5 | Storage behind an interface; SQLite + local vectors for desktop | SQL tables already run on SQLite; checkpoints and vector memory need Postgres | 🟡 | v0.1 (D-3) |
 | 6 | Plugin contract (manifest + router + component) | None | ❌ | v0.3 |
 | 7 | Platform layer for OS calls | None (no OS calls yet) | ❌ | v0.3 |
@@ -42,7 +42,9 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Multi-agent supervisor, streaming, HITL | ✅ | Keep API contracts stable | — |
 | Model routing (small router model) | ✅ | `get_router_llm()` already separate from the worker model | — |
 | History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
-| Per-turn cost + cache tokens | ❌ | Needed by the tracker. **First check the old team repo** (see §5) for earlier token/cost tracking code to reuse | v0.1 |
+| Per-turn cost + cache tokens | ❌ | Needed by the tracker. Old team repo checked: nothing to reuse (§5, D-11) | v0.1 |
+| Python packaging (`pyproject.toml`, `agentos` console command) | ❌ | Only `requirements.txt` today. Needed for `agentos usage` / `init` / `wipe` and `uv tool install agentos` | v0.1 |
+| Database migrations (Alembic) | ❌ | Today `init_db()` runs `create_all` plus hand-written `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, which SQLite rejects. Use Alembic with `render_as_batch=True` so column changes work on SQLite (D-12) | v0.1 |
 | `pricing.json` | ❌ | | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
 | AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
@@ -78,4 +80,27 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 
 | Task | Status | Release |
 |---|---|---|
-| Check the old team repo `sarthakkaushik927/AgentOS` (branch `backend-dev`) for the earlier token/cost tracking code (per-call token counts, cost calculation, pricing data). Reuse it in the v0.1 provider layer if it fits the current models and tests; otherwise note in [decisions.md](decisions.md) why it wasn't used. | ❌ Not checked yet | v0.1 |
+| Check the old team repo `sarthakkaushik927/AgentOS` (branch `backend-dev`) for the earlier token/cost tracking code (per-call token counts, cost calculation, pricing data). Reuse it in the v0.1 provider layer if it fits the current models and tests; otherwise note in [decisions.md](decisions.md) why it wasn't used. | ✅ Checked 2026-11-27: nothing to reuse (D-11) | v0.1 |
+
+**Finding:** the old code (`api-1/app/main.py`, stream handler) only adds up `usage_metadata["input_tokens"]` and
+`["output_tokens"]` per streamed run and returns the totals in the final SSE event. There is no cost calculation,
+no pricing data, no cache-token handling and no storage. The current repo already does the same and more
+(`turn_metrics`), so cost tracking is built fresh in the provider layer.
+
+## 6. Work order (agreed 2026-11-27)
+
+One PR per item, each reviewed before merge, in this order:
+
+| # | Item | Notes |
+|---|---|---|
+| 1 | Step 0: old-repo check | ✅ Done (§5) |
+| 2 | Fix the `gmail-send` eval failure | First confirm tools are bound on each model **before** `with_fallbacks()` |
+| 3 | v0.1 #1: ruff + CI on Windows / macOS / Ubuntu | |
+| 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after; HITL pause / approve / edit tests must pass; no merge on any regression |
+| 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | |
+| 6 | v0.1 #3: Alembic migrations | `render_as_batch=True` for SQLite |
+| 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
+| 8 | v0.1 #4: provider interface | Groq + Ollama only; OpenAI + Anthropic in v0.2 |
+| 9 | v0.1 #6: SQLite checkpointer + local vector store | |
+| 10 | v0.1 #7: desktop mode (local user, keychain token, Host check, `config.toml`) | |
+| — | README: "Known limitations (demo instance)" for the Render deployment | Separate docs PR |

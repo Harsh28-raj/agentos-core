@@ -67,3 +67,20 @@ implementations ship before v1.2.
 kill-on-close) inside an AppContainer with no network capability, via `pywin32` in `platform/windows.py`.
 **Why:** Python's `resource` module doesn't exist on Windows, so today's limits do nothing there. Job Objects are
 the native Windows way to enforce them.
+
+## D-11 Old team repo: no cost-tracking code to reuse (2026-11-27)
+**Decision:** Build cost tracking fresh in the v0.1 provider layer.
+**Why:** `sarthakkaushik927/AgentOS` (`backend-dev`) only sums `usage_metadata` input/output tokens per streamed
+run and sends the totals in the last SSE event. No cost, pricing, cache tokens or storage. The current
+`turn_metrics` already covers that.
+
+## D-12 Alembic for migrations, batch mode for SQLite (2026-11-27)
+**Decision:** Schema changes go through Alembic with `render_as_batch=True` in `env.py`. The existing tables
+become the baseline revision; the hand-written `ALTER TABLE` calls in `init_db()` are replaced.
+**Why:** SQLite can't alter or drop most columns in place; batch mode recreates the table. The current
+`ADD COLUMN IF NOT EXISTS` statements are Postgres-only.
+
+## D-13 v0.1 providers are Groq and Ollama only (2026-11-27)
+**Decision:** The v0.1 provider interface ships with Groq (today's provider) and Ollama (offline). OpenAI and
+Anthropic follow in v0.2.
+**Why:** Two providers, one cloud and one local, are enough to prove the interface; a smaller v0.1 ships sooner.
