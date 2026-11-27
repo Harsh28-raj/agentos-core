@@ -12,6 +12,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 - Backend tests (no keys needed): `cd backend && pip install -r requirements-dev.txt && pytest`
 - Backend lint: `cd backend && ruff check .` (CI runs it; tests run on Ubuntu, Windows and macOS)
 - Backend dev server: `cd backend && uvicorn app.main:app --reload --port 10000` (or, after `pip install -e .`, `agentos serve --reload`)
+- Schema change: edit `app/db/models.py`, then `cd backend && alembic revision --autogenerate -m "..."` and commit the new file in `app/db/migrations/versions/` (applied automatically on startup)
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`
 
 ## Rules that must not be broken

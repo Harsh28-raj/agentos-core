@@ -44,7 +44,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | History trimming | ✅ | `context_window()` trims what the model sees without deleting history | — |
 | Per-turn cost + cache tokens | ❌ | Needed by the tracker. Old team repo checked: nothing to reuse (§5, D-11) | v0.1 |
 | Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
-| Database migrations (Alembic) | ❌ | Today `init_db()` runs `create_all` plus hand-written `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, which SQLite rejects. Use Alembic with `render_as_batch=True` so column changes work on SQLite (D-12) | v0.1 |
+| Database migrations (Alembic) | ✅ | `init_db()` runs `alembic upgrade head`; baseline `0001`; pre-Alembic databases adopted on first start; `render_as_batch=True` (D-12) | v0.1 |
 | `pricing.json` | ❌ | | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
 | AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
@@ -99,7 +99,7 @@ One PR per item, each reviewed before merge, in this order:
 | 3 | v0.1 #1: ruff + CI on Windows / macOS / Ubuntu | |
 | 4 | Migrate `create_react_agent` → `langchain.agents.create_agent` | Run the full eval set before and after; HITL pause / approve / edit tests must pass; no merge on any regression |
 | 5 | v0.1 #2: packaging (`pyproject.toml`, `agentos` command) | ✅ Done |
-| 6 | v0.1 #3: Alembic migrations | `render_as_batch=True` for SQLite |
+| 6 | v0.1 #3: Alembic migrations | ✅ Done (`render_as_batch=True`) |
 | 7 | v0.1 #5: cost + cache-token columns on `turn_metrics`, `pricing.json` | First Alembic migration |
 | 8 | v0.1 #4: provider interface | Generic OpenAI-compatible provider, `groq.py` as a thin wrapper, Ollama; fallback across providers, backoff + `Retry-After`, circuit breaker, friendly limit messages (vision §4.3, D-17). OpenAI + Anthropic in v0.2 |
 | 9 | v0.1 #6: SQLite checkpointer + local vector store | |
@@ -218,7 +218,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 8. `platform/` — Windows implementations | 4.2 | v0.3 (autostart, notifications, startup apps, updates), v0.4 (foreground app, battery) | ❌ | |
 | 8. `platform/` — macOS / Linux | 4.2 | v1.2 / v1.3 | ❌ | |
 | 9. `~/.agentos/config.toml` + data dir | 4.1.9 | v0.1 | ❌ | |
-| Alembic migrations (`render_as_batch=True`) | — | v0.1 | ❌ | D-12 |
+| Alembic migrations (`render_as_batch=True`) | — | v0.1 | ✅ | tested on fresh + legacy SQLite and Postgres (D-12) |
 | Desktop notifications (with priority) | 4.2 | v0.3 | ❌ | assigned via the v0.3 Windows platform row |
 | First-unlock detection | 4.2, 6.7 | v1.0 | ❌ | for the Morning Brief |
 | Scheduler (`scheduler/`, minimal) | 4, 5, 6.10 | v0.3 | ❌ | before the Health segment; reused by v0.4 collectors, v0.6 Watches polling, v1.0 brief (D-16) |
