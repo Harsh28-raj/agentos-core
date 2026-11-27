@@ -1,12 +1,13 @@
 # Backend (`backend/`)
 
-FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`.
+FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`, or `agentos serve` after `pip install -e .` (package metadata, the `agentos` command and the ruff config are in `pyproject.toml`; runtime pins stay in `requirements.txt`).
 
 ## File map
 
 ### `app/`
 | File | Responsibility |
 |---|---|
+| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`. Later: `usage`, `init`, `wipe` |
 | `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer, builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting

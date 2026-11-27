@@ -8,7 +8,7 @@ python -m venv .venv                 # once; .venv is gitignored. Keeps the pins
 .venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt
 pytest            # 111 tests (1 POSIX-only skipped on Windows), ~75 s
-ruff check .      # lint (config: backend/ruff.toml); `ruff check . --fix` applies safe fixes
+ruff check .      # lint (config: [tool.ruff] in backend/pyproject.toml); `ruff check . --fix` applies safe fixes
 ```
 
 CI (`.github/workflows/ci.yml`) runs `ruff check` once and `pytest` on **Ubuntu, Windows and macOS**

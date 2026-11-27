@@ -51,3 +51,8 @@ token.json.bak
 
 # Partial eval runs (python -m evals.run_evals --only ...); the full report latest.md stays tracked
 backend/evals/results/subset.*
+
+# Python packaging output (pip install -e backend / pip wheel)
+*.egg-info/
+backend/build/
+backend/dist/
