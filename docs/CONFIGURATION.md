@@ -7,6 +7,7 @@ Template: `backend/.env.example`.
 
 | Variable | Default | Required | Purpose |
 |---|---|:---:|---|
+| `AGENTOS_MODE` | `server` | | `server`: multi-user web app (JWT), reads `backend/.env`. `desktop`: private local daemon. **`backend/.env` is ignored**; settings come from `~/.agentos/config.toml` (flat `name = value`, environment variables still win, secret-looking names are refused), secrets from the OS keychain (`agentos keys set <provider>`; `JWT_SECRET_KEY` and `ENCRYPTION_KEY` are generated there on first start), `DATABASE_URL` defaults to `sqlite:///~/.agentos/data/agentos.db`, requests need the local token (`agentos token`) and a localhost `Host`, and register/login are disabled (D-1, D-5, D-18, D-26) |
 | `GROQ_API_KEY` | — | ✅ | Groq inference. Without it the graph is not built and chat returns 503 |
 | `DATABASE_URL` (or `NEON_DATABASE_URL`) | — | ✅ prod | Postgres URL (any of `postgres://`, `postgresql://`, `+asyncpg`, `+psycopg`). Query options such as `sslmode` and `channel_binding` are honoured; without `sslmode`, SSL is required unless the host is local (`localhost`, `127.0.0.1`, `db`, `postgres`). `sqlite:///...` works for tests. Without it auth is unavailable |
 | `JWT_SECRET_KEY` | random per process | ✅ prod | JWT signing key (≥32 chars). If unset, every restart logs everyone out |

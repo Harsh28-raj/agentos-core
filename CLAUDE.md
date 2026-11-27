@@ -16,7 +16,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`
 
 ## Rules that must not be broken
-1. User identity comes only from the JWT (`Depends(get_current_user)`); scope every query/key/path by `user.id`.
+1. User identity comes only from `Depends(get_current_user)` (the JWT in server mode, the local token in desktop mode); scope every query/key/path by `user.id`.
 2. Never call `update_state` on a paused thread and never delete stored messages; resume approvals with `Command(resume=...)`.
 3. Side-effecting tools must call `interrupt()` with a full preview before acting (`docs/HITL.md`).
 4. New env vars go in `app/core/config.py`, `backend/.env.example` and `docs/CONFIGURATION.md`.
