@@ -1,0 +1,109 @@
+"""The platform layer: every OS-specific call goes through `Platform` (docs/AGENTOS_VISION.md §4.1.8, §4.2).
+
+Features never call Windows/macOS/Linux APIs directly. They call `current()` (app/platform/__init__.py) and get
+the implementation for this OS. Anything an OS doesn't support yet returns an `Unsupported` value instead of
+raising, so a segment can show "not available on this OS" rather than crash.
+
+v0.1 (this skeleton): AgentOS folders and the OS keychain. Later releases fill in the per-OS methods below
+(v0.3 Windows, v1.2 macOS, v1.3 Linux).
+"""
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+KEYCHAIN_SERVICE = "agentos"
+
+
+@dataclass(frozen=True)
+class Unsupported:
+    """Returned (never raised) when this OS can't do something yet. Falsy, so `if not result:` works."""
+    feature: str
+    os: str
+    reason: str = "not implemented on this OS yet"
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __str__(self) -> str:
+        return f"{self.feature} is not available on {self.os}: {self.reason}"
+
+
+class Platform:
+    """Default behaviour shared by every OS. Subclasses override what their OS can do."""
+
+    name = "unknown"
+
+    # --- AgentOS folders: ~/.agentos/ on every OS (vision §4.1.9) --------------------------------------------
+    def home_dir(self) -> Path:
+        return Path.home() / ".agentos"
+
+    def data_dir(self) -> Path:
+        return self.home_dir() / "data"
+
+    def config_file(self) -> Path:
+        return self.home_dir() / "config.toml"
+
+    def ensure_dirs(self) -> Path:
+        """Creates ~/.agentos/data (user-only permissions where the OS supports it) and returns the data dir."""
+        data = self.data_dir()
+        data.mkdir(parents=True, exist_ok=True)
+        if sys.platform != "win32":  # on Windows the profile folder is already private to the user
+            self.home_dir().chmod(0o700)
+        return data
+
+    # --- OS keychain (Credential Manager / Keychain / Secret Service) via `keyring` ---------------------------
+    def get_secret(self, name: str) -> str | None | Unsupported:
+        keyring = self._keyring()
+        if isinstance(keyring, Unsupported):
+            return keyring
+        try:
+            return keyring.get_password(KEYCHAIN_SERVICE, name)
+        except Exception as e:  # no backend (e.g. headless Linux without Secret Service), locked keychain, ...
+            return Unsupported("keychain", self.name, str(e) or type(e).__name__)
+
+    def set_secret(self, name: str, value: str) -> None | Unsupported:
+        keyring = self._keyring()
+        if isinstance(keyring, Unsupported):
+            return keyring
+        try:
+            keyring.set_password(KEYCHAIN_SERVICE, name, value)
+        except Exception as e:
+            return Unsupported("keychain", self.name, str(e) or type(e).__name__)
+        return None
+
+    def delete_secret(self, name: str) -> None | Unsupported:
+        keyring = self._keyring()
+        if isinstance(keyring, Unsupported):
+            return keyring
+        try:
+            keyring.delete_password(KEYCHAIN_SERVICE, name)
+        except Exception as e:
+            if type(e).__name__ == "PasswordDeleteError":  # nothing stored: already deleted
+                return None
+            return Unsupported("keychain", self.name, str(e) or type(e).__name__)
+        return None
+
+    def _keyring(self):
+        try:
+            import keyring
+        except ImportError as e:
+            return Unsupported("keychain", self.name, f"keyring is not installed ({e})")
+        return keyring
+
+    # --- Filled in by later releases (vision §4.2 table) -----------------------------------------------------
+    def enable_autostart(self, command: list[str]) -> None | Unsupported:  # v0.3 Windows
+        return Unsupported("autostart", self.name)
+
+    def startup_apps(self) -> list[str] | Unsupported:  # v0.3 Windows
+        return Unsupported("startup apps", self.name)
+
+    def pending_os_updates(self) -> int | Unsupported:  # v0.3 Windows
+        return Unsupported("OS update check", self.name)
+
+    def foreground_app(self) -> str | Unsupported:  # v0.4 Windows
+        return Unsupported("foreground app", self.name)
+
+    def battery_health(self) -> float | Unsupported:  # v0.4 Windows: full-charge / design capacity
+        return Unsupported("battery health", self.name)

@@ -46,6 +46,13 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
 
+### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
+| File | Responsibility |
+|---|---|
+| `__init__.py` | `current()` → the `Platform` for this OS (cached); `for_os(sys_platform)` |
+| `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); stubs for autostart, startup apps, OS updates, foreground app, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
+| `windows.py` / `macos.py` / `linux.py` | Per-OS subclasses (filled in v0.3 / v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
+
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |
 |---|---|
