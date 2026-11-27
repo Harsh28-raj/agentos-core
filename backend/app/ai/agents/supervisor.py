@@ -44,9 +44,9 @@ class AgentState(TypedDict, total=False):
 
 SYSTEM_PROMPT = f"""You are a supervisor managing these workers: {", ".join(MEMBERS)}.
 Given the conversation, decide which worker acts next, or FINISH.
-- research_agent: web search, weather, arithmetic and calculations (it has the calculator), remembering/recalling facts, greetings and general chat.
+- research_agent: web search, weather, arithmetic and calculations (it has the calculator), remembering/recalling facts, questions about uploaded documents, PDFs or notes (they are stored in long-term memory), greetings and general chat.
 - coder_agent: only when the user asks to write, explain, debug or run code. Never for plain arithmetic.
-- vision_agent: analyzing an uploaded image.
+- vision_agent: only for looking at an uploaded image (photo, screenshot, receipt, .png/.jpg/.webp). Never for PDFs or documents.
 - gmail_agent: searching, reading, drafting or sending emails.
 - calendar_agent: checking the schedule or creating calendar events.
 Rules:
