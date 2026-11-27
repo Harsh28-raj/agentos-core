@@ -185,3 +185,16 @@ environment variables, `~/.agentos/config.toml` and the OS keychain. The mode it
 **Why:** Found while testing desktop mode: `.env` was loaded first, so its server `DATABASE_URL` (the Neon database)
 won over the desktop SQLite default and a local test run reached the server database. A server configuration must
 never steer a desktop daemon. `tests/test_desktop_mode.py::test_desktop_mode_never_reads_backend_env` guards this.
+
+## D-27 Provider layer: Ollama via its OpenAI endpoint, Groq keeps `ChatGroq`, built before wiring (2026-11-27)
+**Decision:** `app/providers/` is built and tested on its own first and wired into `llm.py` only after the
+`create_agent` migration, followed by an eval run. `ollama.py` uses Ollama's OpenAI-compatible endpoint through the
+generic provider (no `langchain-ollama` dependency). `groq.py` takes its base URL and error parsing from the provider
+layer but still builds `ChatGroq`. Providers take settings as arguments; env vars, `config.toml` and keychain lookups
+come with the wiring PR. A transient error whose `Retry-After` is longer than the 30 s backoff cap opens the breaker
+for that long and moves on instead of sleeping. A request-specific error (e.g. a failed tool call) moves on without
+counting against the breaker.
+**Why:** Keeps the agent code and the request format unchanged until the baseline and "after" evals are done, so the
+evals measure the `create_agent` migration alone. One OpenAI-style code path covers Ollama and every compatible host
+with one extra dependency (`langchain-openai`). Making a user wait minutes for one provider when another can answer
+is worse than switching.

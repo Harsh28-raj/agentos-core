@@ -175,10 +175,10 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Uninstaller (app, autostart entry, optional data + keychain removal) | 3.4 | v1.0 | ❌ | |
 | `agentos init` wizard | 3.4 | v1.0 | ❌ | |
 | BYOK — Groq + Ollama | 3.4 | v0.1 | ❌ | D-13 |
-| Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | ❌ | D-17 |
+| Generic OpenAI-compatible provider (`groq.py` wraps it) | 3.4, 4.3 | v0.1 | 🔄 | built in `app/providers/`, not wired yet (D-17, D-27) |
 | Fallback across providers (Groq → other keys → Ollama last) | 4.3 | v0.1 | 🟡 | today only between Groq models |
-| Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | ❌ | daily limits not retried |
-| Circuit breaker per provider/model | 4.3 | v0.1 | ❌ | |
+| Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | 🔄 | daily limits not retried; built, not wired yet |
+| Circuit breaker per provider/model | 4.3 | v0.1 | 🔄 | built, not wired yet |
 | Friendly limit messages with reset time | 4.3 | v0.1 | 🟡 | today a generic "rate limit reached" |
 | BYOK — OpenAI + Anthropic | 3.4 | v0.2 | ❌ | |
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
@@ -211,7 +211,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 4. Secrets in OS keychain — localhost token | 4.1.4 | v0.1 | ✅ | |
 | 4. Secrets in OS keychain — LLM API keys | 4.1.4, 4.3 | v0.1 | ✅ | `agentos keys set groq`; read at startup in desktop mode (D-18) |
 | 4. Secrets in OS keychain — Google tokens | 4.1.4 | **Post-v1.0 / not planned** | ❌ | only the localhost token is planned. Proposed: v0.1 #7 for desktop mode, `agentos init` writes them (v1.0) |
-| 5. Provider interface | 4.1.5 | v0.1 | ❌ | Groq + Ollama |
+| 5. Provider interface | 4.1.5 | v0.1 | 🔄 | Groq + Ollama built in `app/providers/`; wiring after the `create_agent` migration |
 | 6. Storage interface | 4.1.6 | v0.1 | ✅ | tables, checkpoints and memory all dual-DB (SQLite / Postgres) |
 | 7. Plugin contract | 4.1.7 | **v0.2** | ❌ | **before v0.3 ✔** (D-15) |
 | 8. `platform/` layer — skeleton | 4.1.8, 4.2 | **v0.1** | ✅ | **before v0.3 ✔** (D-15): folders, keychain, per-OS stubs |
