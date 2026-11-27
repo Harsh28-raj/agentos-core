@@ -54,6 +54,17 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); stubs for autostart, startup apps, OS updates, foreground app, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
 | `windows.py` / `macos.py` / `linux.py` | Per-OS subclasses (filled in v0.3 / v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
 
+### `app/providers/` — LLM providers with fallback, backoff and a circuit breaker (vision §4.3, D-17, D-27)
+Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly. Wiring follows the `create_agent` migration, with an eval run.
+
+| File | Responsibility |
+|---|---|
+| `base.py` | `Provider` (builds chat models with SDK retries off, classifies errors into `ErrorKind`: transient / daily limit / unavailable / auth / request); `ResilientChat`: tries candidates in order, retries transient errors (max 3 attempts, 1 s doubling with jitter, cap 30 s, `Retry-After` wins, a longer wait skips to the next candidate), never retries daily limits; `CircuitBreaker` per provider/model (opens after 3 failures or a daily limit, until the reset time or 60 s, then one half-open trial). Streaming falls back only before the first chunk. `bind_tools` / `bind` / `with_structured_output` keep the same rules and breaker |
+| `openai_compat.py` | `OpenAICompatProvider`: any OpenAI-style API (base URL + key) via `ChatOpenAI` |
+| `groq.py` | `GroqProvider`: thin wrapper; still builds `ChatGroq` (same client as today), parses Groq's TPM/RPM vs TPD/RPD limits and "try again in …" |
+| `ollama.py` | `OllamaProvider`: Ollama's OpenAI-compatible endpoint (`localhost:11434/v1`), no key, no daily limit, 120 s timeout |
+| `messages.py` | Friendly texts: `notice_message` ("Groq (…) daily limit reached …, resets in 2 h 14 min. Using Ollama (…) until then.") and `exhausted_message` (reasons, soonest reset, how to add a provider) |
+
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |
 |---|---|
