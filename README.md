@@ -373,10 +373,23 @@ Full reference: [docs/API.md](docs/API.md) · Interactive docs: **[agentos-core-
 ## Known Limitations
 
 - **Code interpreter is not a true sandbox** — keep it off for multi-user deployments.
-- **No rate limiting or refresh tokens yet** — see [docs/SECURITY.md](docs/SECURITY.md).
+- **No refresh tokens or server-side logout yet** (rate limiting and daily quotas are in place) — see [docs/SECURITY.md](docs/SECURITY.md).
 - **Uploaded images are stored on local disk** — they need a persistent disk on Render.
 - **Model availability** — Groq retires models; if chat reports the model is unavailable, set `GROQ_MODEL` / `GROQ_VISION_MODEL` to a current one (it must support tool calling + JSON mode; vision must accept images). Free-tier rate limits (HTTP 429) slow bursts of requests.
 - **Render free-tier cold starts.** First request after inactivity can take 30–40 seconds.
+
+### Known limitations (demo instance)
+
+The live demo ([backend on Render](https://agentos-core-ssl7.onrender.com), frontend on Vercel) is a free-tier showcase, not a production service:
+
+- **Cold starts:** the backend sleeps when idle; the first request can take 30–40 seconds.
+- **Shared Groq free-tier key:** all visitors share one key with per-model daily token limits. When the primary model's limit is reached, fallback models answer (answers can be weaker), and once all are exhausted chat returns "rate limited" until the limit resets.
+- **Per-user limits:** 20 chat requests/minute, 5 uploads/minute and 200 messages/day (defaults).
+- **Gmail / Calendar:** while the Google OAuth app is in *Testing* mode, only Google accounts added as test users can connect. Use a test account, not your main inbox.
+- **Code interpreter is off** on the demo.
+- **Uploaded images are lost on redeploy** (no persistent disk); text extracted from PDFs stays in memory.
+- **Accounts:** no email verification or password reset, and login tokens are kept in the browser for 7 days. Don't reuse a real password. Demo data may be reset at any time.
+- **One instance only:** the one-run-per-conversation lock is per process, so the demo runs a single backend instance.
 
 Full audit and status: [docs/BUG_AUDIT.md](docs/BUG_AUDIT.md)
 
@@ -389,8 +402,9 @@ Full audit and status: [docs/BUG_AUDIT.md](docs/BUG_AUDIT.md)
 - [x] Calendar "Check Availability" tool
 - [x] Cross-agent tool chaining (supervisor loop with hop limit)
 - [ ] Isolated sandbox for the code interpreter
-- [ ] Rate limiting and refresh tokens
-- [ ] Thread list / conversation sidebar
+- [x] Rate limiting and daily quotas
+- [x] Thread list / conversation sidebar
+- [ ] Refresh tokens and server-side logout
 - [ ] Voice interface (Whisper API)
 - [ ] Local LLM fallback (Ollama) for privacy-sensitive sessions
 
