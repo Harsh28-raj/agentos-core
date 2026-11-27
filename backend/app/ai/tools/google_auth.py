@@ -45,7 +45,7 @@ def get_credentials(user_id: str) -> Credentials:
             try:
                 creds.refresh(Request())
             except Exception as e:
-                raise GoogleNotConnected(f"Failed to refresh Google credentials, please reconnect: {e}")
+                raise GoogleNotConnected(f"Failed to refresh Google credentials, please reconnect: {e}") from e
             record.encrypted_data = encrypt_token(json.loads(creds.to_json()))
             session.commit()
         return creds

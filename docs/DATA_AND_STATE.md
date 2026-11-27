@@ -7,11 +7,11 @@
 | Users | Postgres `users` | `id` (int), `email` unique |
 | Conversation + paused approvals | LangGraph checkpointer (Postgres tables created by `AsyncPostgresSaver.setup()`) | thread key `agentos_new:<user_id>_<thread_id>` |
 | Audit trail (tool calls, approvals) | Postgres `episodic_logs` | `thread_id` column = the same thread key |
-| Per-turn metrics (Insights) | Postgres `turn_metrics` (latency_ms, input/output tokens, tools, models, status done/paused/error) | `user_id` (idx), `created_at` (idx) |
+| Per-turn metrics (Insights) | Postgres `turn_metrics` (latency_ms, input/output tokens, cache_read/cache_write tokens, cost_usd, tools, models, status done/paused/error) | `user_id` (idx), `created_at` (idx) |
 | Daily usage (quota, tokens) | Postgres `usage_daily` (messages, tokens) | `(user_id, day)` unique, day = UTC date |
 | Conversation list (sidebar) | Postgres `chat_threads` (title, created_at, updated_at) | `(user_id, thread_id)` unique |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
-| Long-term memory (facts, uploaded docs) | pgvector collection `agent_memory` (langchain-postgres tables), text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
+| Long-term memory (facts, uploaded docs) | Postgres: pgvector collection `agent_memory` (langchain-postgres tables). SQLite: `memory_chunks` table (revision `0003`). Text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
 | Uploaded images | Local disk `UPLOAD_DIR/<user_id>/<uuid>.<ext>` | per user folder |
 | Frontend session | `localStorage`: `access_token`, `theme`, `agentos_thread_<user_id>` | per browser |
 
@@ -26,15 +26,34 @@ chat_threads   id PK, user_id (idx), thread_id, title, created_at, updated_at (i
 user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_at,
                UNIQUE(user_id, service_name)   -- only on newly created tables
 ```
-No migration tool: `init_db()` runs `create_all` and `ALTER TABLE episodic_logs ADD COLUMN IF NOT EXISTS ...`
-for the HITL columns. Timestamps are naive UTC (`created_at + 'Z'` when displaying).
+**Migrations: Alembic** (`app/db/migrations/`, D-12). `init_db()` runs `alembic upgrade head` on startup through
+`app/db/migrate.py`, on the app's own connection, with `render_as_batch=True` so column changes also work on SQLite.
+- Revision `0001` (`baseline.py`) is the six tables above. Revision `0002` adds `turn_metrics.cache_read_tokens`,
+  `cache_write_tokens` (default 0) and `cost_usd` (NULL when a model had no price).
+- **Prices** live in `app/core/pricing.json` (USD per 1M tokens, list prices, with the source URLs and the date they
+  were checked). `app/core/pricing.py` prices each model call: cache reads get the model's `cached_input_discount`.
+  A model missing from the file gets no cost (`NULL`), never an estimate. Update the file when Groq changes prices. A database created before Alembic (tables present, no
+  `alembic_version`) is adopted on first start: missing baseline tables are created, the late `episodic_logs`
+  audit columns are added if absent, then it is stamped `0001`. No rows are touched. (Old Postgres databases keep
+  `JSONB` for those audit columns; the models say `JSON`. Both work.)
+- Only these tables are managed: LangGraph checkpoint tables and the pgvector memory tables are ignored.
+- **Changing the schema:** edit `app/db/models.py`, then from `backend/` run
+  `alembic revision --autogenerate -m "what changed"` (uses `DATABASE_URL`; a throwaway SQLite URL is fine), check
+  the generated file in `app/db/migrations/versions/`, and commit it. `tests/test_migrations.py` fails if models
+  and migrations disagree. Never edit a released revision or `baseline.py`.
+
+Timestamps are naive UTC (`created_at + 'Z'` when displaying).
 
 ## Checkpointer selection (`app/ai/checkpointer.py`)
 
-`CHECKPOINTER=auto` (default): Postgres if `DATABASE_URL` is Postgres → else Redis if `REDIS_URL` → else memory.
+`CHECKPOINTER=auto` (default): Postgres if `DATABASE_URL` is Postgres → else Redis if `REDIS_URL` → else SQLite if
+`DATABASE_URL` is a SQLite file → else memory.
 - **Postgres**: `AsyncPostgresSaver` over a psycopg `AsyncConnectionPool` (`autocommit`, `prepare_threshold=0` for PgBouncer/Neon).
   Verified: an approval paused in one process is resumable after a restart.
 - **Redis**: `AsyncRedisSaver` — needs **Redis Stack** (RediSearch/RedisJSON). Plain Redis fails `FT.INFO` and falls back to memory.
+- **SQLite** (desktop mode): `AsyncSqliteSaver` in a **separate file** next to the database
+  (`agentos.db` → `agentos.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
+  `tests/test_sqlite_storage.py`: an approval paused by one process is resumed by a new process from the file.
 - **Memory**: development only; everything is lost on restart. Logged as a warning.
 - If the chosen store is unreachable at startup the app logs an error and falls back to memory (it does not crash).
 - The checkpoint pool checks each connection before use and retires idle ones (`max_idle=240`), so connections
@@ -58,6 +77,10 @@ latest user message and everything after it.
 ## Long-term memory
 
 - Embeddings: FastEmbed `BAAI/bge-small-en-v1.5` (CPU, downloaded on first use; first memory call is slow).
-- Requires the `vector` extension; `PGVECTOR_AVAILABLE` reflects whether `CREATE EXTENSION` succeeded.
+- **Postgres:** requires the `vector` extension; `PGVECTOR_AVAILABLE` reflects whether `CREATE EXTENSION` succeeded.
+- **SQLite (desktop mode):** `LocalVectorStore` stores each chunk's L2-normalised float32 embedding in `memory_chunks`
+  and searches with a brute-force cosine over **the user's own rows only** (numpy); a search without a `user_id`
+  filter is refused. Fast for personal-scale memory (thousands of chunks) and needs no native SQLite extension, so it
+  works on every OS. `/system/status` shows "Local (SQLite)".
 - `add_to_memory` / `search_memory` raise `MemoryUnavailable` or DB errors; tools turn them into messages,
   `/upload` returns `503`.

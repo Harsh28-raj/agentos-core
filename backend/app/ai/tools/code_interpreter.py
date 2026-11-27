@@ -8,7 +8,8 @@ ENABLE_CODE_INTERPRETER=true. When enabled:
     throw-away working directory;
   - on POSIX it gets CPU, memory, file-size and process-count limits, set by a bootstrap
     inside the child (no preexec_fn, which is unsafe in a threaded server), and the whole
-    process group is killed on timeout;
+    process group is killed on timeout. macOS rejects the memory limit (RLIMIT_AS), so there
+    only the CPU, file-size and process limits apply;
   - stdout/stderr go to files capped by the file-size limit, never to unbounded pipes.
 That reduces the blast radius but it is NOT a real sandbox (no network or filesystem
 isolation) - see docs/SECURITY.md.
@@ -37,7 +38,16 @@ import resource, runpy, sys
 cpu, mem, fsize, nproc = (int(v) for v in sys.argv[2:6])
 for res, value in ((resource.RLIMIT_CPU, cpu), (resource.RLIMIT_AS, mem),
                    (resource.RLIMIT_FSIZE, fsize), (resource.RLIMIT_NPROC, nproc)):
-    resource.setrlimit(res, (value, value))
+    hard = resource.getrlimit(res)[1]
+    if hard != resource.RLIM_INFINITY:
+        value = min(value, hard)  # a limit can never be raised above the hard limit
+    try:
+        resource.setrlimit(res, (value, value))
+    except (ValueError, OSError):
+        # macOS refuses RLIMIT_AS below the address space Python has already reserved (several GB),
+        # which used to crash every run there. The other limits still apply; real memory isolation
+        # comes from the per-OS sandbox (docs/AGENTOS_VISION.md section 4.2).
+        pass
 script = sys.argv[1]
 sys.argv = [script]
 runpy.run_path(script, run_name="__main__")
@@ -76,8 +86,27 @@ def _kill(proc: subprocess.Popen) -> None:
 
 
 def _read(path: str) -> str:
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         return f.read(MAX_OUTPUT_CHARS + 1)
+
+
+def _exit_note(returncode: int | None) -> str:
+    """Explains an abnormal exit. A process killed by a resource limit has no output of its own, and used to be
+    reported as "executed successfully" (seen on macOS, where RLIMIT_CPU can fire before the wall-clock timeout)."""
+    if not returncode:
+        return ""
+    if returncode < 0:  # POSIX: killed by a signal
+        sig = -returncode
+        if sig == getattr(signal, "SIGXCPU", None):
+            return f"Error: Code execution timed out (CPU time limit of {config.CODE_TIMEOUT_SECONDS} seconds)."
+        if sig == getattr(signal, "SIGXFSZ", None):
+            return "Error: Code was stopped for writing too much output or file data (file size limit)."
+        try:
+            name = signal.Signals(sig).name
+        except ValueError:
+            name = str(sig)
+        return f"Error: Code was killed by signal {name} (a resource limit was probably reached)."
+    return f"Error: Code exited with status {returncode}."
 
 
 def run_python(code: str) -> str:
@@ -110,6 +139,9 @@ def run_python(code: str) -> str:
         output += f"Output:\n{stdout}\n"
     if stderr:
         output += f"Error:\n{stderr}\n"
+    note = _exit_note(proc.returncode)
+    if note and not stderr:  # a traceback already explains a normal error exit
+        output += note
     output = output or "Code executed successfully with no output."
     return output[:MAX_OUTPUT_CHARS]
 

@@ -9,7 +9,7 @@ import asyncio
 import math
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
@@ -72,11 +72,11 @@ def client_ip(request: Request) -> str:
 
 
 def utc_day() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    return datetime.now(UTC).strftime("%Y-%m-%d")
 
 
 def seconds_until_utc_midnight() -> int:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     tomorrow = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     return int((tomorrow - now).total_seconds()) + 1
 
@@ -146,7 +146,8 @@ async def record_tokens(user_id: str, tokens: int) -> None:
 
 
 async def record_turn(user_id: str, thread_id: str, status: str, latency_ms: float = 0, input_tokens: int = 0,
-                      output_tokens: int = 0, tools: int = 0, models: list[str] | None = None) -> None:
+                      output_tokens: int = 0, tools: int = 0, models: list[str] | None = None,
+                      cache_read_tokens: int = 0, cache_write_tokens: int = 0, cost_usd: float | None = None) -> None:
     """Stores one turn for the Insights page and adds its tokens to today's usage (best effort)."""
     from app.db.models import TurnMetric
     if not AsyncSessionLocal:
@@ -155,7 +156,9 @@ async def record_turn(user_id: str, thread_id: str, status: str, latency_ms: flo
         async with AsyncSessionLocal() as session:
             session.add(TurnMetric(user_id=user_id, thread_id=thread_id, status=status, latency_ms=round(latency_ms, 1),
                                    input_tokens=input_tokens, output_tokens=output_tokens, tools=tools,
-                                   models=",".join(models or []) or None))
+                                   models=",".join(models or []) or None, cache_read_tokens=cache_read_tokens,
+                                   cache_write_tokens=cache_write_tokens,
+                                   cost_usd=round(cost_usd, 6) if cost_usd is not None else None))
             await session.commit()
     except Exception:
         pass

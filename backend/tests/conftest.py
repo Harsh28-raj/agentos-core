@@ -23,7 +23,8 @@ os.environ.update({
 os.environ.pop("REDIS_URL", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from typing import Any, Callable  # noqa: E402
+from collections.abc import Callable  # noqa: E402
+from typing import Any  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -59,11 +60,25 @@ class ScriptedChatModel(BaseChatModel):
 
 
 def route(name: str) -> str:
-    return '{"next": "%s"}' % name
+    return f'{{"next": "{name}"}}'
 
 
 def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+class _NoEmbeddingModel:
+    """Tests never download or run the real embedding model (~130 MB): memory fails cleanly unless a test opts in."""
+    def __init__(self, **kwargs):
+        raise RuntimeError("embedding model disabled in tests")
+
+
+@pytest.fixture(autouse=True)
+def _no_real_memory(monkeypatch):
+    from app.db import vector_store
+    monkeypatch.setattr("langchain_community.embeddings.FastEmbedEmbeddings", _NoEmbeddingModel)
+    monkeypatch.setattr(vector_store, "_vector_store", None)
+    monkeypatch.setattr(vector_store, "_last_failure", None)
 
 
 @pytest.fixture(autouse=True)

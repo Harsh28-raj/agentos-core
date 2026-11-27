@@ -42,8 +42,9 @@ stores prompts, responses or tool content.
 **Why:** Those logs contain the user's full prompts and code.
 
 ## D-7 OTPs are redacted at the Gmail tool layer (2026-11-27)
-**Decision:** `read_email` / `search_emails` replace detected OTP codes with `[OTP hidden]` before the text
-reaches any model. The OTP card gets codes from a separate non-LLM endpoint, `GET /api/v1/mail/otp`:
+**Decision:** `read_email_content` / `search_emails` replace detected OTP codes with `[REDACTED_CODE]` before the
+text reaches any model (`app/ai/redaction.py`; shipped early, ahead of v0.6, because the chat agent already reads
+email today). The OTP card gets codes from a separate non-LLM endpoint, `GET /api/v1/mail/otp`:
 - normal auth (token + Host check), scoped by `user.id`
 - not registered as a tool, so no agent can call it
 - returns only codes detected in the last 10 minutes, with `Cache-Control: no-store`
@@ -67,3 +68,120 @@ implementations ship before v1.2.
 kill-on-close) inside an AppContainer with no network capability, via `pywin32` in `platform/windows.py`.
 **Why:** Python's `resource` module doesn't exist on Windows, so today's limits do nothing there. Job Objects are
 the native Windows way to enforce them.
+
+## D-11 Old team repo: no cost-tracking code to reuse (2026-11-27)
+**Decision:** Build cost tracking fresh in the v0.1 provider layer.
+**Why:** `sarthakkaushik927/AgentOS` (`backend-dev`) only sums `usage_metadata` input/output tokens per streamed
+run and sends the totals in the last SSE event. No cost, pricing, cache tokens or storage. The current
+`turn_metrics` already covers that.
+
+## D-12 Alembic for migrations, batch mode for SQLite (2026-11-27)
+**Decision:** Schema changes go through Alembic with `render_as_batch=True` in `env.py`. The existing tables
+become the baseline revision; the hand-written `ALTER TABLE` calls in `init_db()` are replaced.
+**Why:** SQLite can't alter or drop most columns in place; batch mode recreates the table. The current
+`ADD COLUMN IF NOT EXISTS` statements are Postgres-only.
+
+## D-13 v0.1 providers are Groq and Ollama only (2026-11-27)
+**Decision:** The v0.1 provider interface ships with Groq (today's provider) and Ollama (offline). OpenAI and
+Anthropic follow in v0.2.
+**Why:** Two providers, one cloud and one local, are enough to prove the interface; a smaller v0.1 ships sooner.
+
+## D-14 Watches: local matching, approval to create, approval to follow up (2026-11-27)
+**Decision:**
+- `create_watch` pauses with `interrupt()` and a preview before saving, like `remember_fact`.
+- Matching (thread ID → sender domain → company name) runs locally with no LLM; only a matched message is
+  sent to a small model for classification, OTP-redacted and wrapped as untrusted content.
+- The `watches` table gets a `user_id` column on top of the requested fields.
+- Follow-up drafts after 7 days are suggestions only and are sent through `send_email` approval.
+- Polling uses Gmail `history.list` with a per-user cursor, falling back to `messages.list` when the cursor expires.
+**Why:** CLAUDE.md rules 1 and 3 (scope by user; side effects need a preview), fewer tokens, and no email ever
+sent without the user seeing it.
+
+## D-15 Plugin contract in v0.2, `platform/` skeleton in v0.1 (2026-11-27)
+**Decision:** The `platform/` layer skeleton (abstract class, OS selection, "unsupported" results) ships in v0.1
+with desktop mode, whose keychain and `~/.agentos/` path code are its first users. The plugin contract ships at
+the start of v0.2; the AI Usage segment is the first one built on it. v0.3 only adds the Windows platform
+implementations and the first desktop segments.
+**Why:** Both must exist before v0.3, so the desktop shell builds on them instead of inventing ad-hoc paths that
+need reworking later. Each lands with the first feature that actually uses it.
+
+## D-16 Minimal in-daemon scheduler and system collector in v0.3 (2026-11-27)
+**Decision:** v0.3 adds, before the Health segment, a minimal scheduler that runs periodic async jobs inside the
+daemon (no separate service, no stored job state, overlapping runs skipped) and a system collector that samples
+CPU, RAM and disk with `psutil` every 30 s into SQLite, deleting samples older than 30 days. Health ships with disk,
+RAM and CPU rules; the battery rule stays in v0.4 with the battery collector.
+**Why:** The Health rules need data and a polling loop. The same scheduler is reused by the usage collectors
+(v0.4), Watches polling (v0.6) and the Morning Brief (v1.0), so it is kept small and generic.
+
+## D-17 Provider resilience and a generic OpenAI-compatible provider (2026-11-27)
+**Decision:** `providers/base.py` implements fallback across providers in the user's order (Groq → other configured
+providers → Ollama last), retries transient errors with exponential backoff + jitter (max 3, cap 30 s) honouring
+`Retry-After`, never retries daily-limit errors, and keeps an in-memory circuit breaker per provider/model (open after
+3 failures or a daily-limit error, until the reset time or 60 s, then one trial call). A generic `openai_compat.py`
+provider covers any OpenAI-style API; `groq.py` is a thin wrapper on it. Limit errors produce a friendly message with
+the reset time.
+**Why:** Each install has its own quota (BYOK), so resilience is about never leaving one user stuck. Multiple keys for
+one account don't help (limits are per organization); other providers and Ollama do. One compatible provider file
+gives users many hosts at once.
+
+## D-18 LLM keys in the OS keychain from v0.1 (2026-11-27)
+**Decision:** Un-parked from post-v1.0. Desktop mode (v0.1 #7) stores the user's LLM keys in the keychain with the
+same code as the localhost token. Google tokens stay encrypted in the database and remain parked.
+**Why:** BYOK is how AgentOS scales; keys must never sit in plain-text config.
+
+## D-19 Demo protections (2026-11-27)
+**Decision:** The public demo gets a 20 messages/day per-user quota, optional session-only BYOK and an out-of-quota
+banner with the reset time and an "install it yourself" link. Session keys stay in browser session memory, go with
+each request, are used for that request only, and are never stored, logged, traced (LangSmith) or written into
+`RunnableConfig`/checkpoints. Ships in v0.2, before the open-source launch brings traffic; the quota change is
+config-only and can happen sooner.
+**Why:** The demo is the only place one key is shared by everyone.
+
+## D-20 MIT license and a launch kit in v0.2 (2026-11-27)
+**Decision:** Un-parked. v0.2 adds an MIT `LICENSE`, `CONTRIBUTING.md`, a root `SECURITY.md` for vulnerability
+reports (the internal rules stay in `docs/SECURITY.md`), issue and PR templates, `good first issue` labels on a
+starter set of issues, and a README with install steps and a demo GIF.
+**Why:** v0.2 is the open-source launch; without a license the code isn't legally reusable, and contributors need
+a clear way in.
+
+## D-21 Works without an LLM key (2026-11-27)
+**Decision:** The daemon starts and the AI Usage tracker, waste detector, Usage, Health, search, OTP card, cached
+brief cards and `agentos usage` work with no key. Only chat/agents and LLM-based mail features (summaries,
+Important/FYI, Watches classification, brief summary) need a key or Ollama, and they degrade with a clear message.
+Search embeddings run locally (Ollama if present, else a bundled in-process model). A no-key CI test exists from v0.1.
+**Why:** A first-run user should get value before configuring anything, and most segments don't need an LLM.
+
+## D-22 Unsigned builds first, code signing after v1.0 (2026-11-27)
+**Decision:** v1.0 ships unsigned installers with documented bypass steps and includes an uninstaller. Code signing
+is parked until after v1.0.
+**Why:** Signing certificates cost money and setup time; documented bypass steps are enough for early adopters.
+
+## D-23 Langfuse tracing parked (2026-11-27)
+**Decision:** Not scheduled. LangSmith tracing stays as the existing opt-in option.
+**Why:** A second tracer adds scope without helping the v0.2.x waste detector, which uses AgentOS's own usage data.
+Revisit if self-hosted tracing is wanted for local-first privacy.
+
+## D-24 Packaging: one dependency list, import package stays `app` for now (2026-11-28)
+**Decision:** `backend/pyproject.toml` defines the `agentos` distribution and the `agentos` command
+(`app.cli:main`). Its dependencies are read from `requirements.txt`, which Docker and Render keep using, so there is
+one list of pins. The ruff config moved into `[tool.ruff]`. The import package stays `app` (a namespace package);
+renaming it to `agentos` is deferred until before the first PyPI release (v1.0), because it touches every import,
+including the agent code.
+**Why:** Gives every planned CLI command a home now without changing deployments or the agent code during the
+`create_agent` migration. A generic top-level `app` package is fine for editable/dev installs, not for PyPI.
+
+## D-25 SQLite memory: brute-force cosine in numpy, not sqlite-vec (2026-11-28)
+**Decision:** In SQLite mode, long-term memory stores L2-normalised float32 embeddings in `memory_chunks` (Alembic
+revision `0003`) and searches the user's own rows with a numpy dot product. The SQLite checkpointer writes to a
+separate `<name>.checkpoints.db` (WAL).
+**Why:** sqlite-vec needs Python's `sqlite3` to allow loadable extensions, which some builds (macOS system Python,
+pyenv) disable, breaking the cross-platform goal. Personal-scale memory (thousands of chunks) searches in
+milliseconds without an index. Revisit with sqlite-vec or an ANN index if memory grows past ~100k chunks. A separate
+checkpoint file avoids "database is locked" between checkpoint writes and the app's own writes.
+
+## D-26 Desktop mode ignores backend/.env (2026-11-28)
+**Decision:** With `AGENTOS_MODE=desktop`, `config.py` does not call `load_dotenv()`. Settings come only from real
+environment variables, `~/.agentos/config.toml` and the OS keychain. The mode itself may still be set in `.env`.
+**Why:** Found while testing desktop mode: `.env` was loaded first, so its server `DATABASE_URL` (the Neon database)
+won over the desktop SQLite default and a local test run reached the server database. A server configuration must
+never steer a desktop daemon. `tests/test_desktop_mode.py::test_desktop_mode_never_reads_backend_env` guards this.

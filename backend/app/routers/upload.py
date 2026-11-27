@@ -65,7 +65,7 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
             )
     except Exception as e:
         logger.exception("Upload parsing failed")
-        raise HTTPException(status_code=422, detail=f"Could not read the file: {e}")
+        raise HTTPException(status_code=422, detail=f"Could not read the file: {e}") from e
 
     if not (text or "").strip():
         raise HTTPException(status_code=400, detail="No readable text/content found in the file.")
@@ -81,7 +81,7 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
     try:
         chunks = await run_in_threadpool(add_to_memory, text, user.id, metadata)
     except Exception as e:
-        raise HTTPException(status_code=503, detail=f"File was read but could not be saved to memory: {e}")
+        raise HTTPException(status_code=503, detail=f"File was read but could not be saved to memory: {e}") from e
 
     return {
         "status": "success",

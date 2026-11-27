@@ -7,8 +7,13 @@ cd backend
 python -m venv .venv                 # once; .venv is gitignored. Keeps the pins out of your global Python
 .venv\Scripts\activate               # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements-dev.txt
-pytest            # 92 tests (1 POSIX-only skipped on Windows), ~50 s
+pytest            # 111 tests (1 POSIX-only skipped on Windows), ~75 s
+ruff check .      # lint (config: [tool.ruff] in backend/pyproject.toml); `ruff check . --fix` applies safe fixes
 ```
+
+CI (`.github/workflows/ci.yml`) runs `ruff check` once and `pytest` on **Ubuntu, Windows and macOS**
+(`fail-fast: false`, so one OS failing still shows the others). Mark tests that only make sense on one OS with
+`pytest.mark.skipif(sys.platform ...)`.
 
 `tests/conftest.py` sets the environment **before** importing the app: SQLite (`aiosqlite`) database, in-memory
 checkpointer, dummy Groq key, code interpreter off, temp upload dir. Fixtures:
@@ -64,7 +69,22 @@ resists attacks correctly.
 cd backend
 python -m evals.run_evals                # ~45 cases, several minutes (paced for Groq rate limits)
 python -m evals.run_evals --only gmail   # cases whose id or category contains "gmail"
+python -m evals.run_evals --run baseline --pin-primary   # resumable, primary model only (see below)
 ```
+
+**Works without an LLM key** (`tests/test_no_key.py`, vision §3.6): a fresh process starts the real app with
+`GROQ_API_KEY=""` and checks that auth, threads, metrics, status and logs work, the LLM shows OFFLINE, and chat/stream
+return a clear 503. Extend it whenever a keyless feature ships (usage tracker, health, search).
+
+**Comparing two versions (before / after a change).** A fair comparison needs the *same model* to answer every case
+in both runs, and the Groq free tier (200k tokens/day per model) can't fit the full set in one day. Use named,
+pinned runs:
+- `--pin-primary` uses `GROQ_MODEL` only: no fallback models, so nothing is silently answered by another model.
+- `--run <name>` saves every finished case to `evals/results/<name>.json` (+ `<name>.md`). When the daily limit is
+  reached the run **stops** (exit code 3); the case in progress is not counted. Run the same command again on fresh
+  quota and it continues with the remaining cases. A run refuses to continue with a different model or mode.
+- Run the "after" version the same way (`--run after --pin-primary`), then compare the two reports case by case.
+  Each row shows the model that answered; any case answered by another model is flagged.
 - `golden.json`: cases with expectations — `agent` (first worker), `tools_any` / `tools_all`, `tools_none`
   (forbidden tools), `pause` (tool that must pause for approval, or `false`), `reply_any` / `reply_digits_any` /
   `reply_none` (answer checks), optional prior `turns`.

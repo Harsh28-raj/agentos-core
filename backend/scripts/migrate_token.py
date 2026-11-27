@@ -32,7 +32,7 @@ async def migrate(email: str):
         print("token.json or token.json.bak not found. Run generate_token.py first.")
         return
 
-    with open(token_path, "r") as f:
+    with open(token_path) as f:
         token_data = json.load(f)
 
     session = SyncSessionLocal()

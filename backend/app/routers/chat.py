@@ -29,6 +29,7 @@ from app.ai.agents.supervisor import MEMBERS
 from app.core import config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
+from app.core.pricing import call_cost, usage_parts
 from app.core.ratelimit import count_message, limit_chat, record_turn
 from app.db.models import ChatThread, EpisodicLog, _utcnow
 from app.db.postgres import AsyncSessionLocal, log_episodic_event
@@ -304,7 +305,8 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
     """Runs the graph once and yields UI events. Tool calls are written to the audit log here,
     so /chat, /chat/approve and /chat/stream all leave the same trail. The final event is
     either {"type": "hitl_pause", ...} or {"type": "done", ...}."""
-    input_tokens = output_tokens = 0
+    input_tokens = output_tokens = cache_read = cache_write = 0
+    cost: float | None = 0.0  # becomes None as soon as one call's model has no price
     started_at, tools_used = time.monotonic(), 0
     last_route = None
     open_tools: dict[str, str] = {}  # run_id -> tool name, for tools that started but did not finish
@@ -342,8 +344,14 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
                 if model_name != config.GROQ_MODEL and model_name != config.GROQ_VISION_MODEL:
                     logger.warning(f"Fallback model answered: {model_name} (primary {config.GROQ_MODEL})")
             usage = getattr(event.get("data", {}).get("output"), "usage_metadata", None) or {}
-            input_tokens += usage.get("input_tokens", 0)
-            output_tokens += usage.get("output_tokens", 0)
+            call_in, call_out, call_read, call_write = usage_parts(usage)
+            input_tokens += call_in
+            output_tokens += call_out
+            cache_read += call_read
+            cache_write += call_write
+            if usage and cost is not None:
+                call = call_cost(model_name, call_in, call_out, call_read, call_write)
+                cost = None if call is None else cost + call
             gate = gates.pop(run_id, None)
             if gate and (rest := gate.finish()):
                 yield {"type": "token", "content": rest}
@@ -359,7 +367,7 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
     # One metrics row per turn (Insights page); its tokens also count towards today's usage
     user_id, thread_id = _key_parts(key)
     _spawn(record_turn(user_id, thread_id, "paused" if interrupts else "done", (time.monotonic() - started_at) * 1000,
-                       input_tokens, output_tokens, tools_used, models))
+                       input_tokens, output_tokens, tools_used, models, cache_read, cache_write, cost))
     if interrupts:
         # A tool paused by interrupt() never emits on_tool_end; it is re-run on resume
         for open_run_id, tool_name in open_tools.items():
@@ -368,7 +376,9 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
         return
     state = await graph.aget_state(cfg)
     yield {"type": "done", "reply": final_reply(list(state.values.get("messages", []))),
-           "tokens": {"input": input_tokens, "output": output_tokens, "total": input_tokens + output_tokens},
+           "tokens": {"input": input_tokens, "output": output_tokens, "total": input_tokens + output_tokens,
+                      "cache_read": cache_read, "cache_write": cache_write,
+                      "cost_usd": round(cost, 6) if cost is not None else None},
            "models": models}
 
 
@@ -431,7 +441,7 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_
     try:
         return await run_detached(work())
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
     except Exception as e:
         logger.exception("Chat error")
         _spawn(record_turn(user.id, request.thread_id, "error"))
@@ -478,12 +488,12 @@ async def approve_hitl(request: ApproveRequest, user: CurrentUser = Depends(limi
                 return await run_turn(graph, cfg, resume_command(interrupts, decide), key)
             except Exception as e:
                 logger.exception("Approve error")
-                raise HTTPException(status_code=500, detail=friendly_error(e))
+                raise HTTPException(status_code=500, detail=friendly_error(e)) from e
 
     try:
         result = await run_detached(work())
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
 
     status = "rejected" if request.action == "REJECT" else "resumed"
     message = {"CONFIRM": "Action approved and resumed.", "EDIT": "Action edited and resumed.",
@@ -571,7 +581,7 @@ async def delete_chat_history(thread_id: str, user: CurrentUser = Depends(get_cu
                                                                    ChatThread.thread_id == thread_id))
                     await session.commit()
     except ThreadBusy:
-        raise HTTPException(status_code=409, detail=BUSY_DETAIL)
+        raise HTTPException(status_code=409, detail=BUSY_DETAIL) from None
     return {"status": "success", "message": f"Deleted thread {thread_id}"}
 
 

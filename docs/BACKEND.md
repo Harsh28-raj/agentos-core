@@ -1,12 +1,13 @@
 # Backend (`backend/`)
 
-FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`.
+FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`, or `agentos serve` after `pip install -e .` (package metadata, the `agentos` command and the ruff config are in `pyproject.toml`; runtime pins stay in `requirements.txt`).
 
 ## File map
 
 ### `app/`
 | File | Responsibility |
 |---|---|
+| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`. Later: `usage`, `init`, `wipe` |
 | `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer, builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting
@@ -14,32 +15,44 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 |---|---|
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
-| `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity |
+| `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
+| `desktop.py` | Desktop mode (`AGENTOS_MODE=desktop`): `apply()` (config.toml defaults, SQLite default, keychain secrets → environment; called by `config.py`), `local_token()`, `token_matches()`, `host_allowed()`, `PROVIDERS` for `agentos keys` |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
+| `pricing.py` + `pricing.json` | Model list prices (USD per 1M tokens, source + check date); `call_cost(model, input, output, cache_read, cache_write)` → USD or `None` for unpriced models; `usage_parts(usage_metadata)` |
 
 ### `app/db/`
 | File | Responsibility |
 |---|---|
 | `models.py` | SQLAlchemy models: `User`, `EpisodicLog`, `UserToken` |
-| `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` creates tables + pgvector (separate transaction) and sets `PGVECTOR_AVAILABLE`. `log_episodic_event()` |
-| `vector_store.py` | Lazy PGVector store (FastEmbed `bge-small-en-v1.5`). `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
+| `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` enables pgvector (separate transaction, sets `PGVECTOR_AVAILABLE`), then applies Alembic migrations. `log_episodic_event()` |
+| `migrate.py` | `migrate(connection)`: adopts a pre-Alembic database at baseline `0001`, then `alembic upgrade head` (called by `init_db()`) |
+| `migrations/` | Alembic: `env.py` (own tables only, `render_as_batch=True`), `baseline.py` (schema of `0001`), `versions/`. CLI config: `backend/alembic.ini` |
+| `vector_store.py` | Lazy long-term memory store (FastEmbed `bge-small-en-v1.5`): PGVector on Postgres, `LocalVectorStore` (`memory_chunks` + numpy cosine, per user) on SQLite. `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
 
 ### `app/ai/`
 | File | Responsibility |
 |---|---|
 | `llm.py` | `get_llm()`, `get_vision_llm()`, `now_context()` (date/timezone line for prompts), `context_window()` (safe history tail), `agent_prompt()` (prompt callable for workers) |
 | `llm_wrapper.py` | `FallbackLLMWrapper`: converts tool calls that small Llama models print as JSON text into real tool calls (only for names of tools bound to that model) |
-| `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / MemorySaver, with fallback to memory |
+| `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / AsyncSqliteSaver (`<name>.checkpoints.db`) / MemorySaver, with fallback to memory |
+| `redaction.py` | `redact_codes(text, context="")`: replaces OTP-like codes (4–8 digits near "OTP", "code", "verification", …) with `[REDACTED_CODE]` before email text reaches a model |
 | `agents/supervisor.py` | `build_supervisor_graph(checkpointer, llm=None, worker_llm=None)`, router prompt, hop limit, `MEMBERS` |
 | `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_react_agent` with tools + system prompt |
 | `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact` (approval), `recall_fact` (user-scoped), re-exports calculator/weather |
-| `tools/gmail.py` | `search_emails`, `read_email_content`, `draft_email`, `send_email` (**interrupt**), `extract_body()` |
+| `tools/gmail.py` | `search_emails`, `read_email_content` (both redact one-time codes in subject/snippet/body), `draft_email`, `send_email` (**interrupt**), `extract_body()` |
 | `tools/calendar_tools.py` | `check_calendar_availability`, `create_calendar_event` (**interrupt**) |
 | `tools/google_auth.py` | Loads/refreshes a user's encrypted Google credentials; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
 | `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; approval of the exact code, no secrets in env, rlimits incl. process count, capped output files, process-group kill |
 | `tools/vision.py` | `analyze_image(file_name)` — only files in `UPLOAD_DIR/<user_id>/`; `describe_image_bytes()` |
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
+
+### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
+| File | Responsibility |
+|---|---|
+| `__init__.py` | `current()` → the `Platform` for this OS (cached); `for_os(sys_platform)` |
+| `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); stubs for autostart, startup apps, OS updates, foreground app, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
+| `windows.py` / `macos.py` / `linux.py` | Per-OS subclasses (filled in v0.3 / v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
 
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |

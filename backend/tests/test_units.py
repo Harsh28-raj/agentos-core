@@ -102,3 +102,23 @@ def test_analyze_image_rejects_paths_outside_user_folder():
         result = analyze_image.invoke({"file_name": name}, config=cfg)
         assert result.startswith("Error")
     assert "no authenticated user" in analyze_image.invoke({"file_name": "a.png"})
+
+
+def test_code_interpreter_exit_notes():
+    """A run killed by a resource limit must never be reported as a success (macOS CI: RLIMIT_CPU won the race)."""
+    import signal
+
+    from app.ai.tools.code_interpreter import _exit_note
+    assert _exit_note(0) == "" and _exit_note(None) == ""
+    assert "exited with status 3" in _exit_note(3)
+    if hasattr(signal, "SIGXCPU"):
+        assert "timed out (CPU time limit" in _exit_note(-signal.SIGXCPU)
+        assert "file size limit" in _exit_note(-signal.SIGXFSZ)
+        assert "SIGKILL" in _exit_note(-signal.SIGKILL)
+
+
+@pytest.mark.skipif(not hasattr(__import__("signal"), "SIGXCPU"), reason="POSIX signals")
+def test_code_interpreter_reports_a_cpu_limit_kill(monkeypatch):
+    monkeypatch.setattr(config, "ENABLE_CODE_INTERPRETER", True)
+    out = run_python("import os, signal; os.kill(os.getpid(), signal.SIGXCPU)")
+    assert "timed out (CPU time limit" in out and "successfully" not in out
