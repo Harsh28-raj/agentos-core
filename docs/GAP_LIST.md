@@ -90,7 +90,7 @@ no pricing data, no cache-token handling and no storage. The current repo alread
 
 ## 6. Work order (agreed 2026-11-27)
 
-One PR per item, each reviewed before merge, in this order:
+One commit per item, pushed directly to `main` after `ruff` and `pytest` pass locally (no PRs since 2026-11-28; CI runs on every push), in this order:
 
 | # | Item | Notes |
 |---|---|---|

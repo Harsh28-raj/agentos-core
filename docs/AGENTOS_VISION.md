@@ -425,7 +425,7 @@ hook and runs fine on the existing backend and web UI (D-4).
 
 ## 8. Engineering Process
 - GitHub Projects board: Backlog → This Week → In Progress → Done
-- One issue per feature, one branch per issue, PR into `main`
+- Solo workflow (since 2026-11-28): one small commit per work item, pushed directly to `main` after `ruff` and `pytest` pass locally; CI runs on every push to `main`. PRs come back for outside contributors after the open-source launch
 - Conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`)
 - CI on every PR: `pytest`, frontend check, Docker build, evals (all exist today); to be added: `ruff` and the Windows/macOS/Ubuntu backend test matrix (v0.1), Tauri build per OS as each ships (Windows v0.3, macOS v1.2, Linux v1.3) — see §4.2
 - **Definition of Done:** code + tests + docs updated + used it personally for a day
