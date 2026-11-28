@@ -198,3 +198,16 @@ counting against the breaker.
 evals measure the `create_agent` migration alone. One OpenAI-style code path covers Ollama and every compatible host
 with one extra dependency (`langchain-openai`). Making a user wait minutes for one provider when another can answer
 is worse than switching.
+
+## D-28 AI usage data: one table, Claude Code read only in desktop mode (2026-11-28)
+**Decision:** `ai_usage` holds usage from every source with a `user_id`. AgentOS turns are copied from `turn_metrics`
+(by id watermark; turns are never updated). Claude Code usage is imported from `~/.claude/projects/**/*.jsonl` (or
+`CLAUDE_CODE_DIR`) **only in desktop mode**, for the local user. Each API reply is one row keyed by its message id;
+a reply logged several times while streaming keeps its largest token counts. `input_tokens` includes cache reads and
+writes, as in `turn_metrics` (Anthropic reports them separately). Costs use list prices from `pricing.json`, with
+1-hour cache writes priced separately, and are shown as API-equivalent cost.
+**Why:** On a server, log files on disk belong to whoever runs the server, never to the signed-in user (CLAUDE.md rule
+1). Keying by message id makes re-reads and partial lines safe; counting each log line would roughly double the
+totals (about 2.3 lines per reply in real logs). Subscription users don't pay list prices, but the API-equivalent
+cost is what makes waste visible and comparable across tools.
+

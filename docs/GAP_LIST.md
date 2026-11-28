@@ -156,7 +156,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | ahead of v0.6 | ✅ #9 | `redact_codes()` → `[REDACTED_CODE]` in `search_emails` / `read_email_content` |
 | `GET /api/v1/mail/otp` non-LLM endpoint | 6.4 | v0.6 | ❌ | D-7 |
 | Sensitive files excluded from the search index | 3.3 | v0.5 | ❌ | |
-| Claude Code logs: usage fields only | 3.3 | v0.2 | ❌ | D-6 |
+| Claude Code logs: usage fields only | 3.3 | v0.2 | 🔄 | `app/usage/claude_code.py`; test checks no content is stored (D-6, D-28) |
 | Untrusted tool output (prompt-injection defence) | 3.3 | existing | ✅ | `guardrails.py` |
 | Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ✅ | D-5; tested: right token + wrong host → 403, right host + no token → 401 |
 | No telemetry | 3.3 | 🔁 | ✅ | none sent today |
@@ -231,7 +231,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | System collector (psutil every 30 s: CPU / RAM / disk → SQLite) | 6.1 | v0.3 | ❌ | before the Health segment; 30-day retention |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
-| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | ❌ | |
+| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🔄 | data layer (revision `0004`) in an open PR; queries, budgets, API, CLI, UI next |
 | `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.2.x, optional |
 | `ai_usage` source 4: web chat time from app usage | 6.2 | **Post-v1.0 / not planned** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
 | Budget alerts + weekly forecast | 6.2 | v0.2 | ❌ | in the web UI; desktop notifications only from v0.3 |

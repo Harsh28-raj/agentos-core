@@ -37,6 +37,7 @@ Template: `backend/.env.example`.
 | `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | | Per client IP: `/auth/login`, `/auth/register` (brute-force guard). `0` disables |
 | `DAILY_MESSAGE_QUOTA` | `200` | | Messages per user per UTC day (stored in `usage_daily`). `0` disables |
 | `TRUST_PROXY_HEADERS` | `false` | | Read the client IP from `X-Forwarded-For`. Enable only behind a reverse proxy you control, or clients can spoof their IP |
+| `CLAUDE_CODE_DIR` | `~/.claude/projects` | | Claude Code session logs for the AI usage tracker. Read **only in desktop mode**, and only usage fields (model, tokens, time, session id, project path), never prompts or code (D-6) |
 | `UPLOAD_DIR` | `backend/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |
