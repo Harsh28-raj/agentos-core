@@ -48,7 +48,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | `pricing.json` | ✅ | `app/core/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
 | AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
 | AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
-| `agentos usage` CLI command | ❌ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
+| `agentos usage` CLI command | 🔄 | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
 | Waste detector | ❌ | | v0.2.x |
 | Baseline cost-per-task eval report | ❌ | Eval suite exists; add cost/tokens per task to its output | v0.2.x |
 | Desktop shell (Tauri, hotkey, donut) | ❌ | | v0.3 |
@@ -231,11 +231,11 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | System collector (psutil every 30 s: CPU / RAM / disk → SQLite) | 6.1 | v0.3 | ❌ | before the Health segment; 30-day retention |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
-| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🔄 | data layer (revision `0004`) in an open PR; queries, budgets, API, CLI, UI next |
+| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🔄 | data layer (revision `0004`, #26) and reports (`/usage/summary`, `agentos usage`) in open PRs; Insights UI next |
 | `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.2.x, optional |
 | `ai_usage` source 4: web chat time from app usage | 6.2 | **Post-v1.0 / not planned** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
-| Budget alerts + weekly forecast | 6.2 | v0.2 | ❌ | in the web UI; desktop notifications only from v0.3 |
-| `agentos usage` CLI | 6.2 | v0.2 | ❌ | needs packaging (v0.1) |
+| Budget alerts + weekly forecast | 6.2 | v0.2 | 🔄 | status + forecast in `/usage/summary` and `agentos usage` (D-29); web UI next; desktop notifications only from v0.3 |
+| `agentos usage` CLI | 6.2 | v0.2 | 🔄 | `--period`, `--by`, `--json`; desktop mode, works without the server |
 | Semantic search: watcher, extractors, embeddings, hybrid + rerank | 6.3 | v0.5 | ❌ | |
 | Search eval set: 30–50 labelled queries over a fixed sample folder (top-5 ≥ 80%) | 6.3, 9 | v0.5 | ❌ | |
 | Mail classification (Gmail categories + LLM Important/FYI) | 6.4 | v0.6 | ❌ | |

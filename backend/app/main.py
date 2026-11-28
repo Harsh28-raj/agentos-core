@@ -15,6 +15,7 @@ from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
 from app.routers.system import router as system_router
 from app.routers.upload import router as upload_router
+from app.routers.usage import router as usage_router
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("agentos")
@@ -78,6 +79,7 @@ app.include_router(upload_router)
 app.include_router(logs_router)
 app.include_router(integrations_router)
 app.include_router(system_router)
+app.include_router(usage_router)
 
 
 @app.get("/")

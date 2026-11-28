@@ -85,6 +85,18 @@ approvals_requested, errors, fallback_turns, tool_calls}, top_tools: [{tool, cou
 `cost_usd` is the **list-price** cost from `app/core/pricing.json` (free-tier use is actually billed $0);
 `cost_unknown_turns` counts turns where a model had no price, which are left out of `cost_usd` rather than guessed.
 
+## AI usage — `GET /usage/summary?period=week&by=source`
+The caller's AI spending for the current `day` / `week` / `month` (in `DEFAULT_TIMEZONE`; weeks start Monday),
+broken down `by` `source` (AgentOS, Claude Code), `model`, `project` or `day`. Each call first pulls in new usage
+(AgentOS turns; Claude Code logs **in desktop mode only**, D-28). Response:
+`{period, by, timezone, start, end, now, totals: {requests, input_tokens, output_tokens, cache_read_tokens,
+cache_write_tokens, cost_usd, unpriced_requests, cache_savings_usd}, breakdown: [{key, ...same fields}],
+forecast_cost_usd, budget: {limit_usd, spent_usd, percent, status, forecast_status} | null, claude_code, cost_basis}`.
+`forecast_cost_usd` is linear to the end of the period (null in its first 2%). `budget` uses
+`USAGE_BUDGET_WEEKLY_USD` / `USAGE_BUDGET_MONTHLY_USD`; `status` is `ok`, `warning` (≥ 80%) or `over` (≥ 100%).
+Costs are API-equivalent list prices. Strictly per user. Bad `period` / `by` → 422.
+The same report in a terminal: `agentos usage [--period day|week|month] [--by source|model|project|day] [--json]`.
+
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).
 - PDF (≤ 300 pages, parsed with `pypdf`) → text extracted; image → described by `GROQ_VISION_MODEL`, then (only if

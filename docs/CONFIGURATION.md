@@ -38,6 +38,8 @@ Template: `backend/.env.example`.
 | `DAILY_MESSAGE_QUOTA` | `200` | | Messages per user per UTC day (stored in `usage_daily`). `0` disables |
 | `TRUST_PROXY_HEADERS` | `false` | | Read the client IP from `X-Forwarded-For`. Enable only behind a reverse proxy you control, or clients can spoof their IP |
 | `CLAUDE_CODE_DIR` | `~/.claude/projects` | | Claude Code session logs for the AI usage tracker. Read **only in desktop mode**, and only usage fields (model, tokens, time, session id, project path), never prompts or code (D-6) |
+| `USAGE_BUDGET_WEEKLY_USD` | `0` | | Weekly AI spending budget per user, in API-equivalent USD (`/usage/summary`, `agentos usage`): warning at 80%, over at 100%. `0` = no budget |
+| `USAGE_BUDGET_MONTHLY_USD` | `0` | | Same, per calendar month |
 | `UPLOAD_DIR` | `backend/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |

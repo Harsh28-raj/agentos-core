@@ -7,7 +7,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 ### `app/`
 | File | Responsibility |
 |---|---|
-| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`. Later: `usage`, `init`, `wipe` |
+| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`, `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required). Later: `init`, `wipe` |
 | `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer, builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting
@@ -69,6 +69,7 @@ Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly.
 | File | Responsibility |
 |---|---|
 | `store.py` | `sync_agentos(session)`: copies new `turn_metrics` rows into `ai_usage` (by id watermark, each row keeps its `user_id`); `upsert()`: insert, or update a row with the same `external_id` when the new one has more tokens |
+| `report.py` | `refresh(session, user_id)` (AgentOS sync + Claude Code import in desktop mode, commit; a race on the unique key is rolled back harmlessly); `summary(session, user_id, period, by)` (periods in `DEFAULT_TIMEZONE`, totals, breakdown, cache savings, linear forecast, budget status); `format_text()` for `agentos usage` |
 | `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `CLAUDE_CODE_DIR/**/*.jsonl` incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final token counts; skips `<synthetic>` and API-error lines; prices 5-minute vs 1-hour cache writes. `enabled()` is true only in desktop mode |
 
 ### `app/routers/`
@@ -79,6 +80,7 @@ Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly.
 | `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent) |
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
+| `usage.py` | `GET /api/v1/usage/summary`: AI usage report for the caller (`app/usage/report.py`), run in a thread on the sync session |
 | `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
 
 ### Other
