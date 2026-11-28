@@ -46,9 +46,9 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
 | Database migrations (Alembic) | ✅ | `init_db()` runs `alembic upgrade head`; baseline `0001`; pre-Alembic databases adopted on first start; `render_as_batch=True` (D-12) | v0.1 |
 | `pricing.json` | ✅ | `app/core/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
-| AI Usage Tracker — AgentOS source | 🟡 | Insights page shows tokens per turn; no $, no by-model/project breakdown, no budgets/forecast | v0.2 |
-| AI Usage Tracker — Claude Code logs | ❌ | Parse usage fields only (D-6) | v0.2 |
-| `agentos usage` CLI command | 🔄 | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
+| AI Usage Tracker — AgentOS source | 🟡 | `ai_usage` + `/usage/summary`: $ (API-equivalent), breakdown by source/model/project/day, cache savings, budgets, forecast (#26, #28); Insights page view next | v0.2 |
+| AI Usage Tracker — Claude Code logs | ✅ | `app/usage/claude_code.py`: usage fields only, desktop mode only (D-6, D-28; #26) | v0.2 |
+| `agentos usage` CLI command | ✅ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
 | Waste detector | ❌ | | v0.2.x |
 | Baseline cost-per-task eval report | ❌ | Eval suite exists; add cost/tokens per task to its output | v0.2.x |
 | Desktop shell (Tauri, hotkey, donut) | ❌ | | v0.3 |
@@ -156,7 +156,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | OTPs never sent to the LLM; redaction inside Gmail tools | 3.3, 6.4 | ahead of v0.6 | ✅ #9 | `redact_codes()` → `[REDACTED_CODE]` in `search_emails` / `read_email_content` |
 | `GET /api/v1/mail/otp` non-LLM endpoint | 6.4 | v0.6 | ❌ | D-7 |
 | Sensitive files excluded from the search index | 3.3 | v0.5 | ❌ | |
-| Claude Code logs: usage fields only | 3.3 | v0.2 | 🔄 | `app/usage/claude_code.py`; test checks no content is stored (D-6, D-28) |
+| Claude Code logs: usage fields only | 3.3 | v0.2 | ✅ | `app/usage/claude_code.py`; test checks no content is stored (D-6, D-28) |
 | Untrusted tool output (prompt-injection defence) | 3.3 | existing | ✅ | `guardrails.py` |
 | Localhost token + Host-header check (in addition, not instead) | 3.3, 4.1.2 | v0.1 | ✅ | D-5; tested: right token + wrong host → 403, right host + no token → 401 |
 | No telemetry | 3.3 | 🔁 | ✅ | none sent today |
@@ -231,11 +231,11 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | System collector (psutil every 30 s: CPU / RAM / disk → SQLite) | 6.1 | v0.3 | ❌ | before the Health segment; 30-day retention |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
-| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🔄 | data layer (revision `0004`, #26) and reports (`/usage/summary`, `agentos usage`) in open PRs; Insights UI next |
+| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🟡 | data layer (revision `0004`, #26) and reports (`/usage/summary`, `agentos usage`, #28) ✅; Insights UI next |
 | `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.2.x, optional |
 | `ai_usage` source 4: web chat time from app usage | 6.2 | **Post-v1.0 / not planned** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
-| Budget alerts + weekly forecast | 6.2 | v0.2 | 🔄 | status + forecast in `/usage/summary` and `agentos usage` (D-29); web UI next; desktop notifications only from v0.3 |
-| `agentos usage` CLI | 6.2 | v0.2 | 🔄 | `--period`, `--by`, `--json`; desktop mode, works without the server |
+| Budget alerts + weekly forecast | 6.2 | v0.2 | 🟡 | status + forecast in `/usage/summary` and `agentos usage` (D-29); web UI next; desktop notifications only from v0.3 |
+| `agentos usage` CLI | 6.2 | v0.2 | ✅ | `--period`, `--by`, `--json`; desktop mode, works without the server |
 | Semantic search: watcher, extractors, embeddings, hybrid + rerank | 6.3 | v0.5 | ❌ | |
 | Search eval set: 30–50 labelled queries over a fixed sample folder (top-5 ≥ 80%) | 6.3, 9 | v0.5 | ❌ | |
 | Mail classification (Gmail categories + LLM Important/FYI) | 6.4 | v0.6 | ❌ | |
@@ -308,7 +308,7 @@ estimate turns out wrong.
 | **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days · files and starter issues ✅; demo GIF left |
 | v0.2 | Plugin contract | M | 2–3 days |
 | v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
-| v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days |
+| v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days · data, reports and CLI ✅ (#26, #28); Insights view ~2 days left |
 | v0.2 | Demo protections (quota, session-only key, banner) | M | 2 days |
 | | **v0.2 total** | | **~11–16 days** |
 | **v0.2.x** | Cost baseline on the eval set | S | 1 day |
