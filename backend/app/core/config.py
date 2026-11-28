@@ -110,6 +110,10 @@ TRUST_PROXY_HEADERS = _bool("TRUST_PROXY_HEADERS", False)
 MAX_UPLOAD_MB = _int("MAX_UPLOAD_MB", 10)
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", Path(__file__).resolve().parents[2] / "uploads")).resolve()
 
+# --- AI usage tracker ---
+# Claude Code's session logs. Read only in desktop mode, and only usage fields (D-6). Empty = ~/.claude/projects
+CLAUDE_CODE_DIR = Path(os.getenv("CLAUDE_CODE_DIR") or Path.home() / ".claude" / "projects")
+
 # --- Google OAuth (Gmail + Calendar) ---
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")

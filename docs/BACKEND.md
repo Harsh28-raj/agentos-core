@@ -65,6 +65,12 @@ Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly.
 | `ollama.py` | `OllamaProvider`: Ollama's OpenAI-compatible endpoint (`localhost:11434/v1`), no key, no daily limit, 120 s timeout |
 | `messages.py` | Friendly texts: `notice_message` ("Groq (…) daily limit reached …, resets in 2 h 14 min. Using Ollama (…) until then.") and `exhausted_message` (reasons, soonest reset, how to add a provider) |
 
+### `app/usage/` — AI usage tracker data (vision §6.2, D-6, D-28)
+| File | Responsibility |
+|---|---|
+| `store.py` | `sync_agentos(session)`: copies new `turn_metrics` rows into `ai_usage` (by id watermark, each row keeps its `user_id`); `upsert()`: insert, or update a row with the same `external_id` when the new one has more tokens |
+| `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `CLAUDE_CODE_DIR/**/*.jsonl` incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final token counts; skips `<synthetic>` and API-error lines; prices 5-minute vs 1-hour cache writes. `enabled()` is true only in desktop mode |
+
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |
 |---|---|

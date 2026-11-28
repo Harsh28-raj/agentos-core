@@ -8,6 +8,7 @@
 | Conversation + paused approvals | LangGraph checkpointer (Postgres tables created by `AsyncPostgresSaver.setup()`) | thread key `agentos_new:<user_id>_<thread_id>` |
 | Audit trail (tool calls, approvals) | Postgres `episodic_logs` | `thread_id` column = the same thread key |
 | Per-turn metrics (Insights) | Postgres `turn_metrics` (latency_ms, input/output tokens, cache_read/cache_write tokens, cost_usd, tools, models, status done/paused/error) | `user_id` (idx), `created_at` (idx) |
+| AI usage from every source (tracker) | `ai_usage` (revision `0004`): source `agentos` (copied from `turn_metrics`) or `claude_code` (local logs, desktop mode only); model, project, session_id, tokens, cost_usd, timestamp. Usage fields only (D-6). `ai_usage_files` stores how far each Claude Code log was read | `user_id` (idx), `timestamp` (idx), `(user_id, source, external_id)` unique |
 | Daily usage (quota, tokens) | Postgres `usage_daily` (messages, tokens) | `(user_id, day)` unique, day = UTC date |
 | Conversation list (sidebar) | Postgres `chat_threads` (title, created_at, updated_at) | `(user_id, thread_id)` unique |
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
@@ -29,9 +30,12 @@ user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_
 **Migrations: Alembic** (`app/db/migrations/`, D-12). `init_db()` runs `alembic upgrade head` on startup through
 `app/db/migrate.py`, on the app's own connection, with `render_as_batch=True` so column changes also work on SQLite.
 - Revision `0001` (`baseline.py`) is the six tables above. Revision `0002` adds `turn_metrics.cache_read_tokens`,
-  `cache_write_tokens` (default 0) and `cost_usd` (NULL when a model had no price).
+  `cache_write_tokens` (default 0) and `cost_usd` (NULL when a model had no price). Revision `0003` adds
+  `memory_chunks`. Revision `0004` adds `ai_usage` and `ai_usage_files` (AI usage tracker, D-28).
 - **Prices** live in `app/core/pricing.json` (USD per 1M tokens, list prices, with the source URLs and the date they
-  were checked). `app/core/pricing.py` prices each model call: cache reads get the model's `cached_input_discount`.
+  were checked). `app/core/pricing.py` prices each model call: cache reads cost the model's `cache_read` price, or `input` minus its
+  `cached_input_discount`; cache writes cost `cache_write` (5-minute) or `cache_write_1h` (1-hour, Claude). Costs
+  are list-price equivalents: free-tier and subscription users don't pay them.
   A model missing from the file gets no cost (`NULL`), never an estimate. Update the file when Groq changes prices. A database created before Alembic (tables present, no
   `alembic_version`) is adopted on first start: missing baseline tables are created, the late `episodic_logs`
   audit columns are added if absent, then it is stamped `0001`. No rows are touched. (Old Postgres databases keep
