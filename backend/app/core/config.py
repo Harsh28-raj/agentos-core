@@ -37,6 +37,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 def _timezone(name: str, default: str = "UTC") -> str:
     """Validated IANA zone name. The prompt clock and Google Calendar must use the same zone,
     so an invalid value falls back to UTC everywhere instead of only in the prompt."""
@@ -113,6 +120,9 @@ UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", Path(__file__).resolve().parents[2] / 
 # --- AI usage tracker ---
 # Claude Code's session logs. Read only in desktop mode, and only usage fields (D-6). Empty = ~/.claude/projects
 CLAUDE_CODE_DIR = Path(os.getenv("CLAUDE_CODE_DIR") or Path.home() / ".claude" / "projects")
+# Per-user spending budgets (API-equivalent USD) for usage alerts: warning at 80%, over at 100%. 0 = off
+USAGE_BUDGET_WEEKLY_USD = max(_float("USAGE_BUDGET_WEEKLY_USD", 0.0), 0.0)
+USAGE_BUDGET_MONTHLY_USD = max(_float("USAGE_BUDGET_MONTHLY_USD", 0.0), 0.0)
 
 # --- Google OAuth (Gmail + Calendar) ---
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")

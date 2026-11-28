@@ -70,6 +70,53 @@ def _keys(args: argparse.Namespace) -> int:
     return 0
 
 
+def _local_user_id(session) -> str:
+    """The desktop-mode local user (created the same way as on the first API request)."""
+    import secrets
+
+    from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core.desktop import LOCAL_USER_EMAIL
+    from app.core.security import get_password_hash
+    from app.db.models import User
+
+    def find():
+        return session.execute(select(User).where(User.email == LOCAL_USER_EMAIL)).scalars().first()
+
+    user = find()
+    if user is None:
+        session.add(User(email=LOCAL_USER_EMAIL, hashed_password=get_password_hash(secrets.token_urlsafe(32))))
+        try:
+            session.commit()
+        except IntegrityError:  # the server created it at the same moment
+            session.rollback()
+        user = find()
+    return str(user.id)
+
+
+def _usage(args: argparse.Namespace) -> int:
+    """Reads the local desktop database directly, so it works without the server or UI running."""
+    import json
+
+    from app.core import config
+    if not config.DESKTOP:
+        print("error: `agentos usage` reads the local desktop database; run it with AGENTOS_MODE=desktop. "
+              "On a server, use GET /api/v1/usage/summary.", file=sys.stderr)
+        return 2
+    from app.db import postgres
+    from app.db.migrate import migrate
+    from app.usage import report
+    with postgres.sync_engine.begin() as conn:
+        migrate(conn)
+    with postgres.SyncSessionLocal() as session:
+        user_id = _local_user_id(session)
+        report.refresh(session, user_id)
+        data = report.summary(session, user_id, args.period, args.by)
+    print(json.dumps(data, indent=2) if args.json else report.format_text(data))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentos", description="AgentOS: local-first multi-agent assistant")
     parser.add_argument("--version", action="version", version=f"agentos {version()}")
@@ -89,6 +136,13 @@ def build_parser() -> argparse.ArgumentParser:
     keys.add_argument("action", choices=["set", "delete", "list"])
     keys.add_argument("provider", nargs="?", default="", help="groq, tavily, openai or anthropic")
     keys.set_defaults(func=_keys)
+
+    usage = sub.add_parser("usage", help="AI spending: AgentOS + Claude Code (desktop mode, works offline)")
+    usage.add_argument("--period", choices=["day", "week", "month"], default="week", help="default: week")
+    usage.add_argument("--by", choices=["source", "model", "project", "day"], default="source",
+                       help="breakdown (default: source)")
+    usage.add_argument("--json", action="store_true", help="machine-readable output")
+    usage.set_defaults(func=_usage)
     return parser
 
 

@@ -211,3 +211,13 @@ writes, as in `turn_metrics` (Anthropic reports them separately). Costs use list
 totals (about 2.3 lines per reply in real logs). Subscription users don't pay list prices, but the API-equivalent
 cost is what makes waste visible and comparable across tools.
 
+## D-29 Usage reports: budgets in settings, periods in the user's timezone, refresh on read (2026-11-28)
+**Decision:** Budgets are two settings, `USAGE_BUDGET_WEEKLY_USD` and `USAGE_BUDGET_MONTHLY_USD` (0 = off), applied per
+user: warning at 80%, over at 100%, plus whether the linear forecast will go over. Days, weeks (starting Monday) and
+months follow `DEFAULT_TIMEZONE`. There is no background job: each `/usage/summary` call and each `agentos usage` run
+first syncs new AgentOS turns and (desktop mode) new Claude Code lines, which is incremental and takes milliseconds.
+`agentos usage` reads the local desktop database directly and only works in desktop mode.
+**Why:** Settings avoid a migration and a settings UI before anyone needs per-user budgets on the demo; a budget table
+can come later. Users think in their own days. The scheduler arrives in v0.3 (D-16); until then refresh-on-read keeps
+numbers current without one. The CLI must work with the server stopped (vision §6.2).
+
