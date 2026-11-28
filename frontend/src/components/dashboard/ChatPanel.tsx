@@ -6,6 +6,8 @@ import {
   Bot,
   CalendarDays,
   CloudSun,
+  Download,
+  Hourglass,
   Info,
   Mail,
   MessageSquarePlus,
@@ -19,6 +21,7 @@ import { Markdown } from './Markdown'
 import { btn, focusRing } from '../common/ui'
 import { chatService } from '../../services/chatService'
 import { ApiError } from '../../services/apiClient'
+import { INSTALL_URL } from '../../env'
 import type { ChatReply, InterruptData, PendingAction, StreamEvent, Usage } from '../../types'
 
 interface Message {
@@ -245,6 +248,8 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
   }
 
   const empty = messages.length === 0 && !pending
+  // Out of today's messages: the composer is replaced by a banner (approvals don't count, so they still work)
+  const outOfQuota = !!usage && usage.daily_message_quota > 0 && usage.messages_today >= usage.daily_message_quota
 
   return (
     <section className="flex flex-1 min-h-0 flex-col rounded-xl border border-line bg-surface shadow-sm overflow-hidden">
@@ -285,11 +290,12 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
                 <button
                   key={s.text}
                   type="button"
+                  disabled={outOfQuota}
                   onClick={() => {
                     setInput(s.text)
                     inputRef.current?.focus()
                   }}
-                  className={`flex items-center gap-2.5 rounded-xl border border-line bg-canvas px-3.5 py-3 text-left text-sm text-fg hover:border-accent/50 hover:bg-subtle transition-colors ${focusRing}`}
+                  className={`flex items-center gap-2.5 rounded-xl border border-line bg-canvas px-3.5 py-3 text-left text-sm text-fg hover:border-accent/50 hover:bg-subtle transition-colors disabled:pointer-events-none disabled:opacity-50 ${focusRing}`}
                 >
                   <span className="text-accent-text" aria-hidden="true">{s.icon}</span>
                   {s.text}
@@ -306,6 +312,9 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
         )}
       </div>
 
+      {outOfQuota && usage ? (
+        <QuotaBanner key={usage.resets_in_seconds} usage={usage} hasPending={!!pending} />
+      ) : (
       <form onSubmit={handleSubmit} className="shrink-0 border-t border-line bg-surface px-3 pb-3 pt-3 sm:px-4">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-end gap-2 rounded-2xl border border-line-strong bg-canvas p-2 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/20">
@@ -355,7 +364,42 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
           </div>
         </div>
       </form>
+      )}
     </section>
+  )
+}
+
+/** Shown instead of the composer once today's message quota is used up (the shared demo has a small one). */
+function QuotaBanner({ usage, hasPending }: { usage: Usage; hasPending: boolean }) {
+  // When the usage numbers arrived (the parent remounts this banner on every refresh via `key`)
+  const [fetchedAt] = useState(() => Date.now())
+  const resetAt = new Date(fetchedAt + usage.resets_in_seconds * 1000)
+  const hours = Math.floor(usage.resets_in_seconds / 3600)
+  const minutes = Math.max(1, Math.ceil((usage.resets_in_seconds % 3600) / 60))
+  const wait = hours ? `${hours} h ${minutes} min` : `${minutes} min`
+  const clock = resetAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return (
+    <div className="shrink-0 border-t border-line bg-surface px-3 pb-3 pt-3 sm:px-4">
+      <div role="status" className="mx-auto max-w-3xl rounded-2xl border border-warning/40 bg-warning/8 px-4 py-3.5">
+        <p className="flex items-center gap-2 font-semibold text-fg">
+          <Hourglass size={16} className="shrink-0 text-warning" aria-hidden="true" />
+          You've used all {usage.daily_message_quota} messages for today
+        </p>
+        <p className="mt-1 text-sm text-fg-muted">
+          The limit resets at {clock} (in {wait}). This demo shares one AI key between all visitors, so each person gets a
+          small daily allowance.{hasPending && ' The action waiting for your approval above can still be confirmed or rejected.'}
+        </p>
+        <a
+          href={INSTALL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`mt-3 inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg hover:bg-accent/90 ${focusRing}`}
+        >
+          <Download size={16} aria-hidden="true" />
+          Install AgentOS: free, no daily limit, with your own key
+        </a>
+      </div>
+    </div>
   )
 }
 

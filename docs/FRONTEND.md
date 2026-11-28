@@ -4,6 +4,7 @@ React 19 + TypeScript 6 + Vite 8 + Tailwind CSS 4 + react-router 7 + lucide-reac
 
 Commands: `npm run dev` (port 5173) · `npm run build` · `npm run lint` · `npm run check` (lint + typecheck + build).
 API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` appends `/api/v1`.
+Install link in the out-of-quota banner: `VITE_INSTALL_URL` (default: the GitHub README).
 
 ## File map (`src/`)
 
@@ -27,7 +28,7 @@ API base: `VITE_API_BASE_URL` (default `http://localhost:10000`); `src/env.ts` a
 | `components/insights/format.ts` | `niceMax`, `compact`, `fmtUsd` |
 | `pages/DashboardPage.tsx` | Owns `threadId` (localStorage `agentos_thread_<userId>`), `refreshKey` and the thread list (`useThreads`); three columns on desktop (conversations · chat · tools), drawer + stacked panels on mobile |
 | `components/dashboard/ThreadSidebar.tsx` | Conversation history: New chat, conversations grouped Today / Yesterday / Previous 7 days / Older, active highlight, inline rename, delete. Desktop column; drawer on smaller screens |
-| `components/dashboard/ChatPanel.tsx` | Loads history (+ pending approvals), streams messages, shows live status, approval card, upload, new/delete conversation; reloads the thread on `409` |
+| `components/dashboard/ChatPanel.tsx` | Loads history (+ pending approvals), streams messages, shows live status, approval card, upload, new/delete conversation; reloads the thread on `409`. When today's messages reach the quota (`/system/usage`), a `QuotaBanner` replaces the composer: reset time in local time + countdown, why the demo has a limit, and an "Install AgentOS" link (`VITE_INSTALL_URL`); suggestion buttons are disabled; pending approvals still work (they don't count as messages) |
 | `components/dashboard/Markdown.tsx` | Minimal markdown for agent replies (bold, italic, code, code blocks, headings, lists, http(s)/mailto links). Builds React elements only — no raw HTML, no `javascript:` links — because replies can quote untrusted email/web text. No third-party dependency |
 | `components/dashboard/ApprovalCard.tsx` | Shows **every** pending action (`interrupts`); Approve/Reject apply to all; Edit one action (only changed fields, empty editable fields from `EDITABLE` can be filled; `draft_id` read-only); sends the shown ids |
 | `components/dashboard/ToolStatus.tsx` | Real tool status + Connect/Disconnect Google; after OAuth reads `#google_code/google_state` and calls `googleComplete`, or `?google=error` |

@@ -256,9 +256,9 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Metric: brief first paint < 3 s | 6.7, 9 | v1.0 | ❌ | |
 | Metric: 100+ stars | 9 | v1.0 | ❌ | |
 | README "Known limitations (demo instance)" | — | v0.1 | ✅ | #5 via #8; update the quota line when the demo moves to 20/day |
-| Demo: per-user quota 20 messages/day | 4.3 | v0.2 | ❌ | config only (`DAILY_MESSAGE_QUOTA=20` on Render); can be done any time |
-| Demo: optional session-only BYOK (never stored, logged, traced or checkpointed) | 4.3 | v0.2 | ❌ | D-19 |
-| Demo: out-of-quota banner with reset time + "install it yourself" link | 4.3 | v0.2 | ❌ | D-19 |
+| Demo: per-user quota 20 messages/day | 4.3 | v0.2 | 🟡 | enforced by `DAILY_MESSAGE_QUOTA`; owner sets `DAILY_MESSAGE_QUOTA=20` on Render (then update the README demo limits) |
+| Demo: optional session-only BYOK (never stored, logged, traced or checkpointed) | 4.3 | v0.2 | ❌ | D-19; needs per-request model building, so it ships with the provider-layer wiring after the `create_agent` migration (D-30) |
+| Demo: out-of-quota banner with reset time + "install it yourself" link | 4.3 | v0.2 | ✅ | `QuotaBanner` in the chat; link from `VITE_INSTALL_URL` |
 | Dependency: Health battery rule needs the battery collector | 6.1, 6.6 | v0.4 | ✅ resolved | rule moved to v0.4 (decided 2026-11-27) |
 | Vision §10 rules 1–8 | 10 | 🔁 | — | |
 | CLAUDE.md rules 1–5 (JWT scoping, no `update_state` on paused threads, `interrupt()` previews, env vars in 3 places, docs in sync) | — | 🔁 | — | also apply in desktop mode |
@@ -309,7 +309,7 @@ estimate turns out wrong.
 | v0.2 | Plugin contract | M | 2–3 days |
 | v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
 | v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days · ✅ done (#26, #28, Insights view) |
-| v0.2 | Demo protections (quota, session-only key, banner) | M | 2 days |
+| v0.2 | Demo protections (quota, session-only key, banner) | M | 2 days · banner ✅; quota = Render setting; session key with the provider wiring (~1 day) |
 | | **v0.2 total** | | **~11–16 days** |
 | **v0.2.x** | Cost baseline on the eval set | S | 1 day |
 | v0.2.x | Waste detector | **L** | 4–5 days |

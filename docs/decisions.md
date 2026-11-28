@@ -221,3 +221,12 @@ first syncs new AgentOS turns and (desktop mode) new Claude Code lines, which is
 can come later. Users think in their own days. The scheduler arrives in v0.3 (D-16); until then refresh-on-read keeps
 numbers current without one. The CLI must work with the server stopped (vision §6.2).
 
+## D-30 Session-only demo key ships with the provider wiring (2026-11-29)
+**Decision:** Of the demo protections (D-19), the out-of-quota banner ships now and the 20 messages/day quota is a
+Render setting (`DAILY_MESSAGE_QUOTA=20`). The optional session-only key moves to the provider-layer wiring, after the
+`create_agent` migration: the per-request key becomes one more candidate (or the only one) for that request's
+`ResilientChat`, with LangSmith tracing off for that run, and is never stored, logged or checkpointed.
+**Why:** Using a visitor's key means building the chat model per request, which changes `app/ai/llm.py`, frozen until
+the `create_agent` baseline and "after" evals are done. Building it twice (now in `llm.py`, again in the provider
+layer) would be wasted work.
+
