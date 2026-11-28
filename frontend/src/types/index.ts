@@ -92,6 +92,42 @@ export interface Metrics {
   langsmith: boolean
 }
 
+export type UsagePeriod = 'day' | 'week' | 'month'
+export type UsageGroup = 'source' | 'model' | 'project' | 'day'
+
+export interface UsageBucket {
+  requests: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  cost_usd: number
+  unpriced_requests: number
+  cache_savings_usd: number
+}
+
+/** GET /usage/summary (AI usage tracker). Costs are API-equivalent list prices. */
+export interface UsageSummary {
+  period: UsagePeriod
+  by: UsageGroup
+  timezone: string
+  start: string
+  end: string
+  now: string
+  totals: UsageBucket | null
+  breakdown: (UsageBucket & { key: string })[]
+  forecast_cost_usd: number | null
+  budget: {
+    limit_usd: number
+    spent_usd: number
+    percent: number
+    status: 'ok' | 'warning' | 'over'
+    forecast_status: 'ok' | 'warning' | 'over' | null
+  } | null
+  claude_code: boolean
+  cost_basis?: string
+}
+
 export interface ToolInfo {
   name: string
   status: 'ONLINE' | 'OFFLINE'

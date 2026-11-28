@@ -46,7 +46,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
 | Database migrations (Alembic) | ✅ | `init_db()` runs `alembic upgrade head`; baseline `0001`; pre-Alembic databases adopted on first start; `render_as_batch=True` (D-12) | v0.1 |
 | `pricing.json` | ✅ | `app/core/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
-| AI Usage Tracker — AgentOS source | 🟡 | `ai_usage` + `/usage/summary`: $ (API-equivalent), breakdown by source/model/project/day, cache savings, budgets, forecast (#26, #28); Insights page view next | v0.2 |
+| AI Usage Tracker — AgentOS source | ✅ | `ai_usage` + `/usage/summary` + Insights page "AI spending": $ (API-equivalent), breakdown by source/model/project/day, cache savings, budget meter, forecast (#26, #28, Insights view) | v0.2 |
 | AI Usage Tracker — Claude Code logs | ✅ | `app/usage/claude_code.py`: usage fields only, desktop mode only (D-6, D-28; #26) | v0.2 |
 | `agentos usage` CLI command | ✅ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
 | Waste detector | ❌ | | v0.2.x |
@@ -141,7 +141,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | 💬 Chat segment | 3.2 | v0.3 | ❌ | web chat ✅ |
 | ⚠️ Health segment + rules engine (disk / RAM / CPU rules) | 3.2, 6.6 | v0.3 | ❌ | built after the scheduler and system collector (same release) |
 | Health battery-health rule (< 80%) | 6.6 | v0.4 | ❌ | ships with the battery collector |
-| 🤖 AI Usage segment | 3.2, 6.2 | v0.2 | 🟡 | Insights page shows tokens only |
+| 🤖 AI Usage segment | 3.2, 6.2 | v0.2 | ✅ | Insights page "AI spending" section (web UI); the desktop segment comes with the v0.3 shell |
 | 📊 Usage segment | 3.2 | v0.4 | ❌ | |
 | 🔍 Search segment | 3.2, 6.3 | v0.5 | ❌ | |
 | 📧 Mail segment: OTP card, summary, classification | 3.2, 6.4 | v0.6 | ❌ | Gmail tools exist |
@@ -194,7 +194,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 ### 7.5 Token optimization (§3.5)
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
-| Level 1 — track (cost + cache tokens, `pricing.json`) | 3.5, 6.2 | v0.1 data, v0.2 UI | 🟡 | data layer done (migration `0002`, `/system/metrics`); tracker UI in v0.2 |
+| Level 1 — track (cost + cache tokens, `pricing.json`) | 3.5, 6.2 | v0.1 data, v0.2 UI | ✅ | data (migrations `0002`, `0004`) and the Insights "AI spending" view |
 | Level 2 — waste detector | 3.5 | v0.2.x | ❌ | |
 | Baseline cost/tokens per task on the eval set | 3.5 | v0.2.x | ❌ | |
 | Level 3 — model routing | 3.5 | existing | ✅ | |
@@ -231,10 +231,10 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | System collector (psutil every 30 s: CPU / RAM / disk → SQLite) | 6.1 | v0.3 | ❌ | before the Health segment; 30-day retention |
 | App-usage collector (5 s, hashed titles) | 6.1 | v0.4 | ❌ | |
 | Battery-health collector | 6.1 | v0.4 | ❌ | |
-| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🟡 | data layer (revision `0004`, #26) and reports (`/usage/summary`, `agentos usage`, #28) ✅; Insights UI next |
+| `ai_usage` table, sources 1 (AgentOS) + 2 (Claude Code) | 6.2 | v0.2 | 🟡 | data layer (revision `0004`, #26) and reports (`/usage/summary`, `agentos usage`, #28) and the Insights view ✅ |
 | `ai_usage` source 3: provider usage/cost APIs (admin key) | 6.2 | **Post-v1.0 / not planned** | ❌ | Proposed: v0.2.x, optional |
 | `ai_usage` source 4: web chat time from app usage | 6.2 | **Post-v1.0 / not planned** | ❌ | needs the v0.4 collector. Proposed: v0.4 |
-| Budget alerts + weekly forecast | 6.2 | v0.2 | 🟡 | status + forecast in `/usage/summary` and `agentos usage` (D-29); web UI next; desktop notifications only from v0.3 |
+| Budget alerts + weekly forecast | 6.2 | v0.2 | ✅ | status + forecast in `/usage/summary`, `agentos usage` and the Insights budget meter (D-29); desktop notifications only from v0.3 |
 | `agentos usage` CLI | 6.2 | v0.2 | ✅ | `--period`, `--by`, `--json`; desktop mode, works without the server |
 | Semantic search: watcher, extractors, embeddings, hybrid + rerank | 6.3 | v0.5 | ❌ | |
 | Search eval set: 30–50 labelled queries over a fixed sample folder (top-5 ≥ 80%) | 6.3, 9 | v0.5 | ❌ | |
@@ -308,7 +308,7 @@ estimate turns out wrong.
 | **v0.2** | Launch kit (LICENSE, CONTRIBUTING, SECURITY, templates, labels, README + GIF) | M | 1–2 days · files and starter issues ✅; demo GIF left |
 | v0.2 | Plugin contract | M | 2–3 days |
 | v0.2 | OpenAI + Anthropic providers | M | 1–2 days |
-| v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days · data, reports and CLI ✅ (#26, #28); Insights view ~2 days left |
+| v0.2 | AI Usage tracker + Claude Code parser + `agentos usage` CLI | **L** | 5–7 days · ✅ done (#26, #28, Insights view) |
 | v0.2 | Demo protections (quota, session-only key, banner) | M | 2 days |
 | | **v0.2 total** | | **~11–16 days** |
 | **v0.2.x** | Cost baseline on the eval set | S | 1 day |
