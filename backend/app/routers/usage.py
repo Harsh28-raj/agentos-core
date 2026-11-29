@@ -17,6 +17,20 @@ def _summary(user_id: str, period: str, by: str) -> dict:
         return usage_sources.summary(session, user_id, period, by)
 
 
+def _waste(user_id: str, period: str) -> dict:
+    with postgres.SyncSessionLocal() as session:
+        usage_sources.refresh(session, user_id)
+        return usage_sources.waste_summary(session, user_id, period)
+
+
+@router.get("/waste")
+async def waste(period: Literal["day", "week", "month"] = "week", user: CurrentUser = Depends(get_current_user)):
+    """Where the caller could save: waste insights (detector, evidence, tokens / USD wasted, fix), most expensive first."""
+    if not postgres.SyncSessionLocal:
+        return {"period": period, "insights": [], "more": 0, "wasted_usd": 0.0, "spent_usd": 0.0, "share": 0.0}
+    return await run_in_threadpool(_waste, user.id, period)
+
+
 @router.get("/summary")
 async def summary(period: Literal["day", "week", "month"] = "week",
                   by: Literal["source", "model", "project", "day"] = "source",

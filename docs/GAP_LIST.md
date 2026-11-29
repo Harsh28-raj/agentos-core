@@ -49,7 +49,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | AI Usage Tracker — AgentOS source | ✅ | `ai_usage` + `/usage/summary` + Insights page "AI spending": $ (API-equivalent), breakdown by source/model/project/day, cache savings, budget meter, forecast (#26, #28, Insights view) | v0.2 |
 | AI Usage Tracker — Claude Code logs | ✅ | `app/usage/claude_code.py`: usage fields only, desktop mode only (D-6, D-28; #26) | v0.2 |
 | `agentos usage` CLI command | ✅ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
-| Waste detector | ❌ | | v0.2.x |
+| Waste detector | ✅ | `app/usage/waste.py`: bloated context, low cache, unused cache writes, big model on small jobs (D-35) | v0.2.x |
 | Baseline cost-per-task eval report | ❌ | Eval suite exists; add cost/tokens per task to its output | v0.2.x |
 | Desktop shell (Tauri, hotkey, donut) | ❌ | | v0.3 |
 | Health segment | ❌ | | v0.3 |
@@ -200,7 +200,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Item | § | Release | Status | Notes |
 |---|---|---|---|---|
 | Level 1 — track (cost + cache tokens, `pricing.json`) | 3.5, 6.2 | v0.1 data, v0.2 UI | ✅ | data (migrations `0002`, `0004`) and the Insights "AI spending" view |
-| Level 2 — waste detector | 3.5 | v0.2.x | ❌ | |
+| Level 2 — waste detector | 3.5 | v0.2.x | ✅ | 4 usage-based detectors (D-35): API `/usage/waste`, `agentos usage --waste`, Insights card; content-based checks are out of scope (D-6) |
 | Baseline cost/tokens per task on the eval set | 3.5 | v0.2.x | ❌ | |
 | Level 3 — model routing | 3.5 | existing | ✅ | |
 | Level 3 — history compression | 3.5 | v1.1 | 🟡 | trimming exists, no summary |

@@ -2,13 +2,15 @@
 desktop-only rule for Claude Code logs (D-28) and the settings the reports need (D-29)."""
 from __future__ import annotations
 
+from datetime import UTC
+
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import brand, config
 from app.db.models import TurnMetric
-from app.usage import claude_code, report
+from app.usage import claude_code, report, waste
 from app.usage.models import AIUsage
 
 # Stored value of ai_usage.source for AgentOS turns: data, so never derived from brand.py (D-31)
@@ -71,6 +73,28 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
     )
     data["claude_code"] = claude_code_enabled()
     return data
+
+
+def waste_summary(session: Session, user_id: str, period: str = "week", now=None) -> dict:
+    """Waste insights for the current day / week / month in this app's timezone (vision §3.5 Level 2)."""
+    start, end = report.period_bounds(period, now, config.DEFAULT_TIMEZONE)
+    utc = lambda d: d.astimezone(UTC).replace(tzinfo=None)  # noqa: E731
+    data = waste.detect(session, user_id, utc(start), utc(end), source_labels={AGENTOS_SOURCE: brand.DISPLAY_NAME})
+    return {"period": period, **data, "claude_code": claude_code_enabled()}
+
+
+def format_waste_text(data: dict) -> str:
+    lines = [f"Where you could save ({data['period']}): up to ${data['wasted_usd']:,.2f} of ${data['spent_usd']:,.2f}"
+             f" ({data['share']:.0%})"]
+    if not data["insights"]:
+        lines.append("Nothing to flag. Nice.")
+        return "\n".join(lines)
+    for i in data["insights"]:
+        lines += ["", f"- up to ${i['wasted_usd']:,.2f}  {i['title']}", f"  {i['evidence']}", f"  Fix: {i['fix']}"]
+    if data["more"]:
+        lines += ["", f"(+{data['more']} smaller findings)"]
+    lines += ["", data["note"]]
+    return "\n".join(lines)
 
 
 def format_text(data: dict) -> str:

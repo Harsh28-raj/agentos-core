@@ -5,6 +5,7 @@ import { focusRing } from '../common/ui'
 import { chatService } from '../../services/chatService'
 import type { UsageGroup, UsagePeriod, UsageSummary } from '../../types'
 import ColumnChart from './ColumnChart'
+import WasteCard from './WasteCard'
 import { fmtUsd } from './format'
 import { BRAND } from '../../brand'
 
@@ -132,6 +133,8 @@ export default function UsageSection() {
               <Breakdown rows={summary.breakdown} />
             </div>
           </div>
+
+          <WasteCard period={period} />
 
           <Notes summary={summary} />
         </>

@@ -281,3 +281,15 @@ from the soonest `anthropic-ratelimit-*-reset` header.
 **Why:** Keeps the eval baseline valid, avoids requests the providers would reject, and tells users the truth about
 why a provider stopped (credit runs out until someone pays; a daily limit resets by itself).
 
+## D-35 Waste detector: usage-only detectors, upper-bound estimates (2026-11-29)
+**Decision:** The waste detector (`app/usage/waste.py`, part of the self-contained usage package) uses only stored
+usage fields, so it never needs prompt or tool content (D-6). Four detectors: `bloated_context`, `low_cache`,
+`unused_cache_writes` and `big_model_small_job`; the vision's content-based examples ("the same file was read 6 times",
+"a 15k-token tool output of which 200 were used") are out of scope. Amounts are **upper bounds** and always shown as
+"up to": `bloated_context` counts every token above 100k of context per request, although some long tasks need it.
+`big_model_small_job` only counts calls with short prompts (≤ 30k tokens) and short answers (≤ 100), because inside
+a large cached session a model switch would lose the cache and cost more, not less; the cheaper model comes from an
+explicit `cheaper` field in `pricing.json`. Thresholds were set against real Claude Code usage: there, caching
+already covers 99.6% of input, and the large avoidable cost is context size.
+**Why:** Keeps the privacy promise, and tells users only what the data can actually support.
+

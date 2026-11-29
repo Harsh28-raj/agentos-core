@@ -14,7 +14,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Responsibility |
 |---|---|
 | `brand.py` | The product name in one place (D-31): `NAME`, `DISPLAY_NAME`, `ENV_PREFIX` (+ `LEGACY_ENV_PREFIXES` after a rename), `HOME_DIRNAME`, `KEYCHAIN_SERVICE`, `env_names()`. Stored ids (`agentos_new:`, `ai_usage.source`, `local@agentos.desktop`) are deliberately not derived from it |
-| `usage_sources.py` | AgentOS glue for `app/usage`: `sync_agentos()` copies new `turn_metrics` rows into `ai_usage` (source `agentos`, a stored value); `claude_code_enabled()` (desktop mode only, D-28); `refresh()` (sync + Claude Code import, commit; a race on the unique key is rolled back harmlessly); `summary()` / `format_text()` with this app's timezone, budgets and labels. Used by `routers/usage.py` and `agentos usage` |
+| `usage_sources.py` | AgentOS glue for `app/usage`: `sync_agentos()` copies new `turn_metrics` rows into `ai_usage` (source `agentos`, a stored value); `claude_code_enabled()` (desktop mode only, D-28); `refresh()` (sync + Claude Code import, commit; a race on the unique key is rolled back harmlessly); `summary()` / `format_text()` with this app's timezone, budgets and labels; `waste_summary()` / `format_waste_text()`. Used by `routers/usage.py` and `agentos usage [--waste]` |
 | `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
@@ -81,6 +81,7 @@ in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/us
 | `store.py` | `upsert(session, user_id, source, rows)`: insert, or update a row with the same `external_id` when the new one has more tokens; `CLAUDE_CODE` source name |
 | `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `root/**/*.jsonl` (default `~/.claude/projects`) incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final counts; skips `<synthetic>` and API-error lines |
 | `report.py` | `summary(session, user_id, period, by, now, *, timezone, budgets, source_labels)` (totals, breakdown, cache savings, linear forecast, budget status) and `format_text(data, empty_note)` |
+| `waste.py` | Waste detector (D-35): `detect(session, user_id, start, end, source_labels, limit)` runs `bloated_context` (sessions resending > 100k tokens of context per request), `low_cache` (≥ 4k-token prompts with < 30% cache hits), `unused_cache_writes` (cache writes read back < 2×), `big_model_small_job` (≤ 30k in / ≤ 100 out on a model whose `pricing.json` entry names a `cheaper` one); each insight = detector, title, evidence, tokens and USD wasted (upper bound), fix |
 
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |
@@ -90,7 +91,7 @@ in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/us
 | `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent) |
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
-| `usage.py` | `GET /api/v1/usage/summary`: AI usage report for the caller (`app/usage/report.py`), run in a thread on the sync session |
+| `usage.py` | `GET /api/v1/usage/summary` (usage report) and `GET /api/v1/usage/waste` (waste insights) for the caller, run in a thread on the sync session |
 | `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
 
 ### Other

@@ -114,6 +114,10 @@ def _usage(args: argparse.Namespace) -> int:
     with postgres.SyncSessionLocal() as session:
         user_id = _local_user_id(session)
         usage_sources.refresh(session, user_id)
+        if args.waste:
+            data = usage_sources.waste_summary(session, user_id, args.period)
+            print(json.dumps(data, indent=2) if args.json else usage_sources.format_waste_text(data))
+            return 0
         data = usage_sources.summary(session, user_id, args.period, args.by)
     print(json.dumps(data, indent=2) if args.json else usage_sources.format_text(data))
     return 0
@@ -143,6 +147,7 @@ def build_parser() -> argparse.ArgumentParser:
     usage.add_argument("--period", choices=["day", "week", "month"], default="week", help="default: week")
     usage.add_argument("--by", choices=["source", "model", "project", "day"], default="source",
                        help="breakdown (default: source)")
+    usage.add_argument("--waste", action="store_true", help="where you could save (waste insights) instead of totals")
     usage.add_argument("--json", action="store_true", help="machine-readable output")
     usage.set_defaults(func=_usage)
     return parser

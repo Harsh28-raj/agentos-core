@@ -97,6 +97,13 @@ forecast_cost_usd, budget: {limit_usd, spent_usd, percent, status, forecast_stat
 Costs are API-equivalent list prices. Strictly per user. Bad `period` / `by` → 422.
 The same report in a terminal: `agentos usage [--period day|week|month] [--by source|model|project|day] [--json]`.
 
+## Waste insights — `GET /usage/waste?period=week`
+Where the caller could save (waste detector, vision §3.5 Level 2), from usage fields only (D-6, D-35):
+`{period, note, insights: [{detector, title, evidence, wasted_tokens, wasted_usd, fix, scope}], more, wasted_usd,
+spent_usd, share, claude_code}`, most expensive first (top 10; `more` = how many were left out). Detectors:
+`bloated_context`, `low_cache`, `unused_cache_writes`, `big_model_small_job`. Amounts are **upper-bound** estimates at
+API list prices. Refreshes usage first, like `/usage/summary`. Strictly per user. Terminal: `agentos usage --waste`.
+
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).
 - PDF (≤ 300 pages, parsed with `pypdf`) → text extracted; image → described by `GROQ_VISION_MODEL`, then (only if

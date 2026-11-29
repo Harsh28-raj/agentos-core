@@ -128,6 +128,27 @@ export interface UsageSummary {
   cost_basis?: string
 }
 
+/** GET /usage/waste: where the caller could save (waste detector, vision §3.5 Level 2). Upper-bound estimates. */
+export interface WasteInsight {
+  detector: 'bloated_context' | 'low_cache' | 'unused_cache_writes' | 'big_model_small_job'
+  title: string
+  evidence: string
+  wasted_tokens: number
+  wasted_usd: number
+  fix: string
+  scope: string
+}
+
+export interface WasteSummary {
+  period: UsagePeriod
+  note?: string
+  insights: WasteInsight[]
+  more: number
+  wasted_usd: number
+  spent_usd: number
+  share: number
+}
+
 export interface ToolInfo {
   name: string
   status: 'ONLINE' | 'OFFLINE'
