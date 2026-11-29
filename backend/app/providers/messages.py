@@ -31,6 +31,8 @@ def _problem(notice: Notice) -> str:
     info, who = notice.info, _who(notice.candidate)
     limit = f" ({info.limit})" if info.limit else ""
     wait = format_wait(info.retry_after)
+    if info.kind is ErrorKind.QUOTA:
+        return f"{who} is out of credit or over its spend limit"
     if info.kind is ErrorKind.DAILY_LIMIT:
         return f"{who} daily limit reached{limit}" + (f", resets in {wait}" if wait else "")
     if info.kind is ErrorKind.TRANSIENT:

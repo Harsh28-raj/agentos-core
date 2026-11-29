@@ -180,7 +180,7 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Retry with exponential backoff, `Retry-After` respected | 4.3 | v0.1 | 🟡 | daily limits not retried; built (#20), not wired yet |
 | Circuit breaker per provider/model | 4.3 | v0.1 | 🟡 | built (#20), not wired yet |
 | Friendly limit messages with reset time | 4.3 | v0.1 | 🟡 | texts built (`providers/messages.py`, #20); chat still shows a generic "rate limit reached" until wired |
-| BYOK — OpenAI + Anthropic | 3.4 | v0.2 | ❌ | |
+| BYOK — OpenAI + Anthropic | 3.4 | v0.2 | 🟡 | `OpenAIProvider`, `AnthropicProvider` built and tested, not wired yet (D-34) |
 | Plugin contract (built-ins use it) | 3.4, 4.1.7 | **v0.2** | ❌ | moved from v0.3 (D-15) |
 | Community plugin loading + plugin author docs | 3.4 | **Post-v1.0 / not planned** | ❌ | contract is v0.2, but loading third-party plugins and documenting it are not planned. Proposed: v1.0 docs |
 | Windows first, macOS v1.2, Linux v1.3 | 3.4, 4.2 | v0.1–v1.3 | 🟡 | D-9 |

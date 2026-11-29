@@ -3,6 +3,7 @@
 Not wired into the agents yet: `app/ai/llm.py` still builds Groq models directly. Wiring happens after the
 `create_agent` migration, followed by an eval run.
 """
+from .anthropic import AnthropicProvider
 from .base import (
     AllProvidersFailed,
     Candidate,
@@ -16,9 +17,10 @@ from .base import (
 from .groq import GroqProvider
 from .messages import exhausted_message, notice_message
 from .ollama import OllamaProvider
+from .openai import OpenAIProvider
 from .openai_compat import OpenAICompatProvider
 
 __all__ = [
-    "AllProvidersFailed", "Candidate", "CircuitBreaker", "ErrorInfo", "ErrorKind", "GroqProvider", "Notice",
-    "OllamaProvider", "OpenAICompatProvider", "Provider", "ResilientChat", "exhausted_message", "notice_message",
+    "AllProvidersFailed", "AnthropicProvider", "Candidate", "CircuitBreaker", "ErrorInfo", "ErrorKind", "GroqProvider", "Notice",
+    "OllamaProvider", "OpenAICompatProvider", "OpenAIProvider", "Provider", "ResilientChat", "exhausted_message", "notice_message",
 ]

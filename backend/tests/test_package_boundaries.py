@@ -12,7 +12,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 PACKAGES = {
     # package folder: allowed third-party top-level modules (keep this list short: "minimal dependencies")
     "usage": {"sqlalchemy"},
-    "providers": {"langchain_core", "langchain_groq", "langchain_openai"},
+    "providers": {"langchain_core", "langchain_groq", "langchain_openai", "langchain_anthropic"},
 }
 
 

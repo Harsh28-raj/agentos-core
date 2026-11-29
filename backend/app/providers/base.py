@@ -31,6 +31,7 @@ BREAKER_COOLDOWN = 60.0   # seconds the breaker stays open when no reset time is
 class ErrorKind(StrEnum):
     TRANSIENT = "transient"      # per-minute limit, 5xx, timeout: retry with backoff
     DAILY_LIMIT = "daily_limit"  # daily quota used up: never retried, breaker opens until the reset time
+    QUOTA = "quota"              # out of credit / over the spend limit: never retried, breaker opens (no reset time)
     UNAVAILABLE = "unavailable"  # cannot reach the service (e.g. Ollama not running): next candidate
     AUTH = "auth"                # bad or missing key: next candidate
     REQUEST = "request"          # this request was rejected (bad tool call, context too long): next candidate,
@@ -93,7 +94,9 @@ def classify_common(exc: BaseException) -> ErrorInfo:
     code = status_code_of(exc)
     text = str(exc).lower()
     if code == 429:
-        if "per day" in text or "daily" in text or "insufficient_quota" in text:
+        if "insufficient_quota" in text:  # OpenAI: billing quota used up, not a per-day limit
+            return ErrorInfo(ErrorKind.QUOTA)
+        if "per day" in text or "daily" in text:
             return ErrorInfo(ErrorKind.DAILY_LIMIT, retry_after_from(exc))
         return ErrorInfo(ErrorKind.TRANSIENT, retry_after_from(exc))
     if code in (401, 403):
@@ -184,7 +187,7 @@ class CircuitBreaker:
                 self.record_success(key)
             return
         st.failures += 1
-        if info.kind is ErrorKind.DAILY_LIMIT or st.half_open or st.failures >= self.threshold:
+        if info.kind in (ErrorKind.DAILY_LIMIT, ErrorKind.QUOTA) or st.half_open or st.failures >= self.threshold:
             self.trip(key, info)
 
     def trip(self, key: str, info: ErrorInfo) -> None:

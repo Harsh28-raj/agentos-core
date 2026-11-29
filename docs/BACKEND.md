@@ -62,10 +62,12 @@ Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly.
 
 | File | Responsibility |
 |---|---|
-| `base.py` | `Provider` (builds chat models with SDK retries off, classifies errors into `ErrorKind`: transient / daily limit / unavailable / auth / request); `ResilientChat`: tries candidates in order, retries transient errors (max 3 attempts, 1 s doubling with jitter, cap 30 s, `Retry-After` wins, a longer wait skips to the next candidate), never retries daily limits; `CircuitBreaker` per provider/model (opens after 3 failures or a daily limit, until the reset time or 60 s, then one half-open trial). Streaming falls back only before the first chunk. `bind_tools` / `bind` / `with_structured_output` keep the same rules and breaker |
+| `base.py` | `Provider` (builds chat models with SDK retries off, classifies errors into `ErrorKind`: transient / daily limit / quota (out of credit) / unavailable / auth / request); `ResilientChat`: tries candidates in order, retries transient errors (max 3 attempts, 1 s doubling with jitter, cap 30 s, `Retry-After` wins, a longer wait skips to the next candidate), never retries daily limits; `CircuitBreaker` per provider/model (opens after 3 failures or a daily limit, until the reset time or 60 s, then one half-open trial). Streaming falls back only before the first chunk. `bind_tools` / `bind` / `with_structured_output` keep the same rules and breaker |
 | `openai_compat.py` | `OpenAICompatProvider`: any OpenAI-style API (base URL + key) via `ChatOpenAI` |
 | `groq.py` | `GroqProvider`: thin wrapper; still builds `ChatGroq` (same client as today), parses Groq's TPM/RPM vs TPD/RPD limits and "try again in …" |
 | `ollama.py` | `OllamaProvider`: Ollama's OpenAI-compatible endpoint (`localhost:11434/v1`), no key, no daily limit, 120 s timeout |
+| `openai.py` | `OpenAIProvider`: thin wrapper (OpenAI base URL); sends no `temperature` (reasoning models reject it); `insufficient_quota` → QUOTA, "requests per day" → daily limit |
+| `anthropic.py` | `AnthropicProvider` via `ChatAnthropic`: no sampling params (current Claude models reject them), `max_tokens` 16000, 120 s timeout; 429 → transient with `Retry-After` or the soonest `anthropic-ratelimit-*-reset`; "credit balance is too low" → QUOTA; 529 → transient |
 | `messages.py` | Friendly texts: `notice_message` ("Groq (…) daily limit reached …, resets in 2 h 14 min. Using Ollama (…) until then.") and `exhausted_message` (reasons, soonest reset, how to add a provider) |
 
 ### `app/usage/` — AI usage tracker: a self-contained package (vision §6.2, D-6, D-28, D-33)

@@ -268,3 +268,16 @@ added to that test when they are built.
 **Why:** Separate packages reach people who will never install the whole assistant, and the boundary keeps each
 piece testable and swappable. Enforcing it from the first line is far cheaper than untangling it after v1.0.
 
+## D-34 OpenAI and Anthropic providers: pinned to the current LangChain core, "out of credit" is its own error (2026-11-29)
+**Decision:** `app/providers/openai.py` (thin wrapper on the OpenAI-compatible provider) and `app/providers/anthropic.py`
+(`ChatAnthropic`) join the provider package, not wired yet. `langchain-anthropic` is pinned to 1.7.9, the newest release
+that works with `langchain-core` 1.7.3; the latest one would upgrade the core, which changes the agents' runtime
+before the `create_agent` evals. Neither provider sends sampling parameters: current Claude models and OpenAI's
+reasoning models reject `temperature` (the generic provider now treats `temperature=None` as "send none"; Groq keeps
+0). A new `ErrorKind.QUOTA` covers "out of credit / over the spend limit" (OpenAI `insufficient_quota`, which was
+filed as a daily limit before, and Anthropic's "credit balance is too low"): never retried, breaker opens, and the
+message says so instead of promising a reset. Anthropic 429s are per-minute; with no `Retry-After` the wait comes
+from the soonest `anthropic-ratelimit-*-reset` header.
+**Why:** Keeps the eval baseline valid, avoids requests the providers would reject, and tells users the truth about
+why a provider stopped (credit runs out until someone pays; a daily limit resets by itself).
+

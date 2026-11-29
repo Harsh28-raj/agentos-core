@@ -14,6 +14,7 @@ from pydantic import Field
 
 from app.providers import (
     AllProvidersFailed,
+    AnthropicProvider,
     Candidate,
     CircuitBreaker,
     ErrorInfo,
@@ -21,6 +22,7 @@ from app.providers import (
     GroqProvider,
     OllamaProvider,
     OpenAICompatProvider,
+    OpenAIProvider,
     Provider,
     ResilientChat,
     base,
@@ -169,10 +171,10 @@ def test_openai_sdk_connection_and_timeout_errors():
     assert p.classify(openai.APITimeoutError(request=_REQ)).kind is ErrorKind.TRANSIENT
 
 
-def test_openai_insufficient_quota_is_daily():
+def test_openai_insufficient_quota_is_out_of_credit_not_daily():
     resp = httpx.Response(429, request=_REQ)
     exc = openai.RateLimitError("You exceeded your current quota (insufficient_quota)", response=resp, body=None)
-    assert OpenAICompatProvider("http://x/v1", "k").classify(exc).kind is ErrorKind.DAILY_LIMIT
+    assert OpenAICompatProvider("http://x/v1", "k").classify(exc).kind is ErrorKind.QUOTA
 
 
 def test_ollama_has_no_daily_limit():
@@ -370,3 +372,99 @@ def test_resilient_chat_needs_a_candidate():
 ])
 def test_format_wait(seconds, text):
     assert format_wait(seconds) == text
+
+
+# ---------------------------------------------------------------- OpenAI and Anthropic
+
+import anthropic  # noqa: E402
+import httpx2  # noqa: E402  (the Anthropic SDK is built on httpx2)
+
+from app.providers.anthropic import _reset_wait  # noqa: E402
+
+_AREQ = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+
+
+def anthropic_error(status: int, message: str, headers: dict | None = None) -> anthropic.APIStatusError:
+    response = httpx2.Response(status, headers=headers or {}, request=_AREQ)
+    cls = {429: anthropic.RateLimitError, 400: anthropic.BadRequestError, 401: anthropic.AuthenticationError,
+           529: anthropic.InternalServerError}.get(status, anthropic.APIStatusError)
+    return cls(message, response=response, body=None)
+
+
+def test_anthropic_rate_limit_uses_retry_after():
+    info = AnthropicProvider("k").classify(anthropic_error(429, "rate_limit_error", {"retry-after": "12"}))
+    assert info.kind is ErrorKind.TRANSIENT and info.retry_after == 12.0
+
+
+def test_anthropic_rate_limit_falls_back_to_reset_headers():
+    from datetime import UTC, datetime, timedelta
+    soon = (datetime.now(UTC) + timedelta(seconds=40)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    later = (datetime.now(UTC) + timedelta(seconds=300)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    exc = anthropic_error(429, "rate_limit_error", {"anthropic-ratelimit-tokens-reset": later,
+                                                    "anthropic-ratelimit-requests-reset": soon})
+    info = AnthropicProvider("k").classify(exc)
+    assert info.kind is ErrorKind.TRANSIENT and 30 < info.retry_after <= 41  # the soonest reset
+
+
+def test_anthropic_reset_headers_ignore_past_and_garbage():
+    from datetime import UTC, datetime
+    exc = anthropic_error(429, "x", {"anthropic-ratelimit-requests-reset": "2000-01-01T00:00:00Z",
+                                     "anthropic-ratelimit-tokens-reset": "soon"})
+    assert _reset_wait(exc, now=datetime.now(UTC)) is None
+
+
+@pytest.mark.parametrize("status,message,kind", [
+    (400, "Your credit balance is too low to access the Anthropic API.", ErrorKind.QUOTA),
+    (400, "messages: roles must alternate", ErrorKind.REQUEST),
+    (401, "invalid x-api-key", ErrorKind.AUTH),
+    (529, "overloaded_error", ErrorKind.TRANSIENT),
+])
+def test_anthropic_other_errors(status, message, kind):
+    assert AnthropicProvider("k").classify(anthropic_error(status, message)).kind is kind
+
+
+def test_anthropic_connection_error_is_unavailable():
+    exc = anthropic.APIConnectionError(request=_AREQ)
+    assert AnthropicProvider("k").classify(exc).kind is ErrorKind.UNAVAILABLE
+
+
+def test_openai_requests_per_day_is_a_daily_limit():
+    resp = httpx.Response(429, request=_REQ)
+    exc = openai.RateLimitError("Rate limit reached for gpt-x on requests per day (RPD): Limit 200", response=resp, body=None)
+    assert OpenAIProvider("k").classify(exc).kind is ErrorKind.DAILY_LIMIT
+
+
+def test_out_of_credit_opens_the_breaker_and_says_so():
+    a = FakeProvider("anthropic", "Anthropic", AnthropicProvider("k"),
+                     **{"claude-opus-5-5": [anthropic_error(400, "Your credit balance is too low"), "never"]})
+    o = FakeProvider("ollama", "Ollama", OllamaProvider(), **{"llama3.2": ["local", "local again"]})
+    ca, co = Candidate(a, "claude-opus-5-5"), Candidate(o, "llama3.2")
+    chat, sleeps, notices, breaker = make_chat(ca, co)
+    assert chat.invoke("q").content == "local" and sleeps == []
+    assert notice_message(notices[0]) == ("Anthropic (claude-opus-5-5) is out of credit or over its spend limit. "
+                                          "Using Ollama (llama3.2) until then.")
+    assert chat.invoke("q").content == "local again"
+    assert a.models["claude-opus-5-5"].calls == 1  # breaker open: not called again
+
+
+def test_fallback_from_groq_daily_limit_to_anthropic():
+    g = FakeProvider("groq", "Groq", GroqProvider("k"), **{"gpt-oss-20b": [groq_error(429, TPD)]})
+    a = FakeProvider("anthropic", "Anthropic", AnthropicProvider("k"), **{"claude-opus-5-5": ["from claude"]})
+    chat, *_ = make_chat(Candidate(g, "gpt-oss-20b"), Candidate(a, "claude-opus-5-5"))
+    assert chat.invoke("q").content == "from claude"
+
+
+def test_openai_and_anthropic_clients_send_no_sampling_params():
+    from langchain_anthropic import ChatAnthropic
+    from langchain_openai import ChatOpenAI
+
+    om = OpenAIProvider("ok").chat_model("gpt-5")
+    assert isinstance(om, ChatOpenAI) and om.max_retries == 0 and om.temperature is None
+    assert om.openai_api_base == "https://api.openai.com/v1"
+
+    am = AnthropicProvider("ak").chat_model("claude-opus-5-5")
+    assert isinstance(am, ChatAnthropic) and am.max_retries == 0 and am.max_tokens == 16000
+    assert am.temperature is None and am.default_request_timeout == 120.0
+
+    # Groq keeps its deterministic temperature
+    assert OpenAICompatProvider("http://x/v1", "k").chat_model("m").temperature == 0.0
