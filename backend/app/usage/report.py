@@ -1,41 +1,38 @@
 """Usage insights over `ai_usage` (vision §6.2): totals for a day / week / month, a breakdown, cache savings,
-a linear forecast to the end of the period and budget status. Shared by `/api/v1/usage/summary` and `agentos usage`.
+a linear forecast to the end of the period and budget status, plus terminal formatting.
 
-Periods follow `DEFAULT_TIMEZONE` (a week starts on Monday), so "today" is the user's day, not the UTC day.
-Costs are API-equivalent list prices (free tiers and subscriptions don't actually charge them).
+Self-contained (D-33): settings come in as arguments (timezone, budgets, labels for the host app's own sources);
+call your importers before `summary()` to include the latest usage. Periods follow `timezone` (a week starts on
+Monday). Costs are API-equivalent list prices (free tiers and subscriptions don't actually charge them).
 """
 from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core import config, pricing
-from app.db.models import AIUsage
-from app.usage import claude_code
-from app.usage.store import AGENTOS, CLAUDE_CODE, sync_agentos
+from . import pricing
+from .models import AIUsage
+from .store import CLAUDE_CODE
 
 PERIODS = ("day", "week", "month")
 GROUPS = ("source", "model", "project", "day")
 WARN_AT = 0.8
 MIN_FORECAST_FRACTION = 0.02  # too early in the period for a forecast to mean anything
-SOURCE_LABELS = {AGENTOS: "AgentOS", CLAUDE_CODE: "Claude Code"}
+DEFAULT_LABELS = {CLAUDE_CODE: "Claude Code"}
 
 
-def _tz() -> ZoneInfo:
-    return ZoneInfo(config.DEFAULT_TIMEZONE)
-
-
-def period_bounds(period: str, now: datetime | None = None) -> tuple[datetime, datetime]:
-    """(start, end) of the period containing `now`, as timezone-aware datetimes in DEFAULT_TIMEZONE."""
+def period_bounds(period: str, now: datetime | None = None, timezone: str = "UTC") -> tuple[datetime, datetime]:
+    """(start, end) of the period containing `now`, as timezone-aware datetimes in `timezone`."""
     if period not in PERIODS:
         raise ValueError(f"period must be one of {PERIODS}")
-    local = (now or datetime.now(UTC)).astimezone(_tz())
+    tz = ZoneInfo(timezone)
+    local = (now or datetime.now(UTC)).astimezone(tz)
     day = local.replace(hour=0, minute=0, second=0, microsecond=0)
     if period == "day":
         start, end = day, day + timedelta(days=1)
@@ -46,7 +43,6 @@ def period_bounds(period: str, now: datetime | None = None) -> tuple[datetime, d
         start = day.replace(day=1)
         end = (start + timedelta(days=32)).replace(day=1)
     # Rebuild from wall-clock fields so a DST change inside the period keeps midnight boundaries
-    tz = _tz()
     return start.replace(tzinfo=None).replace(tzinfo=tz), end.replace(tzinfo=None).replace(tzinfo=tz)
 
 
@@ -54,22 +50,9 @@ def _naive_utc(dt: datetime) -> datetime:
     return dt.astimezone(UTC).replace(tzinfo=None)
 
 
-def refresh(session: Session, user_id: str) -> None:
-    """Pulls in new usage: AgentOS turns always, Claude Code logs in desktop mode only (D-28). Commits.
-    Two concurrent refreshes can race on the same rows; the unique constraint keeps one copy and the loser
-    simply reads what the winner wrote."""
-    try:
-        sync_agentos(session)
-        if claude_code.enabled():
-            claude_code.import_claude_code(session, user_id)
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-
-
-def project_label(project: str | None, source: str) -> str:
+def project_label(project: str | None, source: str, labels: Mapping[str, str] = DEFAULT_LABELS) -> str:
     if not project:
-        return SOURCE_LABELS.get(source, source)
+        return labels.get(source, source)
     parts = [p for p in re.split(r"[\\/]+", project) if p]
     return parts[-1] if parts else project
 
@@ -104,23 +87,22 @@ def _round(bucket: dict) -> dict:
     return {k: round(v, 4) if isinstance(v, float) else v for k, v in bucket.items()}
 
 
-def _budget_limit(period: str) -> float:
-    return {"week": config.USAGE_BUDGET_WEEKLY_USD, "month": config.USAGE_BUDGET_MONTHLY_USD}.get(period, 0.0)
-
-
 def _status(spent: float, limit: float) -> str:
     if spent >= limit:
         return "over"
     return "warning" if spent >= WARN_AT * limit else "ok"
 
 
-def summary(session: Session, user_id: str, period: str = "week", by: str = "source",
-            now: datetime | None = None) -> dict:
-    """Read-only: call `refresh()` first to include the latest usage."""
+def summary(session: Session, user_id: str, period: str = "week", by: str = "source", now: datetime | None = None,
+            *, timezone: str = "UTC", budgets: Mapping[str, float] | None = None,
+            source_labels: Mapping[str, str] | None = None) -> dict:
+    """Read-only report for one user. `budgets` maps "week" / "month" to a USD limit (0 or missing = none);
+    `source_labels` names the host app's own sources (e.g. {"agentos": "AgentOS"})."""
     if by not in GROUPS:
         raise ValueError(f"by must be one of {GROUPS}")
+    labels = {**DEFAULT_LABELS, **(source_labels or {})}
     now = now or datetime.now(UTC)
-    start, end = period_bounds(period, now)
+    start, end = period_bounds(period, now, timezone)
     rows = session.execute(
         select(AIUsage.source, AIUsage.model, AIUsage.project, AIUsage.timestamp, AIUsage.input_tokens,
                AIUsage.output_tokens, AIUsage.cache_read_tokens, AIUsage.cache_write_tokens, AIUsage.cost_usd)
@@ -128,17 +110,17 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
                AIUsage.timestamp < _naive_utc(min(end, now)))
     ).all()
 
-    tz = _tz()
+    tz = ZoneInfo(timezone)
     totals = _empty_bucket()
     groups: dict[str, dict] = defaultdict(_empty_bucket)
     for row in rows:
         _add(totals, row)
         if by == "source":
-            key = SOURCE_LABELS.get(row.source, row.source)
+            key = labels.get(row.source, row.source)
         elif by == "model":
             key = row.model or "unknown"
         elif by == "project":
-            key = project_label(row.project, row.source)
+            key = project_label(row.project, row.source, labels)
         else:
             key = row.timestamp.replace(tzinfo=UTC).astimezone(tz).strftime("%Y-%m-%d")
         _add(groups[key], row)
@@ -159,7 +141,7 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
         forecast = round(totals["cost_usd"] * length / elapsed, 2)
 
     budget = None
-    limit = _budget_limit(period)
+    limit = (budgets or {}).get(period, 0.0) if period != "day" else 0.0
     if limit:
         spent = totals["cost_usd"]
         budget = {"limit_usd": limit, "spent_usd": round(spent, 2), "percent": round(100 * spent / limit, 1),
@@ -169,7 +151,7 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
     return {
         "period": period,
         "by": by,
-        "timezone": config.DEFAULT_TIMEZONE,
+        "timezone": timezone,
         "start": start.isoformat(),
         "end": end.isoformat(),
         "now": now.astimezone(tz).isoformat(timespec="seconds"),
@@ -177,12 +159,11 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
         "breakdown": [{"key": key, **_round(bucket)} for key, bucket in ordered],
         "forecast_cost_usd": forecast,
         "budget": budget,
-        "claude_code": claude_code.enabled(),
         "cost_basis": "API-equivalent list prices; free tiers and subscriptions are not charged these amounts",
     }
 
 
-# ---------------------------------------------------------------- terminal output (agentos usage)
+# ---------------------------------------------------------------- terminal output
 
 _PERIOD_LABEL = {"day": "today", "week": "this week", "month": "this month"}
 
@@ -198,15 +179,15 @@ def _money(x: float | None) -> str:
     return "n/a" if x is None else f"${x:,.2f}"
 
 
-def format_text(data: dict) -> str:
+def format_text(data: dict, empty_note: str = "") -> str:
+    """Plain-text report for a terminal. `empty_note` is appended when nothing was recorded."""
     t = data["totals"]
     start, end = datetime.fromisoformat(data["start"]), datetime.fromisoformat(data["end"]) - timedelta(seconds=1)
     span = start.strftime("%a %d %b") if data["period"] == "day" else \
         f"{start.strftime('%a %d %b')} - {end.strftime('%a %d %b')}"
     lines = [f"AI usage {_PERIOD_LABEL[data['period']]} ({span}, {data['timezone']})"]
     if not t["requests"]:
-        lines.append("No usage recorded yet." + ("" if data["claude_code"] else
-                     " Claude Code usage is read in desktop mode only."))
+        lines.append("No usage recorded yet." + (f" {empty_note}" if empty_note else ""))
         return "\n".join(lines)
     lines.append(f"Cost {_money(t['cost_usd'])} (API-equivalent)   Requests {t['requests']:,}   "
                  f"Tokens {_tokens(t['input_tokens'])} in / {_tokens(t['output_tokens'])} out")

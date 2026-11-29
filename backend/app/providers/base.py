@@ -226,7 +226,7 @@ class Notice:
 
 class AllProvidersFailed(RuntimeError):
     def __init__(self, notices: Sequence[Notice], skipped: Sequence[tuple[Candidate, float]], last: BaseException | None):
-        from app.providers.messages import exhausted_message
+        from .messages import exhausted_message
         self.notices = list(notices)
         self.skipped = list(skipped)
         self.last = last

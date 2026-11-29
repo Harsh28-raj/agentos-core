@@ -5,7 +5,7 @@ from alembic.migration import MigrationContext
 
 from app.db.migrate import BASELINE_REVISION, migrate
 from app.db.migrations import baseline
-from app.db.models import Base
+from app.db.models import Base, all_metadata
 
 OWN_TABLES = set(baseline.TABLES)
 
@@ -38,7 +38,7 @@ def test_models_match_the_migrations(tmp_path):
     engine = _engine(tmp_path)
     _migrate(engine)
     with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+        diff = compare_metadata(MigrationContext.configure(conn), all_metadata())
     assert diff == []
 
 

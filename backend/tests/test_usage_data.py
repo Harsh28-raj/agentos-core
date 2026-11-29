@@ -7,17 +7,18 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from app.core import pricing
-from app.db.models import AIUsage, AIUsageFile, Base, TurnMetric
-from app.usage import claude_code
+from app.core import config, pricing, usage_sources
+from app.core.usage_sources import AGENTOS_SOURCE as AGENTOS
+from app.core.usage_sources import sync_agentos
+from app.db.models import AIUsage, AIUsageFile, TurnMetric, all_metadata
 from app.usage.claude_code import import_claude_code, parse_lines
-from app.usage.store import AGENTOS, CLAUDE_CODE, sync_agentos
+from app.usage.store import CLAUDE_CODE
 
 
 @pytest.fixture
 def db(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'usage.db'}")
-    Base.metadata.create_all(engine)
+    all_metadata().create_all(engine)
     with Session(engine) as session:
         yield session
     engine.dispose()
@@ -155,10 +156,10 @@ def test_rows_are_scoped_per_user(db, tmp_path):
 
 
 def test_claude_code_import_is_desktop_only(monkeypatch):
-    monkeypatch.setattr(claude_code.config, "DESKTOP", False)
-    assert not claude_code.enabled()
-    monkeypatch.setattr(claude_code.config, "DESKTOP", True)
-    assert claude_code.enabled()
+    monkeypatch.setattr(config, "DESKTOP", False)
+    assert not usage_sources.claude_code_enabled()
+    monkeypatch.setattr(config, "DESKTOP", True)
+    assert usage_sources.claude_code_enabled()
 
 
 # ---------------------------------------------------------------- AgentOS source

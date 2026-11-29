@@ -259,10 +259,12 @@ together with the rename (D-31). The existing public web demo stays online with 
 **Decision:** After v1.0 these four are also published as standalone packages. They are built now as self-contained
 modules: no imports from agent code (`app/ai`), core (`app/core`), database models (`app/db`) or routers; minimal
 dependencies; their own tests. The main app depends on them, never the reverse: it passes settings, sessions and
-callbacks in. Status today: `app/providers` already meets this (it imports only itself and LangChain); `app/usage` does
-not yet (it imports `app.core.config`, `app.core.pricing` and `app.db.models`) and is refactored to own its pricing
-data and tables, with settings passed in; file search and health/collectors are built this way from the start. A test
-enforces the import boundary, as one already does for OS-specific code in `platform/`.
+callbacks in. Status: `app/providers` and `app/usage` meet this. `app/usage` owns its tables (`models.metadata`, merged into the
+app's migrations by `app.db.models.all_metadata()`), its pricing data and its Claude Code importer, and takes the
+timezone, budgets and source labels as arguments; AgentOS's own glue (its chat-turn source, the desktop-only rule)
+is `app/core/usage_sources.py`. `tests/test_package_boundaries.py` fails if either package imports anything but
+itself (relative imports), the standard library and its listed dependencies. File search and health/collectors are
+added to that test when they are built.
 **Why:** Separate packages reach people who will never install the whole assistant, and the boundary keeps each
 piece testable and swappable. Enforcing it from the first line is far cheaper than untangling it after v1.0.
 

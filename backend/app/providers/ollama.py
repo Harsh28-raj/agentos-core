@@ -2,8 +2,8 @@
 last fallback. When Ollama is not running, the connection error moves on at once instead of retrying."""
 from __future__ import annotations
 
-from app.providers.base import ErrorInfo, ErrorKind, classify_common
-from app.providers.openai_compat import OpenAICompatProvider
+from .base import ErrorInfo, ErrorKind, classify_common
+from .openai_compat import OpenAICompatProvider
 
 OLLAMA_BASE_URL = "http://localhost:11434/v1"
 

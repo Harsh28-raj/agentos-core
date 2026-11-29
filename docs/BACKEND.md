@@ -14,6 +14,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Responsibility |
 |---|---|
 | `brand.py` | The product name in one place (D-31): `NAME`, `DISPLAY_NAME`, `ENV_PREFIX` (+ `LEGACY_ENV_PREFIXES` after a rename), `HOME_DIRNAME`, `KEYCHAIN_SERVICE`, `env_names()`. Stored ids (`agentos_new:`, `ai_usage.source`, `local@agentos.desktop`) are deliberately not derived from it |
+| `usage_sources.py` | AgentOS glue for `app/usage`: `sync_agentos()` copies new `turn_metrics` rows into `ai_usage` (source `agentos`, a stored value); `claude_code_enabled()` (desktop mode only, D-28); `refresh()` (sync + Claude Code import, commit; a race on the unique key is rolled back harmlessly); `summary()` / `format_text()` with this app's timezone, budgets and labels. Used by `routers/usage.py` and `agentos usage` |
+| `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
@@ -66,12 +68,17 @@ Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly.
 | `ollama.py` | `OllamaProvider`: Ollama's OpenAI-compatible endpoint (`localhost:11434/v1`), no key, no daily limit, 120 s timeout |
 | `messages.py` | Friendly texts: `notice_message` ("Groq (…) daily limit reached …, resets in 2 h 14 min. Using Ollama (…) until then.") and `exhausted_message` (reasons, soonest reset, how to add a provider) |
 
-### `app/usage/` — AI usage tracker data (vision §6.2, D-6, D-28)
+### `app/usage/` — AI usage tracker: a self-contained package (vision §6.2, D-6, D-28, D-33)
+Imports only itself (relative), the standard library and SQLAlchemy (`tests/test_package_boundaries.py`); settings come
+in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/usage_sources.py`.
+
 | File | Responsibility |
 |---|---|
-| `store.py` | `sync_agentos(session)`: copies new `turn_metrics` rows into `ai_usage` (by id watermark, each row keeps its `user_id`); `upsert()`: insert, or update a row with the same `external_id` when the new one has more tokens |
-| `report.py` | `refresh(session, user_id)` (AgentOS sync + Claude Code import in desktop mode, commit; a race on the unique key is rolled back harmlessly); `summary(session, user_id, period, by)` (periods in `DEFAULT_TIMEZONE`, totals, breakdown, cache savings, linear forecast, budget status); `format_text()` for `agentos usage` |
-| `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `CLAUDE_CODE_DIR/**/*.jsonl` incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final token counts; skips `<synthetic>` and API-error lines; prices 5-minute vs 1-hour cache writes. `enabled()` is true only in desktop mode |
+| `models.py` | Its own `metadata` with `AIUsage` (`ai_usage`) and `AIUsageFile` (`ai_usage_files`); the app merges it via `app.db.models.all_metadata()` |
+| `pricing.py` + `pricing.json` | Model list prices and `call_cost()` (cache reads at `cache_read` or the discount; 5-minute vs 1-hour cache writes); `usage_parts()` for LangChain usage metadata. `app/core/pricing.py` re-exports it |
+| `store.py` | `upsert(session, user_id, source, rows)`: insert, or update a row with the same `external_id` when the new one has more tokens; `CLAUDE_CODE` source name |
+| `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `root/**/*.jsonl` (default `~/.claude/projects`) incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final counts; skips `<synthetic>` and API-error lines |
+| `report.py` | `summary(session, user_id, period, by, now, *, timezone, budgets, source_labels)` (totals, breakdown, cache savings, linear forecast, budget status) and `format_text(data, empty_note)` |
 
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |

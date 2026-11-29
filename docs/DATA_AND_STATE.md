@@ -32,8 +32,8 @@ user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_
 - Revision `0001` (`baseline.py`) is the six tables above. Revision `0002` adds `turn_metrics.cache_read_tokens`,
   `cache_write_tokens` (default 0) and `cost_usd` (NULL when a model had no price). Revision `0003` adds
   `memory_chunks`. Revision `0004` adds `ai_usage` and `ai_usage_files` (AI usage tracker, D-28).
-- **Prices** live in `app/core/pricing.json` (USD per 1M tokens, list prices, with the source URLs and the date they
-  were checked). `app/core/pricing.py` prices each model call: cache reads cost the model's `cache_read` price, or `input` minus its
+- **Prices** live in `app/usage/pricing.json` (USD per 1M tokens, list prices, with the source URLs and the date they
+  were checked). `app/usage/pricing.py` (re-exported as `app.core.pricing`) prices each model call: cache reads cost the model's `cache_read` price, or `input` minus its
   `cached_input_discount`; cache writes cost `cache_write` (5-minute) or `cache_write_1h` (1-hour, Claude). Costs
   are list-price equivalents: free-tier and subscription users don't pay them.
   A model missing from the file gets no cost (`NULL`), never an estimate. Update the file when Groq changes prices. A database created before Alembic (tables present, no

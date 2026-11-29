@@ -4,8 +4,8 @@ Privacy (D-6): only model, token counts, timestamp, session id, project path (th
 the API message id are kept. Prompts, replies, thinking and tool content are never stored, logged or returned: lines
 without a `usage` block are skipped before parsing, and nothing else is read from the parsed line.
 
-Desktop mode only: on a server, the logs on disk belong to whoever runs the server, not to the signed-in user.
-Imports are incremental: each file's read position is stored in `ai_usage_files`, and only complete lines are read.
+The caller decides whose usage this is and where the logs are: a host app must only import them for the person who
+owns the machine (AgentOS: desktop mode only, D-28). Imports are incremental: each file's read position is stored in `ai_usage_files`, and only complete lines are read.
 """
 from __future__ import annotations
 
@@ -17,9 +17,11 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core import config, pricing
-from app.db.models import AIUsageFile
-from app.usage.store import CLAUDE_CODE, upsert
+from . import pricing
+from .models import AIUsageFile
+from .store import CLAUDE_CODE, upsert
+
+DEFAULT_ROOT = Path.home() / ".claude" / "projects"
 
 _SKIP_MODELS = {"<synthetic>", ""}  # locally generated messages, no API call
 
@@ -29,10 +31,6 @@ class ImportResult:
     files: int = 0
     inserted: int = 0
     updated: int = 0
-
-
-def enabled() -> bool:
-    return config.DESKTOP
 
 
 def _timestamp(value: str | None) -> datetime | None:
@@ -116,9 +114,10 @@ def _read_new(path: Path, offset: int) -> tuple[bytes, int]:
     return data[:end + 1], offset + end + 1
 
 
-def import_claude_code(session: Session, user_id: str, root: Path | None = None) -> ImportResult:
-    """Imports new Claude Code usage for `user_id` (the desktop-mode local user). Safe to call repeatedly."""
-    root = Path(root or config.CLAUDE_CODE_DIR)
+def import_claude_code(session: Session, user_id: str, root: Path | str | None = None) -> ImportResult:
+    """Imports new Claude Code usage from `root` (default `~/.claude/projects`) for `user_id`. Safe to call
+    repeatedly; the caller commits."""
+    root = Path(root or DEFAULT_ROOT)
     result = ImportResult()
     if not root.is_dir():
         return result

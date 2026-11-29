@@ -2,15 +2,15 @@
 
 Normally run by `init_db()` on startup (app/db/migrate.py passes a live connection in
 `config.attributes["connection"]`). The `alembic` CLI also works from backend/ (alembic.ini) and connects
-with DATABASE_URL. Only tables defined in app.db.models are managed: LangGraph checkpoint tables and
+with DATABASE_URL. Only tables in app.db.models.all_metadata() are managed (the app's and its packages'): LangGraph checkpoint tables and
 pgvector memory tables belong to their own libraries and are ignored.
 """
 from alembic import context
 from sqlalchemy import create_engine
 
-from app.db.models import Base
+from app.db.models import all_metadata
 
-target_metadata = Base.metadata
+target_metadata = all_metadata()  # the app's tables + standalone packages' (D-33)
 
 
 def include_object(obj, name, type_, reflected, compare_to):

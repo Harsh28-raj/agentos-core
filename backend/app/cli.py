@@ -106,16 +106,16 @@ def _usage(args: argparse.Namespace) -> int:
         print(f"error: `{brand.NAME} usage` reads the local desktop database; run it with {brand.ENV_PREFIX}_MODE=desktop. "
               "On a server, use GET /api/v1/usage/summary.", file=sys.stderr)
         return 2
+    from app.core import usage_sources
     from app.db import postgres
     from app.db.migrate import migrate
-    from app.usage import report
     with postgres.sync_engine.begin() as conn:
         migrate(conn)
     with postgres.SyncSessionLocal() as session:
         user_id = _local_user_id(session)
-        report.refresh(session, user_id)
-        data = report.summary(session, user_id, args.period, args.by)
-    print(json.dumps(data, indent=2) if args.json else report.format_text(data))
+        usage_sources.refresh(session, user_id)
+        data = usage_sources.summary(session, user_id, args.period, args.by)
+    print(json.dumps(data, indent=2) if args.json else usage_sources.format_text(data))
     return 0
 
 

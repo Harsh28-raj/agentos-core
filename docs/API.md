@@ -82,7 +82,7 @@ them returns `429 {detail}` with a `Retry-After` header (seconds). Configure in 
 The caller's activity for the Insights page (1–90 days): `{days: [{date, turns, tokens, cost_usd, avg_latency_ms}],
 totals: {turns, tokens, cache_read_tokens, cost_usd, cost_unknown_turns, avg_latency_ms, p95_latency_ms,
 approvals_requested, errors, fallback_turns, tool_calls}, top_tools: [{tool, count}], langsmith}`. Strictly per user.
-`cost_usd` is the **list-price** cost from `app/core/pricing.json` (free-tier use is actually billed $0);
+`cost_usd` is the **list-price** cost from `app/usage/pricing.json` (free-tier use is actually billed $0);
 `cost_unknown_turns` counts turns where a model had no price, which are left out of `cost_usd` rather than guessed.
 
 ## AI usage — `GET /usage/summary?period=week&by=source`

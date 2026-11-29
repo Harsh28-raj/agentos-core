@@ -45,7 +45,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing
 | Per-turn cost + cache tokens | ✅ | Migration `0002`: `turn_metrics.cost_usd`, cache-read/write tokens; priced per model call in `iter_events`; shown by `/system/metrics` | v0.1 |
 | Python packaging (`pyproject.toml`, `agentos` console command) | ✅ | `pip install -e backend` → `agentos --version` / `agentos serve`; deps read from `requirements.txt`; ruff config in `pyproject.toml`. Import package is still `app` (D-24) | v0.1 |
 | Database migrations (Alembic) | ✅ | `init_db()` runs `alembic upgrade head`; baseline `0001`; pre-Alembic databases adopted on first start; `render_as_batch=True` (D-12) | v0.1 |
-| `pricing.json` | ✅ | `app/core/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
+| `pricing.json` | ✅ | `app/usage/pricing.json`: Groq list prices from console.groq.com (checked 2026-11-28); unknown models → no cost | v0.1 |
 | AI Usage Tracker — AgentOS source | ✅ | `ai_usage` + `/usage/summary` + Insights page "AI spending": $ (API-equivalent), breakdown by source/model/project/day, cache savings, budget meter, forecast (#26, #28, Insights view) | v0.2 |
 | AI Usage Tracker — Claude Code logs | ✅ | `app/usage/claude_code.py`: usage fields only, desktop mode only (D-6, D-28; #26) | v0.2 |
 | `agentos usage` CLI command | ✅ | Same queries as the Insights page; `--period`, `--by`, `--json` | v0.2 |
@@ -192,8 +192,8 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
 | Product name in one constant (rename-ready: CLI, `~/.<name>/`, keychain, env prefix, UI) | — | v0.2 | ✅ | `app/core/brand.py`, `frontend/src/brand.ts`, `tests/test_brand.py` (D-31); stored ids stay fixed; agent prompt renamed after the evals |
 | Rename to the final name + public launch (repo public, launch kit, demo video) | — | v1.0 | ❌ | D-31, D-32 |
-| Standalone packages: providers | — | after v1.0 | 🟡 | already self-contained (D-33); boundary test + own `pyproject` next |
-| Standalone packages: usage tracker | — | after v1.0 | ❌ | refactor `app/usage` off `app.core` / `app.db` (D-33) |
+| Standalone packages: providers | — | after v1.0 | 🟡 | self-contained, relative imports, enforced by `tests/test_package_boundaries.py` (D-33); own `pyproject` when published |
+| Standalone packages: usage tracker | — | after v1.0 | 🟡 | self-contained: own tables, pricing, settings as arguments; AgentOS glue in `app/core/usage_sources.py`; enforced by the boundary test (D-33); own `pyproject` when published |
 | Standalone packages: file search, health/collectors | — | after v1.0 | ❌ | built self-contained from the start in v0.3 / v0.5 (D-33) |
 
 ### 7.5 Token optimization (§3.5)

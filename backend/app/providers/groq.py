@@ -9,8 +9,8 @@ from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 
-from app.providers.base import ErrorInfo, ErrorKind, classify_common, retry_after_from, status_code_of
-from app.providers.openai_compat import OpenAICompatProvider
+from .base import ErrorInfo, ErrorKind, classify_common, retry_after_from, status_code_of
+from .openai_compat import OpenAICompatProvider
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 

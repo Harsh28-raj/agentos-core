@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from app.providers.base import Candidate, Notice
+    from .base import Candidate, Notice
 
 
 def format_wait(seconds: float | None) -> str:
@@ -26,7 +26,7 @@ def _who(c: Candidate) -> str:
 
 
 def _problem(notice: Notice) -> str:
-    from app.providers.base import ErrorKind
+    from .base import ErrorKind
 
     info, who = notice.info, _who(notice.candidate)
     limit = f" ({info.limit})" if info.limit else ""

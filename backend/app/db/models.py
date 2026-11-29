@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
-    BigInteger,
     Column,
     DateTime,
     Float,
     Integer,
     LargeBinary,
+    MetaData,
     String,
     Text,
     UniqueConstraint,
@@ -121,35 +121,15 @@ class MemoryChunk(Base):
     created_at = Column(DateTime, default=_utcnow)
 
 
-class AIUsage(Base):
-    """AI usage from every source in one shape (vision §6.2): `agentos` (copied from turn_metrics) and
-    `claude_code` (parsed from Claude Code's local logs, desktop mode only). Usage fields only: never prompts,
-    responses or tool content (D-6). `input_tokens` includes cache reads and writes, as in turn_metrics."""
-    __tablename__ = "ai_usage"
-    __table_args__ = (UniqueConstraint("user_id", "source", "external_id", name="uq_ai_usage_source_id"),)
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(String, index=True, nullable=False)
-    source = Column(String, nullable=False)        # agentos | claude_code
-    external_id = Column(String, nullable=False)   # turn_metrics.id, or the API message id (dedupes re-reads)
-    model = Column(String, nullable=True)
-    project = Column(String, nullable=True)        # Claude Code: the working directory of the session
-    session_id = Column(String, nullable=True)
-    input_tokens = Column(Integer, nullable=False, default=0)
-    output_tokens = Column(Integer, nullable=False, default=0)
-    cache_read_tokens = Column(Integer, nullable=False, default=0)
-    cache_write_tokens = Column(Integer, nullable=False, default=0)
-    cost_usd = Column(Float, nullable=True)        # NULL when the model has no price in pricing.json
-    timestamp = Column(DateTime, nullable=False, index=True)  # naive UTC
+# Tables owned by standalone packages (D-33). Re-exported so app code can keep importing them from here.
+from app.usage.models import AIUsage, AIUsageFile  # noqa: E402, F401
+from app.usage.models import metadata as usage_metadata  # noqa: E402
 
 
-class AIUsageFile(Base):
-    """How far each Claude Code log file has been read, so imports only parse new lines."""
-    __tablename__ = "ai_usage_files"
-    __table_args__ = (UniqueConstraint("user_id", "path", name="uq_ai_usage_file"),)
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(String, index=True, nullable=False)
-    path = Column(String, nullable=False)
-    bytes_read = Column(BigInteger, nullable=False, default=0)  # always at the end of a complete line
-    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow)
+def all_metadata() -> MetaData:
+    """Every table the app's migrations manage: the app's own (`Base`) plus the standalone packages' (D-33)."""
+    combined = MetaData()
+    for md in (Base.metadata, usage_metadata):
+        for table in md.tables.values():
+            table.to_metadata(combined)
+    return combined

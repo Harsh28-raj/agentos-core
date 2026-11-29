@@ -1,44 +1,16 @@
-"""Writing rows into `ai_usage`: the AgentOS source, and a dialect-neutral upsert shared by importers."""
+"""Writing rows into `ai_usage`: a dialect-neutral upsert shared by every importer (this package's Claude Code
+importer, and whatever sources the host app adds)."""
 from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import Integer, cast, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import AIUsage, TurnMetric
+from .models import AIUsage
 
-AGENTOS = "agentos"
 CLAUDE_CODE = "claude_code"
 _CHUNK = 500
-
-
-def sync_agentos(session: Session) -> int:
-    """Copies turn_metrics rows newer than the last copied one (turns are only ever inserted, never updated).
-    Each row keeps its own user_id. Returns the number of rows added."""
-    last = session.execute(
-        select(func.max(cast(AIUsage.external_id, Integer))).where(AIUsage.source == AGENTOS)
-    ).scalar() or 0
-    added = 0
-    while True:
-        turns = session.execute(
-            select(TurnMetric).where(TurnMetric.id > last).order_by(TurnMetric.id).limit(_CHUNK)
-        ).scalars().all()
-        if not turns:
-            break
-        for t in turns:
-            last = t.id
-            if not (t.input_tokens or t.output_tokens):
-                continue  # failed turns that never reached a model
-            session.add(AIUsage(
-                user_id=t.user_id, source=AGENTOS, external_id=str(t.id), model=t.models,
-                input_tokens=t.input_tokens, output_tokens=t.output_tokens,
-                cache_read_tokens=t.cache_read_tokens or 0, cache_write_tokens=t.cache_write_tokens or 0,
-                cost_usd=t.cost_usd, timestamp=t.created_at,
-            ))
-            added += 1
-        session.flush()
-    return added
 
 
 def _bigger(new: dict, old) -> bool:

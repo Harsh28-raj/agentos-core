@@ -4,17 +4,17 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from fastapi.concurrency import run_in_threadpool
 
+from app.core import usage_sources
 from app.core.deps import CurrentUser, get_current_user
 from app.db import postgres
-from app.usage import report
 
 router = APIRouter(prefix="/api/v1/usage", tags=["Usage"])
 
 
 def _summary(user_id: str, period: str, by: str) -> dict:
     with postgres.SyncSessionLocal() as session:
-        report.refresh(session, user_id)
-        return report.summary(session, user_id, period, by)
+        usage_sources.refresh(session, user_id)
+        return usage_sources.summary(session, user_id, period, by)
 
 
 @router.get("/summary")

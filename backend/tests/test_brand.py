@@ -13,8 +13,6 @@ ALLOWED = {
     "routers/chat.py": {"agentos_new:"},                 # stored checkpoint thread-key prefix
     "routers/system.py": {"agentos_new:"},
     "core/usage_sources.py": {"agentos"},                # stored ai_usage.source value
-    "usage/store.py": {"agentos"},                       # (until the usage refactor moves it to core/usage_sources.py)
-    "usage/report.py": {"AgentOS"},
     "ai/prompts.py": None,                               # frozen until the create_agent evals; renamed with the product
     "ai/tools/code_interpreter.py": {"agentos_code_"},
 }
