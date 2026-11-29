@@ -18,9 +18,11 @@ import tomllib
 from collections.abc import MutableMapping
 from pathlib import Path
 
+from app.core import brand
+
 logger = logging.getLogger(__name__)
 
-LOCAL_USER_EMAIL = "local@agentos.desktop"
+LOCAL_USER_EMAIL = "local@agentos.desktop"  # stored identity: never derived from brand.py (D-31)
 LOCAL_TOKEN_SECRET = "local_token"
 # environment variable -> keychain entry (looked up only when the variable is not set)
 KEYCHAIN_SECRETS = {"GROQ_API_KEY": "groq_api_key", "TAVILY_API_KEY": "tavily_api_key",
@@ -76,11 +78,11 @@ def apply(environ: MutableMapping[str, str] | None = None, platform=None) -> Non
 
     values, ignored = toml_defaults(platform.config_file())
     for name in ignored:
-        logger.warning(f"config.toml: ignoring {name} (secrets go in the keychain: `agentos keys set`; "
+        logger.warning(f"config.toml: ignoring {name} (secrets go in the keychain: `{brand.NAME} keys set`; "
                        f"nested tables are not supported)")
     for name, value in values.items():
         environ.setdefault(name, value)
-    environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / 'agentos.db').as_posix()}")
+    environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / f'{brand.NAME}.db').as_posix()}")
 
     for env_name, secret_name in KEYCHAIN_SECRETS.items():
         if not environ.get(env_name):

@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.checkpointer import open_checkpointer
-from app.core import config
+from app.core import brand, config
 from app.db.postgres import init_db
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
@@ -18,7 +18,7 @@ from app.routers.upload import router as upload_router
 from app.routers.usage import router as usage_router
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-logger = logging.getLogger("agentos")
+logger = logging.getLogger(brand.NAME)
 
 
 @asynccontextmanager
@@ -44,7 +44,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AgentOS Backend Engine",
+    title=f"{brand.DISPLAY_NAME} Backend Engine",
     description="The Personal AI Operating System Backend Engine with Multi-Agent Supervisor",
     version="1.1.0",
     lifespan=lifespan,
@@ -84,7 +84,7 @@ app.include_router(usage_router)
 
 @app.get("/")
 async def root():
-    return {"status": "AgentOS Backend is running smoothly! 🚀"}
+    return {"status": f"{brand.DISPLAY_NAME} Backend is running smoothly! 🚀"}
 
 
 if __name__ == "__main__":

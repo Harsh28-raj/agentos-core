@@ -1,4 +1,4 @@
-"""The `agentos` command (installed by `pip install -e backend`, see pyproject.toml).
+"""The CLI command, `agentos` until the rename (D-31; name from app/core/brand.py). Installed by `pip install -e backend`, see pyproject.toml).
 
     agentos --version
     agentos serve [--host 127.0.0.1] [--port 10000] [--reload]
@@ -13,12 +13,14 @@ import os
 import sys
 from importlib import metadata
 
+from app.core import brand
+
 DEFAULT_HOST = "127.0.0.1"  # local only by default; pass --host 0.0.0.0 to expose it deliberately
 
 
 def version() -> str:
     try:
-        return metadata.version("agentos")
+        return metadata.version(brand.NAME)
     except metadata.PackageNotFoundError:  # running from a checkout without `pip install -e .`
         return "0.0.0+unknown"
 
@@ -101,7 +103,7 @@ def _usage(args: argparse.Namespace) -> int:
 
     from app.core import config
     if not config.DESKTOP:
-        print("error: `agentos usage` reads the local desktop database; run it with AGENTOS_MODE=desktop. "
+        print(f"error: `{brand.NAME} usage` reads the local desktop database; run it with {brand.ENV_PREFIX}_MODE=desktop. "
               "On a server, use GET /api/v1/usage/summary.", file=sys.stderr)
         return 2
     from app.db import postgres
@@ -118,8 +120,8 @@ def _usage(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="agentos", description="AgentOS: local-first multi-agent assistant")
-    parser.add_argument("--version", action="version", version=f"agentos {version()}")
+    parser = argparse.ArgumentParser(prog=brand.NAME, description=f"{brand.DISPLAY_NAME}: {brand.TAGLINE}")
+    parser.add_argument("--version", action="version", version=f"{brand.NAME} {version()}")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     serve = sub.add_parser("serve", help="run the API server (the daemon)")
@@ -137,7 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
     keys.add_argument("provider", nargs="?", default="", help="groq, tavily, openai or anthropic")
     keys.set_defaults(func=_keys)
 
-    usage = sub.add_parser("usage", help="AI spending: AgentOS + Claude Code (desktop mode, works offline)")
+    usage = sub.add_parser("usage", help=f"AI spending: {brand.DISPLAY_NAME} + Claude Code (desktop mode, works offline)")
     usage.add_argument("--period", choices=["day", "week", "month"], default="week", help="default: week")
     usage.add_argument("--by", choices=["source", "model", "project", "day"], default="source",
                        help="breakdown (default: source)")

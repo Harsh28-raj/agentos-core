@@ -22,6 +22,7 @@ import {
 import { Logo } from '../components/common/Logo'
 import { btn } from '../components/common/ui'
 import { useTheme } from '../theme/useTheme'
+import { BRAND } from '../brand'
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <Network size={20} />, title: 'Agents that coordinate', text: 'A supervisor routes each request to the right specialist and chains them for multi-step tasks.' },
@@ -88,7 +89,7 @@ export default function LandingPage() {
               Your inbox, calendar and research, handled by agents you control.
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg-muted text-pretty">
-              AgentOS reads your mail, plans your schedule and looks things up, then shows you exactly what it wants
+              {BRAND.name} reads your mail, plans your schedule and looks things up, then shows you exactly what it wants
               to do before anything is sent or created.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
@@ -203,13 +204,13 @@ function SectionHeading({ eyebrow, title, align = 'center' }: { eyebrow: string;
 /** Static illustration of the chat (not interactive). */
 function ProductPreview() {
   return (
-    <figure className="mx-auto mt-16 max-w-4xl text-left" aria-label="Preview of an AgentOS conversation">
+    <figure className="mx-auto mt-16 max-w-4xl text-left" aria-label={`Preview of a ${BRAND.name} conversation`}>
       <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl shadow-black/10">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3" aria-hidden="true">
           <span className="h-3 w-3 rounded-full bg-danger/70" />
           <span className="h-3 w-3 rounded-full bg-warning/70" />
           <span className="h-3 w-3 rounded-full bg-accent/70" />
-          <span className="ml-3 text-xs font-semibold text-fg-subtle">AgentOS · Assistant</span>
+          <span className="ml-3 text-xs font-semibold text-fg-subtle">{BRAND.name} · Assistant</span>
         </div>
         <div className="space-y-5 p-5 sm:p-8" aria-hidden="true">
           <div className="flex justify-end">

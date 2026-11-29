@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { authService } from '../services/authService'
 import { btn } from '../components/common/ui'
 import { Field, FormAlert, PasswordField } from './AuthFields'
+import { BRAND } from '../brand'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -71,7 +72,7 @@ export default function LoginPage() {
       </button>
 
       <p className="text-center text-sm text-fg-muted">
-        New to AgentOS?{' '}
+        New to {BRAND.name}?{' '}
         <Link to="/register" className="font-semibold text-accent-text hover:underline underline-offset-2">
           Create an account
         </Link>

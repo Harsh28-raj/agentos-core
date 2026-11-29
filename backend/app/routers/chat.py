@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from app.ai.agents.supervisor import MEMBERS
-from app.core import config
+from app.core import brand, config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
 from app.core.pricing import call_cost, usage_parts
@@ -94,7 +94,7 @@ async def touch_thread(user: CurrentUser, thread_id: str, first_message: str | N
 
 
 def session_key(user: CurrentUser, thread_id: str) -> str:
-    return f"agentos_new:{user.id}_{thread_id}"
+    return f"agentos_new:{user.id}_{thread_id}"  # stored key prefix: never derived from brand.py (D-31)
 
 
 def graph_config(user: CurrentUser, thread_id: str) -> dict:
@@ -102,8 +102,8 @@ def graph_config(user: CurrentUser, thread_id: str) -> dict:
         "configurable": {"thread_id": session_key(user, thread_id), "user_id": user.id},
         "recursion_limit": config.RECURSION_LIMIT,
         # Shown on every trace in LangSmith (when enabled) so runs can be filtered by user/thread
-        "run_name": "agentos-turn",
-        "tags": ["agentos"],
+        "run_name": f"{brand.NAME}-turn",
+        "tags": [brand.NAME],
         "metadata": {"user_id": user.id, "thread_id": thread_id},
     }
 

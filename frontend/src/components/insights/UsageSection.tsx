@@ -6,6 +6,7 @@ import { chatService } from '../../services/chatService'
 import type { UsageGroup, UsagePeriod, UsageSummary } from '../../types'
 import ColumnChart from './ColumnChart'
 import { fmtUsd } from './format'
+import { BRAND } from '../../brand'
 
 const PERIODS: { id: UsagePeriod; label: string }[] = [
   { id: 'day', label: 'Today' },
@@ -59,7 +60,7 @@ export default function UsageSection() {
         <div>
           <h2 id="ai-spending" className="font-display text-lg font-bold tracking-tight text-fg">AI spending</h2>
           <p className="text-sm text-fg-muted">
-            What your AI use would cost at API list prices{summary?.claude_code ? ': AgentOS and Claude Code' : ''}.
+            What your AI use would cost at API list prices{summary?.claude_code ? `: ${BRAND.name} and Claude Code` : ''}.
           </p>
         </div>
         <Segmented label="Spending period" options={PERIODS} value={period} onChange={setPeriod} />
@@ -259,7 +260,7 @@ function Notes({ summary }: { summary: UsageSummary }) {
     notes.push(`${t.unpriced_requests.toLocaleString()} requests used models without a known price and are left out of the cost.`)
   }
   if (!summary.claude_code) {
-    notes.push('Claude Code usage is read from your own computer, so it appears only when AgentOS runs in desktop mode.')
+    notes.push(`Claude Code usage is read from your own computer, so it appears only when ${BRAND.name} runs in desktop mode.`)
   }
   return (
     <div className="flex gap-2 rounded-xl border border-line bg-subtle/60 px-4 py-3 text-xs text-fg-muted">

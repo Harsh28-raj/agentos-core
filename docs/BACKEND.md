@@ -13,6 +13,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 ### `app/core/` — cross-cutting
 | File | Responsibility |
 |---|---|
+| `brand.py` | The product name in one place (D-31): `NAME`, `DISPLAY_NAME`, `ENV_PREFIX` (+ `LEGACY_ENV_PREFIXES` after a rename), `HOME_DIRNAME`, `KEYCHAIN_SERVICE`, `env_names()`. Stored ids (`agentos_new:`, `ai_usage.source`, `local@agentos.desktop`) are deliberately not derived from it |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |

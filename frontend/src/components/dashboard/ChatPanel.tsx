@@ -23,6 +23,7 @@ import { chatService } from '../../services/chatService'
 import { ApiError } from '../../services/apiClient'
 import { INSTALL_URL } from '../../env'
 import type { ChatReply, InterruptData, PendingAction, StreamEvent, Usage } from '../../types'
+import { BRAND } from '../../brand'
 
 interface Message {
   id: string
@@ -337,7 +338,7 @@ export function ChatPanel({ threadId, onNewThread, onActivity, onBusyChange, lea
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={pending ? 'Reply "yes" or "no", or use the buttons above…' : 'Ask AgentOS anything…'}
+              placeholder={pending ? 'Reply "yes" or "no", or use the buttons above…' : `Ask ${BRAND.name} anything…`}
               className="max-h-40 min-h-[40px] flex-1 min-w-0 resize-none bg-transparent px-1 py-2 text-[15px] leading-6 text-fg placeholder:text-fg-subtle focus:outline-none"
               disabled={busy}
               maxLength={8000}
@@ -396,7 +397,7 @@ function QuotaBanner({ usage, hasPending }: { usage: Usage; hasPending: boolean 
           className={`mt-3 inline-flex items-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg hover:bg-accent/90 ${focusRing}`}
         >
           <Download size={16} aria-hidden="true" />
-          Install AgentOS: free, no daily limit, with your own key
+          Install {BRAND.name}: free, no daily limit, with your own key
         </a>
       </div>
     </div>

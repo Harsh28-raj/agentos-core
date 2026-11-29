@@ -6,6 +6,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import dotenv_values, load_dotenv
 
+from app.core import brand
+
 logger = logging.getLogger(__name__)
 
 # --- Mode ---
@@ -13,8 +15,17 @@ logger = logging.getLogger(__name__)
 # desktop: a private local daemon - ~/.agentos/config.toml, keychain secrets, one local user, localhost only.
 #   backend/.env is NOT read in desktop mode: a server .env (e.g. a Postgres DATABASE_URL or server secrets)
 #   must never steer a desktop daemon to a server database.
-AGENTOS_MODE = (os.getenv("AGENTOS_MODE") or dotenv_values().get("AGENTOS_MODE") or "server").strip().lower()
-DESKTOP = AGENTOS_MODE == "desktop"
+def _mode() -> str:
+    # <ENV_PREFIX>_MODE (D-31); legacy prefixes after a rename still work. The mode alone may come from .env.
+    names = brand.env_names("MODE")
+    dotenv = dotenv_values()
+    value = next((os.getenv(n) for n in names if os.getenv(n)), None) or next((dotenv[n] for n in names if dotenv.get(n)), None)
+    return (value or "server").strip().lower()
+
+
+MODE = _mode()
+AGENTOS_MODE = MODE  # old attribute name, kept for existing callers
+DESKTOP = MODE == "desktop"
 if DESKTOP:
     from app.core import desktop as _desktop
 
@@ -102,7 +113,7 @@ CODE_TIMEOUT_SECONDS = _int("CODE_TIMEOUT_SECONDS", 15)
 # directly; they are listed here for documentation and the status page. Off by default: traces
 # contain message, email and document text, which is then stored by LangSmith.
 LANGSMITH_TRACING = _bool("LANGSMITH_TRACING", False)
-LANGSMITH_PROJECT = os.getenv("LANGSMITH_PROJECT", "agentos")
+LANGSMITH_PROJECT = os.getenv("LANGSMITH_PROJECT", brand.NAME)
 LANGSMITH_API_KEY = os.getenv("LANGSMITH_API_KEY")
 
 # --- Rate limits and quotas (0 disables a limit) ---

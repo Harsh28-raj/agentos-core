@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
 from app.ai.tools.google_auth import is_connected
-from app.core import config
+from app.core import brand, config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.security import create_access_token, decode_token, encrypt_token
 from app.db.models import UserToken
@@ -111,7 +111,7 @@ async def google_complete(request: CompleteRequest, user: CurrentUser = Depends(
     if state_user != user.id:
         logger.warning("Google OAuth completion by a different user than the one who started it")
         raise HTTPException(status_code=403,
-                            detail="This Google sign-in was started from a different AgentOS account.")
+                            detail=f"This Google sign-in was started from a different {brand.DISPLAY_NAME} account.")
     try:
         flow = _flow()
         await run_in_threadpool(flow.fetch_token, code=request.code)

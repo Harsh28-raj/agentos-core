@@ -237,8 +237,12 @@ public launch. Until then the name is kept in one constant (planned: `app/core/b
 keychain service name, environment-variable prefixes (old names accepted as aliases for one release), the API title
 and UI text. A rename is then the constant plus the `name` and script entry in `pyproject.toml` (which cannot read a
 Python constant) and the import-package rename already planned before PyPI (D-24). Stored identifiers are **not**
-renamed: the checkpoint thread-key prefix `agentos_new:` and the `ai_usage.source` value `agentos` are data, and
-changing them would orphan saved conversations and usage history, so they stay as fixed internal constants.
+renamed: the checkpoint thread-key prefix `agentos_new:`, the `ai_usage.source` value `agentos`, the desktop local
+user's email `local@agentos.desktop` and the browser key `agentos_thread_<user>` are data, and changing them would
+orphan saved conversations, usage history or local data, so they stay as fixed internal constants. Implemented:
+`app/core/brand.py` and `frontend/src/brand.ts` (index.html is filled from it at build time); `tests/test_brand.py`
+fails on any new literal name outside an allow-list. The agent prompt ("You are AgentOS") stays literal until the
+`create_agent` evals are done and is renamed with the product.
 No final logo or brand assets are designed yet.
 **Why:** The rename is certain but the new name isn't; one constant makes it a small, reviewable change instead of a
 hunt through about 20 call sites, without risking stored data.

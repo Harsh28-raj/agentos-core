@@ -7,6 +7,7 @@ import { compact } from '../components/insights/format'
 import UsageSection from '../components/insights/UsageSection'
 import { chatService } from '../services/chatService'
 import type { Metrics } from '../types'
+import { BRAND } from '../brand'
 
 const fmtMs = (ms: number | null | undefined) => (ms == null ? '—' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 const fmtNum = (n: number | undefined) => (n ?? 0).toLocaleString()
@@ -45,7 +46,7 @@ export default function InsightsPage() {
       <div className="mt-8 flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
           <h2 className="font-display text-lg font-bold tracking-tight text-fg">Assistant activity</h2>
-          <p className="text-sm text-fg-muted">Speed, usage and safety of your AgentOS assistant.</p>
+          <p className="text-sm text-fg-muted">Speed, usage and safety of your {BRAND.name} assistant.</p>
         </div>
         <div className="flex rounded-lg border border-line bg-surface p-0.5" role="group" aria-label="Activity time range">
           {[7, 30].map((d) => (

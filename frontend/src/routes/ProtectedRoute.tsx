@@ -2,6 +2,7 @@ import { Navigate, Outlet } from 'react-router-dom'
 import { Loader2, RefreshCw, ServerCrash } from 'lucide-react'
 import { btn } from '../components/common/ui'
 import { useAuth } from '../hooks/useAuth'
+import { BRAND } from '../brand'
 
 export function ProtectedRoute() {
   const { user, isLoading, error, retry, logout } = useAuth()
@@ -23,7 +24,7 @@ export function ProtectedRoute() {
           <span className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-danger/10 text-danger" aria-hidden="true">
             <ServerCrash size={22} />
           </span>
-          <h1 className="font-display text-lg font-bold">Can't reach AgentOS</h1>
+          <h1 className="font-display text-lg font-bold">Can't reach {BRAND.name}</h1>
           <p className="mt-1 text-sm text-fg-muted">
             The server didn't respond ({error}). You're still signed in — try again in a moment.
           </p>

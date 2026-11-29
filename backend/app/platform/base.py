@@ -13,7 +13,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-KEYCHAIN_SERVICE = "agentos"
+from app.core import brand
+
+KEYCHAIN_SERVICE = brand.KEYCHAIN_SERVICE
 
 
 @dataclass(frozen=True)
@@ -35,9 +37,9 @@ class Platform:
 
     name = "unknown"
 
-    # --- AgentOS folders: ~/.agentos/ on every OS (vision §4.1.9) --------------------------------------------
+    # --- App folders: ~/.<name>/ on every OS (vision §4.1.9; name from app/core/brand.py, D-31) ---------------
     def home_dir(self) -> Path:
-        return Path.home() / ".agentos"
+        return Path.home() / brand.HOME_DIRNAME
 
     def data_dir(self) -> Path:
         return self.home_dir() / "data"
