@@ -400,8 +400,18 @@ beyond what each job stores itself (D-16).
 
 ## 7. Release Plan (follow in order)
 
-Each release must be usable on its own. The tracker ships before the desktop shell because it is the launch
-hook and runs fine on the existing backend and web UI (D-4).
+Each release must be usable on its own. The tracker ships before the desktop shell because it runs fine on the
+existing backend and web UI (D-4).
+
+**Plan update (2026-11-29, D-31 to D-33):**
+- **Launch after v1.0.** The project is built end-to-end through v1.0 first, then launched publicly (D-32). v0.1 to
+  v0.6 are internal milestones: the repo stays private, the launch kit is prepared along the way and published at the
+  v1.0 launch. The existing public web demo stays up with its protections.
+- **New name before launch.** "AgentOS" is a working name (too common, and taken on PyPI). The product name lives in
+  one constant so the rename is one small change; no final logo or brand assets until then (D-31).
+- **Standalone packages after v1.0.** The usage tracker, file search, health/collectors and providers are published
+  as separate packages after v1.0. They are built as self-contained modules now: no imports from agent or core code,
+  minimal dependencies, their own tests; the main app depends on them, never the reverse (D-33).
 
 | Version | Scope |
 |---|---|
@@ -412,7 +422,8 @@ hook and runs fine on the existing backend and web UI (D-4).
 | **v0.4** | App usage + battery collectors + Usage segment + battery-health rule (< 80%) in the Health segment |
 | **v0.5** | Semantic File Search (local embeddings, works without a key) · **search eval set of 30–50 labelled queries**; target: right file in top 5 for 80%+ |
 | **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
-| **v1.0** | Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v1.0 — public launch** | Rename to the final name (D-31) · repo made public with the launch kit (D-32) · Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **after v1.0** | Publish the standalone packages: usage tracker, file search, health/collectors, providers (D-33) |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |
 | **v1.3 — Linux** | `platform/linux.py` · systemd user service · X11 app usage (Wayland marked unsupported) · bubblewrap sandbox · AppImage / `.deb` · Linux Tauri build in CI |

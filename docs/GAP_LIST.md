@@ -190,6 +190,11 @@ Status: ✅ done · 🟡 partial · ❌ not started · 🔄 in an open PR · �
 | Launch kit: README with install steps + demo GIF | 3.4 | v0.2 | 🟡 | install steps, license and contributing links ✅; demo GIF needs recording; demo video stays in v1.0 |
 | Works without an LLM key (usage, health, search, OTP card, CLI) | 3.6 | v0.1 → | 🟡 | no-key CI test ✅ (`tests/test_no_key.py`): app starts, keyless endpoints work, chat 503; extend per release as keyless segments ship (D-21) |
 | Local embeddings for search without a key or Ollama | 3.6, 6.3 | v0.5 | ❌ | Ollama if present, else a bundled in-process model (D-21) |
+| Product name in one constant (rename-ready: CLI, `~/.<name>/`, keychain, env prefix, UI) | — | v0.2 | ❌ | D-31; stored ids `agentos_new:` and `ai_usage.source` stay fixed |
+| Rename to the final name + public launch (repo public, launch kit, demo video) | — | v1.0 | ❌ | D-31, D-32 |
+| Standalone packages: providers | — | after v1.0 | 🟡 | already self-contained (D-33); boundary test + own `pyproject` next |
+| Standalone packages: usage tracker | — | after v1.0 | ❌ | refactor `app/usage` off `app.core` / `app.db` (D-33) |
+| Standalone packages: file search, health/collectors | — | after v1.0 | ❌ | built self-contained from the start in v0.3 / v0.5 (D-33) |
 
 ### 7.5 Token optimization (§3.5)
 | Item | § | Release | Status | Notes |
@@ -349,7 +354,7 @@ estimate turns out wrong.
 
 | Milestone | Working days | About |
 |---|---|---|
-| Up to the **v0.2 open-source launch** | 23–33 | 1–1.5 months |
+| Up to **v0.2** (internal milestone; the public launch is now after v1.0, D-32) | 23–33 | 1–1.5 months |
 | Up to **v1.0** | 90–125 | 4.5–6 months |
 | Up to **v1.3** (everything) | 114–161 | 6–8 months |
 

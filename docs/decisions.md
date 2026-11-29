@@ -230,3 +230,35 @@ Render setting (`DAILY_MESSAGE_QUOTA=20`). The optional session-only key moves t
 the `create_agent` baseline and "after" evals are done. Building it twice (now in `llm.py`, again in the provider
 layer) would be wasted work.
 
+## D-31 The product name lives in one constant; rename before launch (2026-11-29)
+**Decision:** "AgentOS" is a working name: it is too common and taken on PyPI, so name and logo change before the
+public launch. Until then the name is kept in one constant (planned: `app/core/brand.py` with `NAME`, `DISPLAY_NAME`,
+`ENV_PREFIX`), and everything user-facing reads from it: the CLI command, the `~/.<name>/` config and data folder, the
+keychain service name, environment-variable prefixes (old names accepted as aliases for one release), the API title
+and UI text. A rename is then the constant plus the `name` and script entry in `pyproject.toml` (which cannot read a
+Python constant) and the import-package rename already planned before PyPI (D-24). Stored identifiers are **not**
+renamed: the checkpoint thread-key prefix `agentos_new:` and the `ai_usage.source` value `agentos` are data, and
+changing them would orphan saved conversations and usage history, so they stay as fixed internal constants.
+No final logo or brand assets are designed yet.
+**Why:** The rename is certain but the new name isn't; one constant makes it a small, reviewable change instead of a
+hunt through about 20 call sites, without risking stored data.
+
+## D-32 Launch publicly after v1.0, not at v0.2 (2026-11-29)
+**Decision:** Complete the project end-to-end through v1.0 first, then launch publicly. v0.2 is no longer the
+open-source launch: v0.1 to v0.6 are internal milestones, the repo stays private, and the launch kit (license,
+contributing guide, templates, starter issues, README, demo video) is finished and published at the v1.0 launch,
+together with the rename (D-31). The existing public web demo stays online with its quota and banner (D-19, D-30).
+**Why:** The owner wants the full product, desktop app included, to be the first thing people see. This replaces the
+"open-source launch hook" timing of D-4 and D-20; their content (tracker first, MIT license, launch kit) stays.
+
+## D-33 Standalone packages: usage, file search, health/collectors, providers (2026-11-29)
+**Decision:** After v1.0 these four are also published as standalone packages. They are built now as self-contained
+modules: no imports from agent code (`app/ai`), core (`app/core`), database models (`app/db`) or routers; minimal
+dependencies; their own tests. The main app depends on them, never the reverse: it passes settings, sessions and
+callbacks in. Status today: `app/providers` already meets this (it imports only itself and LangChain); `app/usage` does
+not yet (it imports `app.core.config`, `app.core.pricing` and `app.db.models`) and is refactored to own its pricing
+data and tables, with settings passed in; file search and health/collectors are built this way from the start. A test
+enforces the import boundary, as one already does for OS-specific code in `platform/`.
+**Why:** Separate packages reach people who will never install the whole assistant, and the boundary keeps each
+piece testable and swappable. Enforcing it from the first line is far cheaper than untangling it after v1.0.
+
