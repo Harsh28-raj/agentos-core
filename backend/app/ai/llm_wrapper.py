@@ -58,7 +58,10 @@ def parse_fallback_json(ai_message: AIMessage, allowed_tools: Iterable[str] = ()
     if not isinstance(args, dict):
         args = {}
     # Unique ids: a fixed id made every fallback call collide in the message history
-    ai_message.tool_calls = [{"name": parsed["name"], "args": args, "id": f"call_{uuid.uuid4().hex[:24]}"}]
+    # "type" is required: assigning tool_calls skips LangChain's validator that would add it, and the tool node of
+    # create_agent rejects a call without it ("No AIMessage found in input")
+    ai_message.tool_calls = [{"name": parsed["name"], "args": args, "id": f"call_{uuid.uuid4().hex[:24]}",
+                              "type": "tool_call"}]
     ai_message.content = ""  # so the raw JSON does not leak into the UI
     return ai_message
 

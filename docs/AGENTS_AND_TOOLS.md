@@ -20,12 +20,15 @@ Code: `backend/app/ai/`. Graph built by `build_supervisor_graph()` in `agents/su
 
 ## Workers
 
-All are `create_react_agent(llm, tools, prompt=agent_prompt(SYSTEM_PROMPT), name=...)` with `get_worker_llm()`:
+All are `langchain.agents.create_agent(llm, tools, middleware=[AgentContext(SYSTEM_PROMPT)], name=...)` with
+`get_worker_llm()` (D-38):
 `FallbackLLMWrapper(primary, fallbacks=[...])` — native tool calls, recovery of tool calls printed as JSON text, and
 the model fallback chain (any error from one model moves on to the next).
-`agent_prompt` = `prompts.BASE_RULES` (identity, response style, honesty, security rules shared by every agent) +
-the agent's role prompt from `app/ai/prompts.py` (`RESEARCH`, `CODER`, `VISION`, `GMAIL`, `CALENDAR`: role, how to
-work, agent-specific safety) + current date/timezone + `context_window(messages)`. Edit prompts in `prompts.py` only.
+`AgentContext` (middleware, `app/ai/llm.py`) shapes every model call: system message = `prompts.BASE_RULES` (identity,
+response style, honesty, security rules shared by every agent) + the agent's role prompt from `app/ai/prompts.py`
+(`RESEARCH`, `CODER`, `VISION`, `GMAIL`, `CALENDAR`: role, how to work, agent-specific safety) + current
+date/timezone, and only `context_window(messages)` is sent (stored history is untouched). Edit prompts in `prompts.py`
+only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_LIMIT` still caps its loop.
 
 | Worker | Node type | Tools | Notes |
 |---|---|---|---|

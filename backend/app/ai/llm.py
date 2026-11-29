@@ -2,6 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from langchain.agents.middleware import AgentMiddleware, ModelRequest
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import Runnable
 from langchain_groq import ChatGroq
@@ -86,11 +87,24 @@ def context_window(messages: list[BaseMessage], limit: int | None = None) -> lis
     return messages[start:]
 
 
-def agent_prompt(system_text: str):
-    """Builds a create_react_agent prompt callable: shared rules + role prompt + clock + safe history window."""
-    from app.ai.prompts import BASE_RULES
+class AgentContext(AgentMiddleware):
+    """What every model call of a worker gets (middleware for `create_agent`): the shared rules, the role prompt and the
+    current time as the system message, and only the safe tail of the history (see `context_window`). The stored history
+    is never changed."""
 
-    def _prompt(state) -> list[BaseMessage]:
-        system = SystemMessage(content=f"{BASE_RULES}\n\n{system_text.strip()}\n\n# Current date\n{now_context()}")
-        return [system, *context_window(state["messages"])]
-    return _prompt
+    def __init__(self, system_text: str):
+        super().__init__()
+        self.system_text = system_text.strip()
+
+    def _prepare(self, request: ModelRequest) -> ModelRequest:
+        from app.ai.prompts import BASE_RULES
+
+        parts = [BASE_RULES, self.system_text, f"# Current date\n{now_context()}"]
+        system = SystemMessage(content="\n\n".join(parts))
+        return request.override(system_message=system, messages=context_window(request.messages))
+
+    def wrap_model_call(self, request: ModelRequest, handler):
+        return handler(self._prepare(request))
+
+    async def awrap_model_call(self, request: ModelRequest, handler):
+        return await handler(self._prepare(request))

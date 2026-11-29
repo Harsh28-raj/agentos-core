@@ -126,7 +126,7 @@ checked by `npm run check` (lint + types + build), **L**.
 |---|---|---|
 | 26 | Theme toggle ignored by dashboard | **Fixed** for dashboard and auth pages; landing page visuals remain dark-only by design choice |
 | 3 | Code interpreter isolation | Mitigated and off by default; needs an external sandbox to be safe for multi-user use |
-| — | `create_react_agent` is deprecated in LangGraph 1.x (removed in 2.0) | Pinned to 1.2.x; migrate to `langchain.agents.create_agent` before upgrading |
+| — | `create_react_agent` is deprecated in LangGraph 1.x (removed in 2.0) | **Fixed:** workers use `langchain.agents.create_agent` (D-38) |
 | — | JWT in localStorage, no refresh/revocation, no email verification | Open — see SECURITY.md "Known gaps" (rate limiting done, #82) |
 | — | Uploaded images on local disk | Lost on Render redeploys unless `UPLOAD_DIR` is a persistent disk |
 | — | Real-provider behaviour (routing quality — verified live with Groq `qwen/qwen3.8-27b` for chat/tools/streaming/approvals; Gmail, Calendar, Tavily, vision, OAuth round trip) | Not exercised in automated tests; verify on staging (incl. the new scopes and `/integrations/google/complete`) |

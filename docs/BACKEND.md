@@ -35,12 +35,12 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 ### `app/ai/`
 | File | Responsibility |
 |---|---|
-| `llm.py` | `get_llm()`, `get_vision_llm()`, `now_context()` (date/timezone line for prompts), `context_window()` (safe history tail), `agent_prompt()` (prompt callable for workers) |
+| `llm.py` | `get_llm()`, `get_vision_llm()`, `now_context()` (date/timezone line for prompts), `context_window()` (safe history tail), `AgentContext` (`create_agent` middleware: system prompt + history window for every worker model call) |
 | `llm_wrapper.py` | `FallbackLLMWrapper`: converts tool calls that small Llama models print as JSON text into real tool calls (only for names of tools bound to that model) |
 | `checkpointer.py` | `open_checkpointer()` → AsyncPostgresSaver / AsyncRedisSaver / AsyncSqliteSaver (`<name>.checkpoints.db`) / MemorySaver, with fallback to memory |
 | `redaction.py` | `redact_codes(text, context="")`: replaces OTP-like codes (4–8 digits near "OTP", "code", "verification", …) with `[REDACTED_CODE]` before email text reaches a model |
 | `agents/supervisor.py` | `build_supervisor_graph(checkpointer, llm=None, worker_llm=None)`, router prompt, hop limit, `MEMBERS` |
-| `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_react_agent` with tools + system prompt |
+| `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_agent` with tools + `AgentContext` middleware |
 | `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact` (approval), `recall_fact` (user-scoped), re-exports calculator/weather |
 | `tools/gmail.py` | `search_emails`, `read_email_content` (both redact one-time codes in subject/snippet/body), `draft_email`, `send_email` (**interrupt**), `extract_body()` |
 | `tools/calendar_tools.py` | `check_calendar_availability`, `create_calendar_event` (**interrupt**) |

@@ -1,5 +1,5 @@
 """System prompts. Every agent gets BASE_RULES (identity, style, honesty, security) followed by
-its own role prompt and the current date (see app/ai/llm.agent_prompt).
+its own role prompt and the current date (see app/ai/llm.AgentContext).
 
 Structure of each role prompt: what the agent is for, how to work step by step, and the
 agent-specific safety rules. Keep them short and imperative: smaller models follow

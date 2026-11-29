@@ -314,3 +314,14 @@ already done (73–103 working days to v1.0). The canonical repository is `Harsh
 **Why:** One plan for both contributors. A separate process gives crash isolation and separate dependencies, not
 security, so the approval and privacy guarantees (CLAUDE.md rule 3, D-7) must not depend on extension code.
 
+## D-38 Workers on `langchain.agents.create_agent` (2026-11-29)
+**Decision:** The five workers use `create_agent`. The old prompt callable became `AgentContext`, a middleware that
+sets the system message (byte-for-byte the same text) and sends only `context_window()` of the history. Recovered
+text tool calls now carry `"type": "tool_call"`: assigning `tool_calls` skips LangChain's validator, and the new tool
+node rejects such a call. Checked before shipping: (1) approvals paused by the old code (confirm, edit, reject, two at
+once) resume correctly on the new code against the same SQLite checkpoint database (7 of 7 runs), so approvals pending
+during a deploy keep working; (2) the new agent's built-in 9,999 recursion limit does not override the app's
+`RECURSION_LIMIT` (both versions stop after the same number of calls); (3) full test suite; (4) the pinned eval.
+**Why:** `create_react_agent` is deprecated and removed in LangGraph 2.0. Middleware is also where later features
+(history compression, tool-output trimming) will plug in.
+
