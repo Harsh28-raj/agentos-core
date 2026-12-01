@@ -10,18 +10,19 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session | P0.3 SQLite tuning ✅ → next P1.1 desktop scaffold | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session | P1.1 desktop scaffold (then P1.3 sidecar) | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| — | | | |
+| P1.1 | main session | `e:gentos-core` (`build/desktop-v1`) | 2026-12-02 |
+| P1.8 | session-2 | `e:gentos-wt\P1.8` (`step/P1.8`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
-P0.4 NOTICE + REFERENCES · P0.6 non-LLM dependency refresh · P1.1 desktop scaffold · P1.8 scheduler + system
-collector (P0.3 done). P1.1 unlocks P1.2 / P1.3.
+P0.4 NOTICE + REFERENCES · P0.6 non-LLM dependency refresh (wait until P1.8 is pushed: both touch
+`requirements.txt`). P1.1 unlocks P1.2 / P1.3.
 
 ## Blocked
 

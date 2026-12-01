@@ -23,14 +23,14 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P1.1 | Scaffold `apps/desktop/`: Tauri 2 + React + TS + Vite + Tailwind 4 (latest), design tokens, lint/typecheck/test, `npm run check`, CI job (check + `cargo clippy`) | P0.1 | `apps/desktop/`, `.github/workflows/` | ∥ | | ⬜ |
+| P1.1 | Scaffold `apps/desktop/`: Tauri 2 + React + TS + Vite + Tailwind 4 (latest), design tokens, lint/typecheck/test, `npm run check`, CI job (check + `cargo clippy`) | P0.1 | `apps/desktop/`, `.github/workflows/` | ∥ | | 🔵 |
 | P1.2 | Shared TS client as an npm workspace package (`packages/client`: types, `apiClient`, SSE stream parser, chat/usage services); desktop consumes it; `frontend/` switches after a Vercel build check | P1.1 | `packages/client/`, root `package.json`, `frontend/src/services`, `frontend/src/types` | | | ⬜ |
 | P1.3 | Sidecar lifecycle (Rust `sidecar.rs`, port of OpenJarvis backend manager): free port, start `agentosd`, wait `/health`, pass token, restart with back-off, kill the process tree on exit; single instance. Backend: unauthenticated `GET /health` (liveness only) | P1.1 | `apps/desktop/src-tauri/src/`, `backend/app/main.py`, `backend/app/cli.py` | | | ⬜ |
 | P1.4 | Freeze the backend as `agentosd` with PyInstaller (one-dir), build script, Tauri `externalBin`, lazy imports for idle RAM budget | P1.3 | `backend/packaging/`, `apps/desktop/src-tauri/tauri.conf.json` | | | ⬜ |
 | P1.5 | Global shortcut, tray menu, close-to-tray, autostart toggle (`shortcut.rs`, `tray.rs`) | P1.3 | `apps/desktop/src-tauri/src/` | ∥ with P1.6 | | ⬜ |
 | P1.6 | Settings + first-run wizard (CRUD): provider + key → keychain, search folders, telemetry; backend `/settings` (desktop only) writing `config.toml`; secrets never returned | P1.2 | `backend/app/routers/settings.py`, `backend/app/core/settings_store.py`, `apps/desktop/src/features/settings/` | ∥ with P1.5 | | ⬜ |
 | P1.7 | Desktop chat: thread list CRUD (create/rename/delete), streaming, approval card (Confirm / Reject / Edit), via the shared client | P1.2, P1.3 | `apps/desktop/src/features/chat/` | ∥ with P1.8 | | ⬜ |
-| P1.8 | Core scheduler (asyncio, job registry, jitter, overlap guard, lifespan start/stop) + `collectors/system` self-contained package (psutil every 30 s, batched writes, 30-day retention) + boundary test | P0.3 | `backend/app/scheduler/`, `backend/collectors/` (or `backend/app/collectors/`), tests | ∥ with P1.7 | ✔ | ⬜ |
+| P1.8 | Core scheduler (asyncio, job registry, jitter, overlap guard, lifespan start/stop) + `collectors/system` self-contained package (psutil every 30 s, batched writes, 30-day retention) + boundary test | P0.3 | `backend/app/scheduler/`, `backend/app/collectors/`, `backend/app/main.py` (lifespan, minimal), `requirements.txt` (psutil), tests | ∥ with P1.7 | | 🔵 |
 | P1.9 | Installer: `tauri build` NSIS `setup.exe` with the sidecar; Windows CI artifact; smoke-test checklist | P1.4, P1.5, P1.6, P1.7 | `apps/desktop/src-tauri/`, `.github/workflows/` | | | ⬜ |
 
 ## Phase 2: First extensions (built-ins only)

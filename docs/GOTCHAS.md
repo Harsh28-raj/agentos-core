@@ -4,6 +4,8 @@ Add an entry whenever something cost more than ~15 minutes or would silently bre
 cause → fix/rule**. Newest at the top of each section. Never delete an entry; mark it obsolete instead.
 
 ## Git and workflow
+- **`git pull --rebase` refuses to run with unstaged edits** ("cannot pull with rebase"). Use `--autostash`, or
+  commit first and pull right before pushing.
 - **Local `main` has a stray merge commit** (content identical to `origin/main`). Never branch from local `main`;
   branch from `origin/*` or `build/desktop-v1`.
 - **`gh pr merge --delete-branch` on the base of a stacked PR closes the stacked PR** instead of retargeting it.

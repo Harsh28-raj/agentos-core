@@ -6,7 +6,8 @@ we build it) → [decisions.md](decisions.md). If two disagree, the earlier one 
 
 ## 0. Before you start (every session, every step)
 
-1. `git fetch origin && git pull --rebase origin build/desktop-v1` (or rebase your step branch onto it, §7).
+1. `git fetch origin && git pull --rebase --autostash origin build/desktop-v1` (or rebase your step branch onto
+   it, §7). `--autostash` keeps uncommitted edits; a plain `--rebase` refuses to run with them.
 2. Read [STATUS.md](STATUS.md) (what is in flight, what is claimed), the step's row in [STEPS.md](STEPS.md),
    [GOTCHAS.md](GOTCHAS.md) and the step's spec in [specs/](specs/). Then only the docs the step touches
    (see [README.md](README.md)); do not read the whole codebase.
@@ -109,7 +110,8 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
 
 - Integration branch: **`build/desktop-v1`**. All work lands there. Never commit to `main`, never open a PR. The branch
   is merged into `main` only when the owner says so.
-- **Pull first, always:** `git pull --rebase origin build/desktop-v1` before starting and again before pushing.
+- **Pull first, always:** `git pull --rebase --autostash origin build/desktop-v1` before starting and again before
+  pushing.
 - **One step (or sub-step) = one commit**, pushed right after local checks are green. Message:
   `P1.3: sidecar lifecycle - start, health wait, process-tree kill` + body (what, why, numbers) + attribution line.
 - **Checks before every commit:** backend `cd backend && ruff check . && pytest`; shared/frontend
