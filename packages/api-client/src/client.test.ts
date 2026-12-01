@@ -1,0 +1,98 @@
+import { ApiError, apiBase, createApiClient, readSse } from './index'
+import type { StreamEvent } from './types'
+
+function fakeFetch(responses: Response[]) {
+  const calls: { url: string; init: RequestInit | undefined }[] = []
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ url: String(input), init })
+    const next = responses.shift()
+    if (!next) throw new Error('no more responses')
+    return next
+  }) as typeof fetch
+  return { calls, fetchImpl }
+}
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+function streamOf(...chunks: string[]): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder()
+  return new ReadableStream({
+    start(controller) {
+      chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)))
+      controller.close()
+    },
+  })
+}
+
+describe('apiBase', () => {
+  it('appends /api/v1 once and strips trailing slashes', () => {
+    expect(apiBase('http://127.0.0.1:5000')).toBe('http://127.0.0.1:5000/api/v1')
+    expect(apiBase('https://x.dev/api/v1/')).toBe('https://x.dev/api/v1')
+  })
+})
+
+describe('createApiClient', () => {
+  it('sends the injected token and base URL and parses JSON', async () => {
+    const { calls, fetchImpl } = fakeFetch([json(200, { threads: [] })])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    await expect(client.chat.threads()).resolves.toEqual({ threads: [] })
+    expect(calls[0]?.url).toBe('http://h/api/v1/chat/threads')
+    expect(new Headers(calls[0]?.init?.headers).get('Authorization')).toBe('Bearer tok')
+  })
+
+  it('reads the token on every request (a new token after a restart is used)', async () => {
+    let token = 'first'
+    const { calls, fetchImpl } = fakeFetch([json(200, {}), json(200, {})])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => token, fetch: fetchImpl })
+    await client.system.status()
+    token = 'second'
+    await client.system.status()
+    expect(calls.map((c) => new Headers(c.init?.headers).get('Authorization'))).toEqual(['Bearer first', 'Bearer second'])
+  })
+
+  it('turns FastAPI errors into ApiError with the server message', async () => {
+    const { fetchImpl } = fakeFetch([json(409, { detail: 'busy' }), json(422, { detail: [{ msg: 'Value error, bad title' }] })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => null, fetch: fetchImpl })
+    await expect(client.chat.history('t')).rejects.toEqual(new ApiError(409, 'busy'))
+    await expect(client.chat.renameThread('t', '')).rejects.toMatchObject({ status: 422, message: 'bad title' })
+  })
+
+  it('reports a 401 only when a token was sent', async () => {
+    const onUnauthorized = vi.fn()
+    const { fetchImpl } = fakeFetch([json(401, { detail: 'x' }), json(401, { detail: 'x' })])
+    let token: string | null = 'tok'
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => token, onUnauthorized, fetch: fetchImpl })
+    await expect(client.auth.getMe()).rejects.toBeInstanceOf(ApiError)
+    token = null
+    await expect(client.auth.getMe()).rejects.toBeInstanceOf(ApiError)
+    expect(onUnauthorized).toHaveBeenCalledOnce()
+    expect(onUnauthorized).toHaveBeenCalledWith('/auth/me')
+  })
+
+  it('sends FormData without a JSON content type', async () => {
+    const { calls, fetchImpl } = fakeFetch([json(200, { message: 'ok', stored_file: null })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => null, fetch: fetchImpl })
+    await client.chat.upload(new File(['x'], 'a.txt'))
+    expect(calls[0]?.init?.body).toBeInstanceOf(FormData)
+    expect(new Headers(calls[0]?.init?.headers).has('Content-Type')).toBe(false)
+  })
+
+  it('streams chat events', async () => {
+    const body = 'data: {"type":"token","content":"Hi"}\n\ndata: {"type":"done","reply":"Hi","tokens":{"input":1,"output":1,"total":2}}\n\n'
+    const { calls, fetchImpl } = fakeFetch([new Response(streamOf(body), { status: 200 })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => 't', fetch: fetchImpl })
+    const events: StreamEvent[] = []
+    await client.chat.stream('thread', 'hello', (e) => events.push(e))
+    expect(events.map((e) => e.type)).toEqual(['token', 'done'])
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ message: 'hello', thread_id: 'thread' })
+  })
+})
+
+describe('readSse', () => {
+  it('handles frames split across chunks, skips malformed frames and flushes the last frame', async () => {
+    const seen: unknown[] = []
+    await readSse(streamOf('data: {"a":', '1}\n\ndata: not-json\n\n: comment\n\ndata: {"b":2}'), (d) => seen.push(d))
+    expect(seen).toEqual([{ a: 1 }, { b: 2 }])
+  })
+})

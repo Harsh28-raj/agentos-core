@@ -29,6 +29,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/index.css` | Tailwind + `shared/tokens.css`, `dark:` variant, desktop base styles (`user-select: none` except `.selectable`) |
 | `src/test/` | `setup.ts` (jest-dom, cleanup, default `matchMedia`), `matchMedia.ts` mock, `render.tsx` (`renderWithQuery`) |
 | `vite.config.ts` | React + Tailwind plugins, `%BRAND_NAME%` in `index.html` from `shared/brand`, port 1420, vitest (jsdom) |
+| `src/lib/api/` | `ApiProvider` (owns the backend-status subscription), `useApi()` → `{status, client}` (`client` only when ready), `connection.ts` (latest URL + token for the one client) |
 | `src/features/backend/` | `useBackendStatus()` (current state + `backend://status` events) and `BackendStatusCard` (icon + text, reason, technical details, Retry) |
 | `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit` |
 | `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
@@ -39,11 +40,12 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src-tauri/src/sidecar/{backoff,handshake,net,stderr}.rs` | Restart policy · handshake line parser · `free_port()` + raw-TCP `health_ok()` (no HTTP crate) · rolling 16 KB stderr tail (ported from OpenJarvis) |
 | `src-tauri/tauri.conf.json` | Window, CSP (`connect-src` only self, IPC and `http://127.0.0.1:*`), bundle. Rename touchpoint (D-31) |
 | `src-tauri/capabilities/default.json` | Permissions of the main window (`core:default` only) |
+| `packages/api-client/` | Typed backend client shared with the web app (SPEC-P1.2): `createApiClient({baseUrl, token, onUnauthorized})`, services, `ApiError`, `readSse`, all API types. `pnpm --filter api-client check` |
 | `packages/shared/src/brand.ts` | `BRAND` for every TS app (D-31) |
 | `packages/shared/src/tokens.css` | Design tokens (light + dark), keyframes, reduced motion. Taken from `frontend/src/index.css` |
 
 ## Conventions
-- Talk to Rust only through `src/lib/tauri.ts`; talk to the backend only through the shared client (P1.2).
+- Talk to Rust only through `src/lib/tauri.ts`; talk to the backend only through `useApi().client` (`api-client`).
 - Server state through TanStack Query; mutations invalidate their keys. No `localStorage` except UI conveniences.
 - Colours only from tokens (`bg-surface`, `text-fg-muted`, …); status never by colour alone; Lucide icons.
 - Rust: one module per concern, `lib.rs` wires; `unwrap()` is denied by clippy.

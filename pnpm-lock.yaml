@@ -202,6 +202,9 @@ importers:
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
+      api-client:
+        specifier: workspace:*
+        version: link:../../packages/api-client
       lucide-react:
         specifier: 1.85.0
         version: 1.85.0(@types/react@19.3.3)(react@19.3.1)
@@ -272,6 +275,27 @@ importers:
       vite:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(jiti@2.7.0)
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))
+
+  packages/api-client:
+    devDependencies:
+      '@eslint/js':
+        specifier: 10.0.1
+        version: 10.0.1(eslint@10.16.0(jiti@2.7.0))
+      eslint:
+        specifier: 10.16.0
+        version: 10.16.0(jiti@2.7.0)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: 8.74.0
+        version: 8.74.0(eslint@10.16.0(jiti@2.7.0))(typescript@6.0.3)
+      typescript7:
+        specifier: npm:typescript@7.0.2
+        version: typescript@7.0.2
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0))

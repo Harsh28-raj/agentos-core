@@ -8,6 +8,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app/App'
+import { ApiProvider } from './lib/api/ApiProvider'
 import { queryClient } from './lib/queryClient'
 
 const root = document.getElementById('root')
@@ -16,7 +17,9 @@ if (!root) throw new Error('#root element missing from index.html')
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <ApiProvider>
+        <App />
+      </ApiProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

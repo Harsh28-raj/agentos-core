@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { BRAND } from 'shared/brand'
 
 import { getAppInfo } from '../../lib/tauri'
+import { useApi } from '../../lib/api/useApi'
 import { BackendStatusCard } from '../backend/BackendStatusCard'
-import { useBackendStatus } from '../backend/useBackendStatus'
 
 export function HomePanel() {
   const { data: info } = useQuery({ queryKey: ['app-info'], queryFn: getAppInfo, staleTime: Infinity })
-  const backend = useBackendStatus()
+  const { status: backend } = useApi()
 
   return (
     <section className="mx-auto flex max-w-2xl flex-col gap-3 p-8">

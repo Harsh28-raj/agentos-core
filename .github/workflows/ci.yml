@@ -75,6 +75,7 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter api-client check
       - run: pnpm --filter desktop check
 
   desktop-shell:
