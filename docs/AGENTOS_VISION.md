@@ -1,5 +1,9 @@
 # AgentOS — Product Vision & Build Spec
 
+> **Superseded in part (2026-12-02, D-37):** the build plan is now [FINAL_PLAN.md](FINAL_PLAN.md). Where the two conflict
+> (extensions instead of in-process plugins, phase order, estimates, search scope), follow FINAL_PLAN.md. Detailed
+> feature specs here still apply where FINAL_PLAN.md is silent.
+
 > **Purpose of this file:** Single source of truth for what AgentOS is becoming. Any developer or AI coding agent working on this repo should read this first, then follow the Release Plan in order.
 
 ---

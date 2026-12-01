@@ -1,5 +1,9 @@
 # Gap List — current code vs AGENTOS_VISION.md
 
+> **Plan change (2026-12-02, D-37):** [FINAL_PLAN.md](FINAL_PLAN.md) is the build plan. Statuses below are still
+> accurate; the work order (§6), release grouping (§7) and estimates (§8) follow the older release plan and are
+> replaced by FINAL_PLAN.md §7 (phases) until this file is regrouped.
+
 Audit of `agentos-core` (commit `12c0900`, 2026-11-27) against [AGENTOS_VISION.md](AGENTOS_VISION.md).
 Use it to see what exists, what is partial, and what is missing before starting a release.
 Decisions referenced as **D-n** are in [decisions.md](decisions.md).

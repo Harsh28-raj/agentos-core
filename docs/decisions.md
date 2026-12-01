@@ -293,3 +293,24 @@ explicit `cheaper` field in `pricing.json`. Thresholds were set against real Cla
 already covers 99.6% of input, and the large avoidable cost is context size.
 **Why:** Keeps the privacy promise, and tells users only what the data can actually support.
 
+## D-36 Desktop shell is Tauri, not Electron (2026-12-01)
+**Decision:** The desktop app uses Tauri 2 with a React + TypeScript UI. The Python backend is a sidecar process the
+shell starts and stops. The Rust layer stays thin (window, hotkey, tray, keychain, backend lifecycle, updater) and may
+be ported from OpenJarvis's Tauri shell (Apache-2.0, with attribution). Proposed by the teammate (their fork, PR #1).
+**Why:** A small shell and low idle memory for an app that runs all the time, and it matches the vision. The installer
+as a whole will be much larger than the shell, because it bundles the Python backend. The React UI would work in
+Electron too, so switching later would not mean rewriting the UI.
+
+## D-37 FINAL_PLAN.md is the build plan (2026-12-02)
+**Decision:** [FINAL_PLAN.md](FINAL_PLAN.md), a merge of the vision and the teammate's Desktop + Extensions plan, is
+the build plan and wins where documents conflict. Changed from earlier decisions: features ship as extensions running
+as their own MCP processes (replacing the in-process router plugin contract of D-15); the MCP client and a signed
+extension registry move into v1.0; Google tokens move to the keychain; filename search covers all drives; work follows
+the plan's phases. Unchanged: rename before launch (D-31), launch after v1.0 (D-32), standalone packages (D-33), our
+own provider layer (D-17, D-27, D-34), the numpy memory store (D-25). Corrected on adoption: approvals and one-time-code
+redaction are enforced by the core for every extension; only first-party extensions install until a real sandbox
+exists; collectors are self-contained packages run by the one core scheduler; phase 0 and the estimate reflect work
+already done (73–103 working days to v1.0). The canonical repository is `Harsh28-raj/agentos-core`.
+**Why:** One plan for both contributors. A separate process gives crash isolation and separate dependencies, not
+security, so the approval and privacy guarantees (CLAUDE.md rule 3, D-7) must not depend on extension code.
+
