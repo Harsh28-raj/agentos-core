@@ -111,6 +111,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   on Windows. Inspect `requires_dist` before adding.
 
 ## Frontend
+- **pnpm 12 adds packages newer than its minimum release age to `minimumReleaseAgeExclude` in
+  `pnpm-workspace.yaml` when they are installed.** Commit that file together with `pnpm-lock.yaml`, or a frozen
+  install in CI can refuse the lockfile.
 - **typescript-eslint 8.x requires `typescript <6.1`** and TS 7 has a native `tsc` with no JS compiler API. Keep
   `typescript@6` for eslint/tooling and run the typecheck with `typescript7` (`npm:typescript@7`), RULEBOOK §6.
 - **Tailwind v4 drops colours written with the v3 `<alpha-value>` placeholder** (invalid CSS, no error). Define

@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { open } from '@tauri-apps/plugin-dialog'
 
 /** The only module that talks to the Rust shell. Every command gets a typed wrapper here, and every wrapper
  *  works outside Tauri (browser dev server, tests) by returning `null` / doing nothing. */
@@ -42,4 +43,11 @@ export async function restartBackend(): Promise<void> {
 export async function onBackendStatus(onChange: (status: BackendStatus) => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {}
   return listen<BackendStatus>(BACKEND_STATUS_EVENT, (event) => onChange(event.payload))
+}
+
+/** Native folder picker; `null` when cancelled or outside the desktop shell. */
+export async function pickFolder(title: string): Promise<string | null> {
+  if (!isTauri()) return null
+  const chosen = await open({ directory: true, multiple: false, title })
+  return typeof chosen === 'string' ? chosen : null
 }

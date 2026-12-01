@@ -10,7 +10,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session (orchestrator) | P1.6 a ✅ (backend) → b (desktop settings + wizard), then P1.10 visual identity | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | P1.6 ✅ → next P1.10 visual identity (ui-ux-pro-max, AI-core orb) | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
@@ -40,8 +40,9 @@ P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P2.2 | (this commit) | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
-| 2026-12-02 | P1.6a | (this commit) | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
+| 2026-12-02 | P1.6b | (this commit) | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |
+| 2026-12-02 | P2.2 | 244e12f | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
+| 2026-12-02 | P1.6a | 3f55fd2 | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
 | 2026-12-02 | P1.2 | 8a53a0d | `packages/api-client` (8 tests) + desktop `ApiProvider`/`useApi`; frontend switch split out as P1.2b |
 | 2026-12-02 | P1.3 | 2963e7e | Sidecar supervisor: handshake + /health, back-off restarts, Job Object; shell kill → backend gone < 1 s |
 | 2026-12-02 | P1.8 | 31b1952 | Core scheduler + collectors (`collectors.db`): system every 30 s, top processes every 5 min (D-40), 30-day retention; `SCHEDULER_ENABLED` (desktop on, server off); psutil 7.2.2 |

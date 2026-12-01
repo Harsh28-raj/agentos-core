@@ -5,6 +5,7 @@ packages:
 minimumReleaseAgeExclude:
   - globals@17.15.0
   - lucide-react@1.85.0
+  - '@tauri-apps/plugin-dialog@2.9.0'
 
 # No dependency / lockfile check before every `pnpm run` / `pnpm exec` (owner's choice: it ran on every script).
 # `pnpm install` still verifies the lockfile and CI installs with --frozen-lockfile.

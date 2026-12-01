@@ -8,6 +8,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app/App'
+import { OnboardingGate } from './features/onboarding/OnboardingGate'
 import { ApiProvider } from './lib/api/ApiProvider'
 import { queryClient } from './lib/queryClient'
 
@@ -18,7 +19,9 @@ createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ApiProvider>
-        <App />
+        <OnboardingGate>
+          <App />
+        </OnboardingGate>
       </ApiProvider>
     </QueryClientProvider>
   </StrictMode>,

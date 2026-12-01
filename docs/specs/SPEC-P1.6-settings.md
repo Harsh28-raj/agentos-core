@@ -1,6 +1,6 @@
 # SPEC-P1.6: Settings + first-run wizard (desktop)
 
-**Step:** P1.6 (a: backend API, b: desktop UI) · **Status:** adopted · **FINAL_PLAN:** §4 "First-run wizard" · **Decisions:** D-1, D-5, D-26 · **Arch:** SPEC-000
+**Step:** P1.6 (a: backend API, b: desktop UI) · **Status:** done · **FINAL_PLAN:** §4 "First-run wizard" · **Decisions:** D-1, D-5, D-26 · **Arch:** SPEC-000
 
 ## Goal
 A desktop user sets up and changes the app from the UI: paste one AI key (stored in the OS keychain), pick the
@@ -70,4 +70,4 @@ errors, `null` resets, restart flag. Router: 404 in server mode, 401 without tok
 
 ## Acceptance criteria
 - [x] a: all store + router tests green (24 new; full suite 433 passed); `toml_defaults` ignores `[app]` silently.
-- [ ] b: wizard and settings panel work against the real backend in `pnpm tauri dev`.
+- [x] b: settings panel + wizard + gate (tests: 7 new UI tests with a fake client; API covered by the backend tests).

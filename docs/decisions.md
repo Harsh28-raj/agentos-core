@@ -350,3 +350,12 @@ The scheduler runs from the lifespan only when `SCHEDULER_ENABLED` (default on i
 ≈ 0.85 s wall when idle and 3.5–5.5 s CPU under load (protected processes fall back to a whole-system query each).
 Every 30 s that is ≥ 3 % of a core in an idle daemon; every 5 min ≈ 0.3 %. The 5-minute average is exactly the
 "CPU hog > 5 min" signal Health (P2.5) needs, and one row per process lets it filter in SQL instead of parsing JSON.
+
+## D-41 Animation stack: Motion + three.js, GSAP allowed as an owner exception (2026-12-02)
+**Decision:** The desktop UI uses Motion (MIT) for React transitions and three.js (MIT) for the animated AI-core orb.
+GSAP may be used where a choreographed timeline needs it, although its "Standard no-charge" license is not on the
+FINAL_PLAN §9 allow-list: the owner allowed it for this personal project ("use whatever fits well"). Everything
+animated must meet the no-lag budget in SPEC-P1.10 (lazy-loaded, paused when hidden, capped pixel ratio and frame
+rate, reduced-motion fallback).
+**Why:** The owner wants a futuristic UI with an animated AI core and no lag; Motion and three.js cover it with MIT
+licenses, GSAP stays available for timelines. Re-check GSAP's license terms before any public release (D-32).

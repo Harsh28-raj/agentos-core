@@ -17,6 +17,7 @@ pub const BACKEND_STATUS_EVENT: &str = "backend://status";
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
             let sink: StatusSink = Arc::new(move |status: &BackendStatus| {
