@@ -16,6 +16,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
+| P1.4 | session-7 | ../agentos-wt/P1.4 (step/P1.4) | 2026-12-02 |
 
 ## Hand-off (next session starts here)
 
