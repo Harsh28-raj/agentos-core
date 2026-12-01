@@ -135,6 +135,11 @@ CLAUDE_CODE_DIR = Path(os.getenv("CLAUDE_CODE_DIR") or Path.home() / ".claude" /
 USAGE_BUDGET_WEEKLY_USD = max(_float("USAGE_BUDGET_WEEKLY_USD", 0.0), 0.0)
 USAGE_BUDGET_MONTHLY_USD = max(_float("USAGE_BUDGET_MONTHLY_USD", 0.0), 0.0)
 
+# --- Background jobs ---
+# The core scheduler and its collectors (host CPU/RAM/disk/process/battery samples in <data dir>/collectors.db).
+# On by default only in desktop mode, so a server (e.g. the Render demo) never records its host.
+SCHEDULER_ENABLED = _bool("SCHEDULER_ENABLED", DESKTOP)
+
 # --- Google OAuth (Gmail + Calendar) ---
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")

@@ -13,6 +13,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P0.3-sqlite-tuning.md](SPEC-P0.3-sqlite-tuning.md) | P0.3 | done |
 | [SPEC-P1.1-desktop-scaffold.md](SPEC-P1.1-desktop-scaffold.md) | P1.1 | done |
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
+| [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |
 
 ## Template
 

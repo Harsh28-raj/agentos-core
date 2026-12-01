@@ -39,6 +39,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **OpenAI `insufficient_quota` is "out of credit", not a daily limit** → `ErrorKind.QUOTA`, never retried.
 
 ## Storage
+- **psutil process scans are slow on Windows** (≈ 0.85 s idle, 3.5–5.5 s CPU under load for ~300 processes): about
+  half the processes (services) deny the fast `OpenProcess` path and psutil then queries the whole system once per
+  such process. System totals cost < 1 ms. Scan processes every 5 min, never every 30 s (D-40).
 - **Sync checkpoint savers raise `NotImplementedError`** in the async app. Use the async savers opened in the lifespan.
 - **Checkpoint writes locked the app's tables** when in the same SQLite file → checkpoints live in
   `<name>.checkpoints.db` (WAL).

@@ -14,6 +14,7 @@
 | Google OAuth tokens | Postgres `user_tokens` (Fernet-encrypted JSON) | `(user_id, service_name='google')` unique |
 | Long-term memory (facts, uploaded docs) | Postgres: pgvector collection `agent_memory` (langchain-postgres tables). SQLite: `memory_chunks` table (revision `0003`). Text split into ~1200-char overlapping chunks (metadata `chunk`/`chunks`) | metadata `user_id`; every search filters on it |
 | Uploaded images | Local disk `UPLOAD_DIR/<user_id>/<uuid>.<ext>` | per user folder |
+| Host metrics (collectors, desktop mode) | SQLite `<data dir>/collectors.db`, owned by `app/collectors` (no Alembic; `metadata.create_all`): `system_samples` (every 30 s: CPU %, RAM, fixed drives JSON, battery) and `process_samples` (every 5 min: top 5 by CPU + top 5 by memory, one row each). Written in batches by one writer, deleted after 30 days by a daily job (SPEC-P1.8, D-40). Process names and PIDs only | `ts` (Unix seconds, idx); host-level, no `user_id` (one desktop user) |
 | Frontend session | `localStorage`: `access_token`, `theme`, `agentos_thread_<user_id>` | per browser |
 
 ## Tables (`app/db/models.py`)
@@ -58,7 +59,7 @@ Timestamps are naive UTC (`created_at + 'Z'` when displaying).
 - **SQLite** (desktop mode): `AsyncSqliteSaver` in a **separate file** next to the database
   (`agentos.db` → `agentos.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
   `tests/test_sqlite_storage.py`: an approval paused by one process is resumed by a new process from the file.
-- **SQLite settings** (app DB engines and the checkpoint DB, `app/db/sqlite_tuning.py`, SPEC-P0.3): WAL,
+- **SQLite settings** (app DB engines, the checkpoint DB and `collectors.db`, `app/db/sqlite_tuning.py`, SPEC-P0.3): WAL,
   `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `temp_store=MEMORY` on every connection;
   `PRAGMA optimize` on shutdown. Measured: 500 single-row commits with a concurrent reader 5.1 s → 0.24 s.
 - **Memory**: development only; everything is lost on restart. Logged as a warning.

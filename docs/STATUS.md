@@ -16,14 +16,12 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 | P4.1 | session-5 | `e:/agentos-wt/P4.1` (`step/P4.1`) | 2026-12-02 |
 | P2.2 | session-4 | `e:/agentos-wt/P2.2` (`step/P2.2`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
-P1.2 shared client (main session, after P1.3) · P1.3 sidecar · P0.6 non-LLM dependency refresh (wait until P1.8 is
-pushed: both touch `requirements.txt`).
+P1.2 shared client (main session, after P1.3) · P1.3 sidecar · P0.6 non-LLM dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 ## Blocked
 
@@ -42,7 +40,8 @@ pushed: both touch `requirements.txt`).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P0.4 | (this commit) | NOTICE + REFERENCES.md: OpenJarvis reuse map by step, 40+ deps license-verified; red flags: PyMuPDF AGPL, libjob LGPL, keyring v4 API |
+| 2026-12-02 | P1.8 | (this commit) | Core scheduler + collectors (`collectors.db`): system every 30 s, top processes every 5 min (D-40), 30-day retention; `SCHEDULER_ENABLED` (desktop on, server off); psutil 7.2.2 |
+| 2026-12-02 | P0.4 | e9814f3 | NOTICE + REFERENCES.md: OpenJarvis reuse map by step, 40+ deps license-verified; red flags: PyMuPDF AGPL, libjob LGPL, keyring v4 API |
 | 2026-12-02 | P2.1 | 5ae606a | Extension manifest schema + loader, docs/EXTENSIONS.md; 73 tests |
 | 2026-12-02 | P1.1 | eec64d8 | `apps/desktop` Tauri 2.13 + React 19.3 + Vite 8.4 + Tailwind 4.3, pnpm workspace, TS 7 typecheck, CI jobs |
 | 2026-12-02 | P0.3 | eaf72d7 | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |

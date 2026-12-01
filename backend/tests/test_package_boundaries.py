@@ -1,6 +1,6 @@
 """Standalone packages stay standalone (D-33): each may import only itself (relative imports), the standard library
-and its declared third-party dependencies. The app depends on them, never the reverse. File search and
-health/collectors join this list when they are built."""
+and its declared third-party dependencies. The app depends on them, never the reverse. File search joins this list
+when it is built."""
 import ast
 import sys
 from pathlib import Path
@@ -13,6 +13,7 @@ PACKAGES = {
     # package folder: allowed third-party top-level modules (keep this list short: "minimal dependencies")
     "usage": {"sqlalchemy"},
     "providers": {"langchain_core", "langchain_groq", "langchain_openai", "langchain_anthropic"},
+    "collectors": {"sqlalchemy", "anyio", "psutil"},  # the app injects the tuned engine for collectors.db (SPEC-P1.8)
 }
 
 

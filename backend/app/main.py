@@ -1,6 +1,6 @@
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,6 +17,7 @@ from app.routers.logs import router as logs_router
 from app.routers.system import router as system_router
 from app.routers.upload import router as upload_router
 from app.routers.usage import router as usage_router
+from app.scheduler.lifespan import background_jobs
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(brand.NAME)
@@ -26,8 +27,10 @@ logger = logging.getLogger(brand.NAME)
 async def lifespan(app: FastAPI):
     await init_db()
     try:
-        async with open_checkpointer() as (saver, kind):
+        jobs = background_jobs() if config.SCHEDULER_ENABLED else nullcontext()
+        async with open_checkpointer() as (saver, kind), jobs as background:
             app.state.checkpointer_kind = kind
+            app.state.background = background  # scheduler + collectors, or None when disabled
             app.state.graph = _build_graph(saver)
             yield
     finally:

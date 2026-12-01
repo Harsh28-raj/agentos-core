@@ -8,7 +8,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | File | Responsibility |
 |---|---|
 | `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`, `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required). Later: `init`, `wipe` |
-| `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer, builds `app.state.graph` (None → chat endpoints return 503) |
+| `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer and `background_jobs()` (`app.state.background`: scheduler + collectors, or None when `SCHEDULER_ENABLED` is off), builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting
 | File | Responsibility |
@@ -91,6 +91,25 @@ in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/us
 | `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `root/**/*.jsonl` (default `~/.claude/projects`) incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final counts; skips `<synthetic>` and API-error lines |
 | `report.py` | `summary(session, user_id, period, by, now, *, timezone, budgets, source_labels)` (totals, breakdown, cache savings, linear forecast, budget status) and `format_text(data, empty_note)` |
 | `waste.py` | Waste detector (D-35): `detect(session, user_id, start, end, source_labels, limit)` runs `bloated_context` (sessions resending > 100k tokens of context per request), `low_cache` (≥ 4k-token prompts with < 30% cache hits), `unused_cache_writes` (cache writes read back < 2×), `big_model_small_job` (≤ 30k in / ≤ 100 out on a model whose `pricing.json` entry names a `cheaper` one); each insight = detector, title, evidence, tokens and USD wasted (upper bound), fix |
+
+### `app/scheduler/` — the one core scheduler per process (SPEC-P1.8)
+| File | Responsibility |
+|---|---|
+| `scheduler.py` | `Job` Protocol (`async run()`), `Scheduler(sleep=, uniform=)`: `register(name, job, interval_s, jitter_s)`, `start()`, `stop(timeout_s)`, `jobs()` → `JobState(runs, failures, skipped, is_running)`. First run after `uniform(0, jitter_s)`, then every `interval_s + uniform(0, jitter_s)`; each run in its own task, a tick during an active run is skipped, a raising job is logged and runs again next tick. No app imports |
+| `lifespan.py` | `background_jobs(db_path=None, *, system=None, processes=None)` (used by `main.py` only when `SCHEDULER_ENABLED`): creates the sync engine for `<data dir>/collectors.db`, `sqlite_tuning.install()`, `CollectorsRuntime.open()`, registers its jobs, starts; on exit stops the scheduler, flushes, `PRAGMA optimize`, disposes. Yields `Background(scheduler, collectors)` |
+
+### `app/collectors/` — host metrics: a self-contained package (FINAL_PLAN §3 rule 7, D-33, D-40)
+Imports only itself, the standard library, SQLAlchemy, anyio and psutil (`tests/test_package_boundaries.py`). Owns
+`collectors.db` (its own `metadata`, no Alembic); the app injects the tuned engine.
+
+| File | Responsibility |
+|---|---|
+| `base.py` | `Collector` Protocol (`name`, `async collect() -> T | None`), `ScheduledJob(name, job, interval_s, jitter_s)` (what the host schedules) |
+| `models.py` | Tables `system_samples` and `process_samples` (both indexed on `ts`, Unix seconds UTC); dataclasses `SystemSample`, `DiskUsage`, `ProcessSnapshot`, `ProcessUsage` |
+| `system.py` | `SystemCollector` (CPU, RAM, fixed drives, battery) and `ProcessCollector` (top N by CPU ∪ top N by memory, CPU normalised to the machine). psutil injected or lazily imported, read in `anyio.to_thread`; the first call only primes the CPU counters (returns None) |
+| `writer.py` | `BatchPolicy(max_rows, max_age_s, max_buffered)`, `BatchWriter(sink, policy, clock)`: flush at N items or when the oldest is T s old; keeps items on failure (bounded, oldest dropped) |
+| `store.py` | `CollectorStore(engine)`: writes serialised by one lock in a thread (`insert_system_samples`, `insert_process_snapshots`, `purge_older_than` in batches of 5,000, `optimize`); blocking reads `latest_system_sample`, `system_samples_between`, `latest_process_snapshot`, `process_snapshots_between` (half-open, oldest first) |
+| `jobs.py` | `CollectorOptions`, `CollectJob`, `RetentionJob`, `CollectorsRuntime.open(engine, *, system, processes, options)`: jobs `system.sample` (30 s), `system.processes` (5 min), `collectors.retention` (daily, 30 days); `aclose()` flushes |
 
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |

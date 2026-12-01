@@ -339,3 +339,14 @@ repo; single modules are ported with headers and `NOTICE`. Desktop storage is lo
 under the data root, secrets in the keychain (SPEC-000). This replaces the "push straight to main" workflow for v1.0.
 **Why:** The owner wants a tracked, step-by-step build that several sessions can work on in parallel without
 breaking the live demo on `main`, with rules written down before code.
+
+
+## D-40 Top processes every 5 min, system totals every 30 s (2026-12-02)
+**Decision:** FINAL_PLAN §6.2 says "psutil every 30 s". CPU, RAM, disks and battery are sampled every 30 s
+(`system_samples`), but the top processes (top 5 by CPU plus top 5 by memory) are a separate collector that runs every
+5 min and stores one row per process (`process_samples`). A process's CPU % is then its average over those 5 minutes.
+The scheduler runs from the lifespan only when `SCHEDULER_ENABLED` (default on in desktop mode, off in server mode).
+**Why:** Measured on the dev machine (Windows 11, ~300 processes): system totals < 1 ms, but a full process scan
+≈ 0.85 s wall when idle and 3.5–5.5 s CPU under load (protected processes fall back to a whole-system query each).
+Every 30 s that is ≥ 3 % of a core in an idle daemon; every 5 min ≈ 0.3 %. The 5-minute average is exactly the
+"CPU hog > 5 min" signal Health (P2.5) needs, and one row per process lets it filter in SQL instead of parsing JSON.
