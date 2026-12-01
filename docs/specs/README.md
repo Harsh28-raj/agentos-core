@@ -10,6 +10,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | Spec | Step | Status |
 |---|---|---|
 | [SPEC-000-desktop-architecture.md](SPEC-000-desktop-architecture.md) | all | adopted |
+| [SPEC-P0.3-sqlite-tuning.md](SPEC-P0.3-sqlite-tuning.md) | P0.3 | done |
 
 ## Template
 

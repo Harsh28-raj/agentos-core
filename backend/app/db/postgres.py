@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core import config
+from app.db import sqlite_tuning
 from app.db.models import EpisodicLog  # noqa: F401  (EpisodicLog is re-exported)
 
 logger = logging.getLogger(__name__)
@@ -65,6 +66,12 @@ AsyncSessionLocal = sessionmaker(bind=engine, class_=AsyncSession, expire_on_com
 # Synchronous engine for tools that run in worker threads (Gmail / Calendar credentials)
 sync_engine = create_engine(SYNC_URL, pool_pre_ping=True, connect_args=_sync_args) if SYNC_URL else None
 SyncSessionLocal = sessionmaker(bind=sync_engine) if sync_engine else None
+
+if IS_SQLITE:
+    # WAL, busy_timeout, synchronous=NORMAL, foreign keys on every connection (SPEC-P0.3)
+    for _engine in (engine, sync_engine):
+        if _engine is not None:
+            sqlite_tuning.install(_engine)
 
 
 # Set by init_db: whether long-term memory (pgvector) can work on this database

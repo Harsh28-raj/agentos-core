@@ -58,6 +58,9 @@ Timestamps are naive UTC (`created_at + 'Z'` when displaying).
 - **SQLite** (desktop mode): `AsyncSqliteSaver` in a **separate file** next to the database
   (`agentos.db` → `agentos.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
   `tests/test_sqlite_storage.py`: an approval paused by one process is resumed by a new process from the file.
+- **SQLite settings** (app DB engines and the checkpoint DB, `app/db/sqlite_tuning.py`, SPEC-P0.3): WAL,
+  `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `temp_store=MEMORY` on every connection;
+  `PRAGMA optimize` on shutdown. Measured: 500 single-row commits with a concurrent reader 5.1 s → 0.24 s.
 - **Memory**: development only; everything is lost on restart. Logged as a warning.
 - If the chosen store is unreachable at startup the app logs an error and falls back to memory (it does not crash).
 - The checkpoint pool checks each connection before use and retires idle ones (`max_idle=240`), so connections

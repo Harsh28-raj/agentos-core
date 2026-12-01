@@ -30,6 +30,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `postgres.py` | Normalises `DATABASE_URL` into async (asyncpg), sync (psycopg3) and libpq URLs; SSL except for localhost; SQLite supported for tests. `init_db()` enables pgvector (separate transaction, sets `PGVECTOR_AVAILABLE`), then applies Alembic migrations. `log_episodic_event()` |
 | `migrate.py` | `migrate(connection)`: adopts a pre-Alembic database at baseline `0001`, then `alembic upgrade head` (called by `init_db()`) |
 | `migrations/` | Alembic: `env.py` (own tables only, `render_as_batch=True`), `baseline.py` (schema of `0001`), `versions/`. CLI config: `backend/alembic.ini` |
+| `sqlite_tuning.py` | Settings for every SQLite connection (SPEC-P0.3): `install(engine)` on the `connect` event (WAL, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `temp_store=MEMORY`), `tune_aiosqlite(conn)` for the checkpointer, `optimize_async` / `optimize_aiosqlite` (`PRAGMA optimize` on shutdown). Standard library + SQLAlchemy only, so collectors and search can reuse it |
 | `vector_store.py` | Lazy long-term memory store (FastEmbed `bge-small-en-v1.5`): PGVector on Postgres, `LocalVectorStore` (`memory_chunks` + numpy cosine, per user) on SQLite. `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
 
 ### `app/ai/`

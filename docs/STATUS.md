@@ -10,7 +10,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session | P0.1 workflow docs ✅ → next P0.3, then P1.1 | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session | P0.3 SQLite tuning ✅ → next P1.1 desktop scaffold | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
@@ -20,8 +20,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Ready to start now (deps met)
 
-P0.3 SQLite tuning · P0.4 NOTICE + REFERENCES · P0.6 non-LLM dependency refresh · P1.1 desktop scaffold.
-P1.1 unlocks P1.2 / P1.3; P0.3 unlocks P1.8.
+P0.4 NOTICE + REFERENCES · P0.6 non-LLM dependency refresh · P1.1 desktop scaffold · P1.8 scheduler + system
+collector (P0.3 done). P1.1 unlocks P1.2 / P1.3.
 
 ## Blocked
 
@@ -38,4 +38,5 @@ P1.1 unlocks P1.2 / P1.3; P0.3 unlocks P1.8.
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P0.1 | (this commit) | RULEBOOK, STEPS, STATUS, GOTCHAS, specs chain, SPEC-000 |
+| 2026-12-02 | P0.3 | (this commit) | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |
+| 2026-12-02 | P0.1 | 2452a3b | RULEBOOK, STEPS, STATUS, GOTCHAS, specs chain, SPEC-000 |

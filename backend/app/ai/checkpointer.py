@@ -101,8 +101,10 @@ async def open_checkpointer():
             from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
             path.parent.mkdir(parents=True, exist_ok=True)
+            from app.db.sqlite_tuning import optimize_aiosqlite, tune_aiosqlite
+
             conn = await aiosqlite.connect(path)
-            await conn.execute("PRAGMA journal_mode=WAL")  # readers don't block the writer
+            await tune_aiosqlite(conn)  # WAL: readers don't block the writer (SPEC-P0.3)
             saver = AsyncSqliteSaver(conn)
             await saver.setup()
         except Exception as e:
@@ -115,6 +117,7 @@ async def open_checkpointer():
                 yield saver, "sqlite"
                 return
             finally:
+                await optimize_aiosqlite(conn)
                 await conn.close()
 
     logger.warning("Checkpointer: in-memory. Conversations and pending approvals are lost on restart.")

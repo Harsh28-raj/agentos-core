@@ -8,7 +8,8 @@ from fastapi.responses import JSONResponse
 
 from app.ai.checkpointer import open_checkpointer
 from app.core import brand, config
-from app.db.postgres import init_db
+from app.db.postgres import engine, init_db
+from app.db.sqlite_tuning import optimize_async
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.integrations import router as integrations_router
@@ -24,23 +25,29 @@ logger = logging.getLogger(brand.NAME)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    async with open_checkpointer() as (saver, kind):
-        app.state.checkpointer_kind = kind
-        if not config.GROQ_API_KEY:
-            # Without a key every message would wait through the client's retries and then fail
-            # with a vague error. Answer 503 with a clear reason instead (see routers/chat.get_graph).
-            logger.warning("GROQ_API_KEY is not set: chat is disabled until it is configured.")
-            app.state.graph = None
+    try:
+        async with open_checkpointer() as (saver, kind):
+            app.state.checkpointer_kind = kind
+            app.state.graph = _build_graph(saver)
             yield
-            return
-        try:
-            from app.ai.agents.supervisor import build_supervisor_graph
-            app.state.graph = build_supervisor_graph(checkpointer=saver)
-        except Exception as e:
-            # Keep auth/health endpoints up; chat endpoints answer 503
-            logger.error(f"Could not build the agent graph: {e}")
-            app.state.graph = None
-        yield
+    finally:
+        await optimize_async(engine)  # refresh SQLite planner statistics; no-op on Postgres
+
+
+def _build_graph(saver):
+    """The supervisor graph, or None (chat endpoints then answer 503 with a clear reason)."""
+    if not config.GROQ_API_KEY:
+        # Without a key every message would wait through the client's retries and then fail
+        # with a vague error. Answer 503 with a clear reason instead (see routers/chat.get_graph).
+        logger.warning("GROQ_API_KEY is not set: chat is disabled until it is configured.")
+        return None
+    try:
+        from app.ai.agents.supervisor import build_supervisor_graph
+        return build_supervisor_graph(checkpointer=saver)
+    except Exception as e:
+        # Keep auth/health endpoints up; chat endpoints answer 503
+        logger.error(f"Could not build the agent graph: {e}")
+        return None
 
 
 app = FastAPI(
