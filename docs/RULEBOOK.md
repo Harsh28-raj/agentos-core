@@ -100,6 +100,9 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
   `package.json` (`save-exact`), commit `package-lock.json` and `Cargo.lock`.
 - **Existing dependencies** are refreshed in their own steps (STEPS P0.6/P0.7) with the full test suite; the
   LangChain/LangGraph stack only with a pinned before/after eval (D-34, rule 8 of FINAL_PLAN §12).
+- **TypeScript: the `tsc` typecheck always runs on TypeScript 7** (native compiler, installed as the npm alias
+  `typescript7` → `npm:typescript@7.x`, script `typecheck`). Tools that are not compatible with 7 yet (typescript-eslint
+  needs `<6.1`) use **TypeScript 6** as the plain `typescript` package. Move them to 7 as soon as their peer range allows.
 - Licenses: MIT, Apache-2.0, BSD, MPL-2.0, ISC only; never GPL/AGPL/non-commercial. Prefer the standard library and
   small, maintained packages; justify any dependency > 5 MB installed in the spec (installer size).
 - **Porting from OpenJarvis** (Apache-2.0; reference clone at `E:\agentos-refs\OpenJarvis`, outside the repo; never

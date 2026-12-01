@@ -59,6 +59,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   code as Apache-2.0: keep headers, list in `NOTICE`.
 
 ## Frontend
+- **typescript-eslint 8.x requires `typescript <6.1`** and TS 7 has a native `tsc` with no JS compiler API. Keep
+  `typescript@6` for eslint/tooling and run the typecheck with `typescript7` (`npm:typescript@7`), RULEBOOK §6.
 - **Tailwind v4 drops colours written with the v3 `<alpha-value>` placeholder** (invalid CSS, no error). Define
   tokens as plain colours and use `bg-accent/12`.
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).

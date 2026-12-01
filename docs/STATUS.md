@@ -16,8 +16,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P1.1 | main session | `e:gentos-core` (`build/desktop-v1`) | 2026-12-02 |
-| P1.8 | session-2 | `e:gentos-wt\P1.8` (`step/P1.8`) | 2026-12-02 |
+| P1.1 | main session | `e:/agentos-core` (`build/desktop-v1`) | 2026-12-02 |
+| P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
