@@ -1,0 +1,90 @@
+/*
+ * Design tokens shared by the desktop app (and the web frontend from P1.2). Taken from frontend/src/index.css.
+ * Components use only these semantic tokens: canvas / surface / subtle / line / fg / accent / ...
+ * Every token has a light and a dark value; text tokens meet WCAG AA (4.5:1) on their surfaces.
+ * Plain colours only: Tailwind v4 derives opacity variants (bg-accent/12); never use the v3 <alpha-value> placeholder.
+ * Import after `@import "tailwindcss";`.
+ */
+@theme {
+  --font-display: "Space Grotesk Variable", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --color-canvas: rgb(var(--canvas));
+  --color-surface: rgb(var(--surface));
+  --color-subtle: rgb(var(--subtle));
+  --color-line: rgb(var(--line));
+  --color-line-strong: rgb(var(--line-strong));
+  --color-fg: rgb(var(--fg));
+  --color-fg-muted: rgb(var(--fg-muted));
+  --color-fg-subtle: rgb(var(--fg-subtle));
+  --color-accent: rgb(var(--accent));
+  --color-accent-fg: rgb(var(--accent-fg));
+  --color-accent-text: rgb(var(--accent-text));
+  --color-warning: rgb(var(--warning));
+  --color-danger: rgb(var(--danger));
+  --color-info: rgb(var(--info));
+  --color-chart-1: rgb(var(--chart-1));
+
+  --animate-typing: typing 1.2s ease-in-out infinite;
+  --animate-fade-up: fade-up 0.35s ease-out both;
+}
+
+:root {
+  --canvas: 248 250 252;      /* #F8FAFC */
+  --surface: 255 255 255;     /* #FFFFFF */
+  --subtle: 241 245 249;      /* #F1F5F9 */
+  --line: 226 232 240;        /* #E2E8F0 */
+  --line-strong: 203 213 225; /* #CBD5E1 */
+  --fg: 15 23 42;             /* #0F172A */
+  --fg-muted: 71 85 105;      /* #475569 — 7.6:1 on white */
+  --fg-subtle: 100 116 139;   /* #64748B — 4.8:1 on white */
+  --accent: 21 128 61;        /* #15803D — white text 5.0:1 */
+  --accent-fg: 255 255 255;
+  --accent-text: 21 128 61;
+  --warning: 180 83 9;        /* #B45309 */
+  --danger: 220 38 38;        /* #DC2626 */
+  --info: 37 99 235;          /* #2563EB */
+  --chart-1: 21 128 61;       /* #15803D — validated (dataviz) on white */
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: 11 17 32;         /* #0B1120 */
+  --surface: 17 24 39;        /* #111827 */
+  --subtle: 30 41 59;         /* #1E293B */
+  --line: 31 41 55;           /* #1F2937 */
+  --line-strong: 51 65 85;    /* #334155 */
+  --fg: 248 250 252;          /* #F8FAFC */
+  --fg-muted: 148 163 184;    /* #94A3B8 — 7.0:1 on surface */
+  --fg-subtle: 100 116 139;   /* #64748B — decorative / secondary only */
+  --accent: 34 197 94;        /* #22C55E */
+  --accent-fg: 5 46 22;       /* #052E16 — 8.9:1 on accent */
+  --accent-text: 74 222 128;  /* #4ADE80 */
+  --warning: 251 191 36;      /* #FBBF24 */
+  --danger: 248 113 113;      /* #F87171 */
+  --info: 96 165 250;         /* #60A5FA */
+  --chart-1: 22 163 74;       /* #16A34A — validated (dataviz) on #111827 */
+  color-scheme: dark;
+}
+
+@keyframes typing {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

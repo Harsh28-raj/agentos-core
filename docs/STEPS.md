@@ -23,7 +23,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P1.1 | Scaffold `apps/desktop/`: Tauri 2 + React + TS + Vite + Tailwind 4 (latest), design tokens, lint/typecheck/test, `npm run check`, CI job (check + `cargo clippy`) | P0.1 | `apps/desktop/`, `.github/workflows/` | ∥ | | 🔵 |
+| P1.1 | Scaffold `apps/desktop/`: Tauri 2 + React + TS + Vite + Tailwind 4 (latest), design tokens, lint/typecheck/test, `npm run check`, CI job (check + `cargo clippy`) | P0.1 | `apps/desktop/`, `.github/workflows/` | ∥ | | ✅ |
 | P1.2 | Shared TS client as an npm workspace package (`packages/client`: types, `apiClient`, SSE stream parser, chat/usage services); desktop consumes it; `frontend/` switches after a Vercel build check | P1.1 | `packages/client/`, root `package.json`, `frontend/src/services`, `frontend/src/types` | | | ⬜ |
 | P1.3 | Sidecar lifecycle (Rust `sidecar.rs`, port of OpenJarvis backend manager): free port, start `agentosd`, wait `/health`, pass token, restart with back-off, kill the process tree on exit; single instance. Backend: unauthenticated `GET /health` (liveness only) | P1.1 | `apps/desktop/src-tauri/src/`, `backend/app/main.py`, `backend/app/cli.py` | | | ⬜ |
 | P1.4 | Freeze the backend as `agentosd` with PyInstaller (one-dir), build script, Tauri `externalBin`, lazy imports for idle RAM budget | P1.3 | `backend/packaging/`, `apps/desktop/src-tauri/tauri.conf.json` | | | ⬜ |

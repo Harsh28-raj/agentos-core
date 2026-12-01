@@ -111,3 +111,11 @@ There is no frontend unit-test suite. The dashboard was verified end-to-end with
 backend using rule-based fake LLMs: register (incl. server validation message) → login → live tool status →
 streamed reply → approval card → reload keeps history and pending approval → edit + approve → tool activity
 and episodic memory panels update → theme toggle → new conversation → invalid token logs out.
+
+## Desktop app
+
+`pnpm --filter desktop check` (lint, TypeScript 7 typecheck, vitest, build). Vitest runs in jsdom with
+Testing Library; helpers in `apps/desktop/src/test/` (`renderWithQuery`, `mockMatchMedia`). Only the tests for changed
+files: `pnpm --filter desktop exec vitest related --run <files>`. Rust: `cargo clippy --all-targets -- -D warnings` and
+`cargo test` in `apps/desktop/src-tauri` (build `dist/` first). UI flows that unit tests can't cover get Playwright
+tests (RULEBOOK §7).

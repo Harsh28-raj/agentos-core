@@ -76,6 +76,8 @@ backend/          FastAPI backend (see BACKEND.md), deployed on Render (root dir
   scripts/        local Google token helpers (generate_token.py, migrate_token.py)
   tests/          pytest suite (fake LLMs, no keys needed)
 frontend/         React SPA (see FRONTEND.md), deployed on Vercel (root directory `frontend`)
+apps/desktop/     desktop app: Tauri 2 shell + React UI (see DESKTOP.md), pnpm workspace
+packages/shared/  TypeScript shared by the apps: brand, design tokens (more in P1.2)
 docs/             this documentation
 .github/          CI workflow (backend tests, frontend checks)
 CLAUDE.md         short entry point for AI assistants

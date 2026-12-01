@@ -11,6 +11,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 |---|---|---|
 | [SPEC-000-desktop-architecture.md](SPEC-000-desktop-architecture.md) | all | adopted |
 | [SPEC-P0.3-sqlite-tuning.md](SPEC-P0.3-sqlite-tuning.md) | P0.3 | done |
+| [SPEC-P1.1-desktop-scaffold.md](SPEC-P1.1-desktop-scaffold.md) | P1.1 | done |
 
 ## Template
 

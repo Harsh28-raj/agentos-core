@@ -10,13 +10,12 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session | P1.1 desktop scaffold (then P1.3 sidecar) | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | P1.1 ✅ → next P1.3 sidecar lifecycle | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P1.1 | main session | `e:/agentos-core` (`build/desktop-v1`) | 2026-12-02 |
 | P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 | P0.4 | session-3 | `e:/agentos-wt/P0.4` (`step/P0.4`) | 2026-12-02 |
 | P2.1 | session-4 | `e:/agentos-wt/P2.1` (`step/P2.1`) | 2026-12-02 |
@@ -24,8 +23,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Ready to start now (deps met)
 
-P0.6 non-LLM dependency refresh (wait until P1.8 is pushed: both touch
-`requirements.txt`). P1.1 unlocks P1.2 / P1.3.
+P1.2 shared client (main session, after P1.3) · P1.3 sidecar · P0.6 non-LLM dependency refresh (wait until P1.8 is
+pushed: both touch `requirements.txt`).
 
 ## Blocked
 
@@ -42,5 +41,6 @@ P0.6 non-LLM dependency refresh (wait until P1.8 is pushed: both touch
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P0.3 | (this commit) | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |
+| 2026-12-02 | P1.1 | (this commit) | `apps/desktop` Tauri 2.13 + React 19.3 + Vite 8.4 + Tailwind 4.3, pnpm workspace, TS 7 typecheck, CI jobs |
+| 2026-12-02 | P0.3 | eaf72d7 | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |
 | 2026-12-02 | P0.1 | 2452a3b | RULEBOOK, STEPS, STATUS, GOTCHAS, specs chain, SPEC-000 |

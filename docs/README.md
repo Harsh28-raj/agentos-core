@@ -10,6 +10,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [AGENTS_AND_TOOLS.md](AGENTS_AND_TOOLS.md) | Change routing, prompts, a worker agent, or add a tool/agent |
 | [HITL.md](HITL.md) | Touch anything about approvals: interrupt(), resume values, chat "yes/no" parsing |
 | [DATA_AND_STATE.md](DATA_AND_STATE.md) | Work with the database, checkpointer, thread keys, long-term memory, uploads |
+| [DESKTOP.md](DESKTOP.md) | Change the desktop app (`apps/desktop/`, Tauri 2 + React): commands, file map, conventions |
 | [FRONTEND.md](FRONTEND.md) | Change the React app: file map, data flow, theme, components |
 | [CONFIGURATION.md](CONFIGURATION.md) | Look up an environment variable |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Run locally, deploy to Render/Vercel/Neon, set up Google OAuth, upgrade from v1.0 |

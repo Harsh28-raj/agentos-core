@@ -16,7 +16,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 - Backend dev server: `cd backend && uvicorn app.main:app --reload --port 10000` (or, after `pip install -e .`, `agentos serve --reload`)
 - Schema change: edit `app/db/models.py`, then `cd backend && alembic revision --autogenerate -m "..."` and commit the new file in `app/db/migrations/versions/` (applied automatically on startup)
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`
-- Desktop app (`apps/desktop/`, Tauri 2): `cd apps/desktop && npm run check` · dev: `npm run tauri dev`
+- Desktop app (`apps/desktop/`, Tauri 2, pnpm workspace): `pnpm install` then `pnpm --filter desktop check` · dev: `pnpm --filter desktop tauri dev` (see `docs/DESKTOP.md`)
 
 ## Rules that must not be broken
 1. User identity comes only from `Depends(get_current_user)` (the JWT in server mode, the local token in desktop mode); scope every query/key/path by `user.id`.

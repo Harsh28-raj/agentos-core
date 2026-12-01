@@ -1,0 +1,15 @@
+import type { LucideIcon } from 'lucide-react'
+import type { ComponentType } from 'react'
+
+import { homePanel } from '../features/home/panel'
+
+/** A screen in the main window. Features export one `Panel`; adding a feature is one line in `PANELS`
+ *  (extensions will register theirs at runtime from Phase 2). */
+export interface Panel {
+  id: string
+  title: string
+  icon: LucideIcon
+  Component: ComponentType
+}
+
+export const PANELS: readonly Panel[] = [homePanel]

@@ -51,6 +51,11 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   from the keychain.
 
 ## Desktop shell (Tauri / Rust / packaging)
+- **`tauri::generate_context!` fails to compile when `frontendDist` (`../dist`) doesn't exist.** Run
+  `pnpm --filter desktop build` before `cargo clippy` / `cargo test` (CI does).
+- **crates.io's newest `tauri` is a 3.0 alpha**; `cargo search` shows it. Pin the latest stable 2.x (2.13.0).
+- **Two packages providing a `tsc` bin (`typescript` 6 and the `typescript7` alias) clash in `.bin`.** The
+  `typecheck` script calls `node node_modules/typescript7/bin/tsc -b` directly (pnpm always links direct deps there).
 - **`keyring` v3 enables no backend by default** and silently uses an in-memory mock, so keys vanish on restart.
   Enable `windows-native` / `apple-native` / `sync-secret-service` per target (seen in OpenJarvis `Cargo.toml`).
 - **PyInstaller one-file: child processes don't die with the bootloader PID.** Kill the whole process tree on exit
