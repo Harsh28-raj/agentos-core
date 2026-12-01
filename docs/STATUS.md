@@ -10,7 +10,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session (orchestrator) | P1.1 ✅ → next P1.3 sidecar lifecycle | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | P1.3 sidecar lifecycle (backend part done locally, Rust next) | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
@@ -19,6 +19,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 | P0.4 | session-3 | `e:/agentos-wt/P0.4` (`step/P0.4`) | 2026-12-02 |
 | P4.1 | session-5 | `e:/agentos-wt/P4.1` (`step/P4.1`) | 2026-12-02 |
+| P2.2 | session-4 | `e:/agentos-wt/P2.2` (`step/P2.2`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
