@@ -174,6 +174,8 @@ Baseline cost/tokens per task on the eval set first (the waste detectors already
 
 ## 7. Build Phases (follow in order)
 
+Broken into steps in [STEPS.md](STEPS.md); progress in [STATUS.md](STATUS.md); how to work in [RULEBOOK.md](RULEBOOK.md).
+
 | Phase | Deliverable | Est. (full-time days) |
 |---|---|---|
 | **0. Foundations** | ✅ done: packaging (`pyproject`, CLI, single name constant) · Alembic · cost columns + `pricing.json` · provider package · SQLite checkpointer + local vector store (D-25) · `platform/` skeleton · desktop mode (keychain, token, Host check, config) · no-key CI test. **Left:** finish the `create_agent` migration (pinned before/after evals) · connect the provider package to the agents · `NOTICE` | 2–3 left |

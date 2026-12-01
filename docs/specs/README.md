@@ -1,0 +1,58 @@
+# Specs
+
+One spec per step in [../STEPS.md](../STEPS.md), named `SPEC-<step>-<slug>.md` (e.g. `SPEC-P1.3-sidecar.md`).
+`SPEC-000` is the cross-cutting desktop architecture every step follows. The chain a spec starts is in
+[../RULEBOOK.md](../RULEBOOK.md) §1: **spec → contract → tests → implementation → checks → docs → status → commit**.
+
+Keep specs short (one to three screens). Write *decisions and contracts*, not prose. A spec is updated, never
+silently contradicted: if the code must differ, change the spec in the same commit.
+
+| Spec | Step | Status |
+|---|---|---|
+| [SPEC-000-desktop-architecture.md](SPEC-000-desktop-architecture.md) | all | adopted |
+
+## Template
+
+```markdown
+# SPEC-<step>: <title>
+
+**Step:** <id> · **Status:** draft | adopted | done · **FINAL_PLAN:** §<n> · **Decisions:** D-<n>
+
+## Goal
+One or two sentences: what the user can do after this step that they couldn't before.
+
+## Non-goals
+What this step deliberately does not do (and which step does it).
+
+## User flows (end to end)
+1. Actor does X → UI shows Y → API call Z → stored in W → UI shows result.
+   Include the failure path of each flow (offline backend, no key, denied permission, …).
+
+## CRUD matrix
+| Entity | Create | Read | Update | Delete | Who / scope |
+|---|---|---|---|---|---|
+
+## Contract
+- HTTP: `METHOD /api/v1/path` → request model, response model, status codes (401, 404, 409, 422, 503).
+- IPC (Tauri commands/events), CLI flags, file formats, MCP tools: exact names and shapes.
+
+## Data model
+Tables / files / keychain entries, indexes, retention, which SQLite file. Migration needed? (one at a time)
+
+## Design
+Modules and their single responsibility, interfaces (Protocols), what is injected, what is reused from existing
+code or ported from OpenJarvis (path + license).
+
+## Concurrency, caching, performance
+What runs async / in threads / in processes, bounds, caches and their invalidation, budgets (latency, RAM, size).
+
+## Security and privacy
+Identity (`get_current_user`), scoping by `user.id`, secrets, HITL (`interrupt()` before side effects), redaction,
+untrusted input.
+
+## Tests
+Bullet list; each acceptance criterion maps to at least one.
+
+## Acceptance criteria
+- [ ] …
+```

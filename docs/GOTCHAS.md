@@ -1,0 +1,68 @@
+# Gotchas: errors and traps worth remembering
+
+Add an entry whenever something cost more than ~15 minutes or would silently break later. Format: **symptom →
+cause → fix/rule**. Newest at the top of each section. Never delete an entry; mark it obsolete instead.
+
+## Git and workflow
+- **Local `main` has a stray merge commit** (content identical to `origin/main`). Never branch from local `main`;
+  branch from `origin/*` or `build/desktop-v1`.
+- **`gh pr merge --delete-branch` on the base of a stacked PR closes the stacked PR** instead of retargeting it.
+  (We no longer use PRs; kept for history.)
+- **Two sessions in one folder clobber each other's checkouts.** Every parallel session uses its own
+  `git worktree` (RULEBOOK §7).
+- **Two steps adding Alembic revisions at once → two heads.** Only one in-flight step with *Mig* ✔; after a rebase,
+  re-check `down_revision`.
+
+## Agents, LangGraph, HITL
+- **`update_state` on a paused thread corrupts it.** Resume only with `Command(resume=...)` (CLAUDE.md rule 2).
+- **Everything before `interrupt()` re-runs on resume.** Keep that code read-only.
+- **Deleting messages to save tokens split tool calls from their results** and corrupted threads. Use
+  `context_window()` to trim what the model sees; never delete history.
+- **Substring approval parsing approved "no, don't do it".** Whole words, negatives win (`classify_approval`).
+- **`create_agent`: recovered text tool calls need `"type": "tool_call"`.** Assigning `tool_calls` directly skips
+  LangChain's validator and the new tool node rejects the call (D-38).
+- **`create_agent` has its own 9,999 recursion limit**; it does not override our `RECURSION_LIMIT` (verified), but
+  check again after any LangGraph upgrade.
+- **Interrupts inside a worker only resume if the worker is a direct subgraph node** of the supervisor.
+- **A duplicate resume executed side effects twice** → one run per thread (`thread_guard`, 409) and runs detached
+  from the HTTP connection.
+
+## Providers and evals
+- **Groq free tier: 200k tokens/day per model, rolling 24 h.** Evals stop with exit 3 at the limit; re-run the same
+  command next day. Compare runs only per case and per model (pinned primary, no fallback).
+- **`langchain-anthropic` newer than 1.7.9 upgrades `langchain-core`** and invalidates the eval baseline (D-34).
+  Upgrade the stack only in P0.7 with evals.
+- **Current Claude models and OpenAI reasoning models reject `temperature`.** Providers send no sampling params
+  (`temperature=None` = send none). Groq keeps 0.
+- **OpenAI `insufficient_quota` is "out of credit", not a daily limit** → `ErrorKind.QUOTA`, never retried.
+
+## Storage
+- **Sync checkpoint savers raise `NotImplementedError`** in the async app. Use the async savers opened in the lifespan.
+- **Checkpoint writes locked the app's tables** when in the same SQLite file → checkpoints live in
+  `<name>.checkpoints.db` (WAL).
+- **Plain Redis fails `FT.INFO`** → `AsyncRedisSaver` needs Redis Stack; otherwise it falls back to memory.
+- **Neon closes idle connections** → pool `max_idle=240`, connection check before use, `pool_pre_ping`.
+- **Claude Code logs have ~2.3 lines per API reply** → key usage rows by message id, or totals double.
+- **Stored ids are data, never renamed:** `agentos_new:` thread prefix, `ai_usage.source = "agentos"`,
+  `local@agentos.desktop`, `agentos_thread_<user>` (D-31).
+- **Desktop mode ignores `backend/.env`** (D-26). Settings come from env → `config.toml` → defaults; secrets only
+  from the keychain.
+
+## Desktop shell (Tauri / Rust / packaging)
+- **`keyring` v3 enables no backend by default** and silently uses an in-memory mock, so keys vanish on restart.
+  Enable `windows-native` / `apple-native` / `sync-secret-service` per target (seen in OpenJarvis `Cargo.toml`).
+- **PyInstaller one-file: child processes don't die with the bootloader PID.** Kill the whole process tree on exit
+  (Windows: Job Object with `KILL_ON_JOB_CLOSE`); prefer one-dir builds (also faster startup).
+- **OpenJarvis `src-tauri/Cargo.toml` says `license = "MIT"` while the repo `LICENSE` is Apache-2.0.** Treat ported
+  code as Apache-2.0: keep headers, list in `NOTICE`.
+
+## Frontend
+- **Tailwind v4 drops colours written with the v3 `<alpha-value>` placeholder** (invalid CSS, no error). Define
+  tokens as plain colours and use `bg-accent/12`.
+- **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
+
+## Windows dev machine
+- **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
+  `C:/...` paths in code.
+- **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
+  checking `requires-python`.

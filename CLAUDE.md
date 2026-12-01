@@ -2,6 +2,8 @@
 
 Multi-agent assistant: FastAPI + LangGraph backend (`backend/`), React + Vite frontend (`frontend/`).
 
+**Building v1.0? Read `docs/RULEBOOK.md`, then `docs/STATUS.md`, the step in `docs/STEPS.md`, `docs/GOTCHAS.md` and the step's spec in `docs/specs/`.** `docs/FINAL_PLAN.md` is the single source of truth for what we build; all work goes on branch `build/desktop-v1` (no PRs).
+
 **Start with `docs/README.md`** — it maps every task to one small doc. Read only the doc you need instead of the code:
 architecture → `docs/ARCHITECTURE.md`, backend file map → `docs/BACKEND.md`, endpoints → `docs/API.md`,
 agents/tools → `docs/AGENTS_AND_TOOLS.md`, approvals → `docs/HITL.md`, DB/checkpoints → `docs/DATA_AND_STATE.md`,
@@ -14,6 +16,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 - Backend dev server: `cd backend && uvicorn app.main:app --reload --port 10000` (or, after `pip install -e .`, `agentos serve --reload`)
 - Schema change: edit `app/db/models.py`, then `cd backend && alembic revision --autogenerate -m "..."` and commit the new file in `app/db/migrations/versions/` (applied automatically on startup)
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`
+- Desktop app (`apps/desktop/`, Tauri 2): `cd apps/desktop && npm run check` · dev: `npm run tauri dev`
 
 ## Rules that must not be broken
 1. User identity comes only from `Depends(get_current_user)` (the JWT in server mode, the local token in desktop mode); scope every query/key/path by `user.id`.

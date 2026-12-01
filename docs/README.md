@@ -16,6 +16,11 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [SECURITY.md](SECURITY.md) | Reason about auth, isolation, secrets, the code interpreter, prompt injection |
 | [TESTING.md](TESTING.md) | Run or write tests (fake LLMs, approval flows, browser e2e) |
 | [BUG_AUDIT.md](BUG_AUDIT.md) | See the 49-bug audit, what was fixed, and what is still open |
+| [RULEBOOK.md](RULEBOOK.md) | **Read before writing code.** How we build: spec-driven chain, SOLID/clean-code rules, desktop storage, performance, dependencies, git workflow (no PRs), parallel sessions |
+| [STATUS.md](STATUS.md) | Where the build is right now: current step, claims by parallel sessions, blockers, done log |
+| [STEPS.md](STEPS.md) | The step-by-step plan to v1.0 (from FINAL_PLAN §7) with deps, owned paths and status |
+| [GOTCHAS.md](GOTCHAS.md) | Errors and traps already hit, so nobody hits them twice |
+| [specs/](specs/README.md) | One spec per step + SPEC-000 desktop architecture and storage |
 | [FINAL_PLAN.md](FINAL_PLAN.md) | **Start here for new work.** The final product and build plan: desktop app, extensions, features, phases, safety rules. Wins over the vision where they conflict (D-37) |
 | [AGENTOS_VISION.md](AGENTOS_VISION.md) | Understand where the product is going: desktop app, features, release plan |
 | [GAP_LIST.md](GAP_LIST.md) | See what the vision needs that the code doesn't have yet, by release |

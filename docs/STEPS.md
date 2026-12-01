@@ -1,0 +1,94 @@
+# Step-by-step build plan (to v1.0)
+
+Derived from [FINAL_PLAN.md](FINAL_PLAN.md) §7 (phases are in its order; FINAL_PLAN wins if this file disagrees).
+How to work a step: [RULEBOOK.md](RULEBOOK.md). Live progress and claims: [STATUS.md](STATUS.md).
+
+**Columns.** *Deps*: steps that must be ✅ first. *Owns*: paths the step may change (other sessions stay out; docs
+it must sync are implied). *∥*: can run in a parallel session once deps are met. *Status*: ⬜ todo · 🔵 claimed/in
+progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (one at a time).
+
+## Phase 0: Foundations (left over)
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P0.1 | Workflow docs: RULEBOOK, STEPS, STATUS, GOTCHAS, spec chain + SPEC-000 architecture | — | `docs/` | — | | ✅ |
+| P0.2 | Finish the `create_agent` "after" eval (39/45 left, pinned `qwen/qwen3.8-27b`, no fallback); record result | — | `backend/evals/results/` | ∥ (Groq quota) | | ⏸ quota |
+| P0.3 | SQLite tuning for the app DB: WAL, `busy_timeout`, `synchronous=NORMAL`, `foreign_keys`; checkpoint DB same pragmas; `PRAGMA optimize` on shutdown; before/after timing | — | `backend/app/db/postgres.py`, `backend/app/ai/checkpointer.py`, tests | ∥ | | ⬜ |
+| P0.4 | `NOTICE` + `docs/REFERENCES.md` (OpenJarvis modules to port, licenses verified) | — | `NOTICE`, `docs/REFERENCES.md` | ∥ | | ⬜ |
+| P0.5 | Wire `app/providers` into the agents (`llm.py` → `ResilientChat`; provider order in config; session-only demo key D-30) + eval | P0.2 | `backend/app/ai/llm.py`, `backend/app/providers/`, config | | | ⬜ |
+| P0.6 | Refresh non-LLM backend deps to latest stable (FastAPI, SQLAlchemy, Alembic, pydantic, uvicorn, …) + frontend deps; full tests | — | `backend/requirements*.txt`, `frontend/package*.json` | ∥ | | ⬜ |
+| P0.7 | Refresh the LangChain/LangGraph stack to latest; pinned before/after eval must not regress | P0.2, P0.5 | `backend/requirements.txt`, agent code fixes | | | ⬜ |
+
+## Phase 1: Desktop shell → installable `setup.exe`
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P1.1 | Scaffold `apps/desktop/`: Tauri 2 + React + TS + Vite + Tailwind 4 (latest), design tokens, lint/typecheck/test, `npm run check`, CI job (check + `cargo clippy`) | P0.1 | `apps/desktop/`, `.github/workflows/` | ∥ | | ⬜ |
+| P1.2 | Shared TS client as an npm workspace package (`packages/client`: types, `apiClient`, SSE stream parser, chat/usage services); desktop consumes it; `frontend/` switches after a Vercel build check | P1.1 | `packages/client/`, root `package.json`, `frontend/src/services`, `frontend/src/types` | | | ⬜ |
+| P1.3 | Sidecar lifecycle (Rust `sidecar.rs`, port of OpenJarvis backend manager): free port, start `agentosd`, wait `/health`, pass token, restart with back-off, kill the process tree on exit; single instance. Backend: unauthenticated `GET /health` (liveness only) | P1.1 | `apps/desktop/src-tauri/src/`, `backend/app/main.py`, `backend/app/cli.py` | | | ⬜ |
+| P1.4 | Freeze the backend as `agentosd` with PyInstaller (one-dir), build script, Tauri `externalBin`, lazy imports for idle RAM budget | P1.3 | `backend/packaging/`, `apps/desktop/src-tauri/tauri.conf.json` | | | ⬜ |
+| P1.5 | Global shortcut, tray menu, close-to-tray, autostart toggle (`shortcut.rs`, `tray.rs`) | P1.3 | `apps/desktop/src-tauri/src/` | ∥ with P1.6 | | ⬜ |
+| P1.6 | Settings + first-run wizard (CRUD): provider + key → keychain, search folders, telemetry; backend `/settings` (desktop only) writing `config.toml`; secrets never returned | P1.2 | `backend/app/routers/settings.py`, `backend/app/core/settings_store.py`, `apps/desktop/src/features/settings/` | ∥ with P1.5 | | ⬜ |
+| P1.7 | Desktop chat: thread list CRUD (create/rename/delete), streaming, approval card (Confirm / Reject / Edit), via the shared client | P1.2, P1.3 | `apps/desktop/src/features/chat/` | ∥ with P1.8 | | ⬜ |
+| P1.8 | Core scheduler (asyncio, job registry, jitter, overlap guard, lifespan start/stop) + `collectors/system` self-contained package (psutil every 30 s, batched writes, 30-day retention) + boundary test | P0.3 | `backend/app/scheduler/`, `backend/collectors/` (or `backend/app/collectors/`), tests | ∥ with P1.7 | ✔ | ⬜ |
+| P1.9 | Installer: `tauri build` NSIS `setup.exe` with the sidecar; Windows CI artifact; smoke-test checklist | P1.4, P1.5, P1.6, P1.7 | `apps/desktop/src-tauri/`, `.github/workflows/` | | | ⬜ |
+
+## Phase 2: First extensions (built-ins only)
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P2.1 | Extension manifest schema (`manifest.json`, pydantic) + loader for `~/.<name>/extensions/<id>/` | P1.9 | `backend/app/extensions/manifest.py`, `loader.py` | ∥ | | ⬜ |
+| P2.2 | MCP runner: stdio MCP client, process supervisor (start/stop/restart, crash isolation), one `uv` env per extension | P2.1 | `backend/app/extensions/runner.py`, `supervisor.py` | | | ⬜ |
+| P2.3 | Core gateway for extension tools: `interrupt()` with full preview before any non-read-only call, OTP redaction on all output, per-extension cost recording | P2.2 | `backend/app/extensions/gateway.py` | | | ⬜ |
+| P2.4 | AI Usage → first extension (same package, MCP server entry, desktop panel) | P2.3 | `extensions/ai-usage/`, `apps/desktop/src/features/usage/` | ∥ with P2.5 | | ⬜ |
+| P2.5 | Health extension: rules over collector data (disk/RAM > 90 %, CPU hog, startup apps, battery < 80 %) + Windows platform impls + panel | P2.3, P1.8 | `extensions/health/`, `backend/app/platform/windows.py`, `apps/desktop/src/features/health/` | ∥ with P2.4 | | ⬜ |
+| P2.6 | Extensions page (list, enable/disable built-ins, status, logs) | P2.2 | `apps/desktop/src/features/extensions/`, `backend/app/routers/extensions.py` | ∥ | | ⬜ |
+
+## Phase 3: Extension system
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P3.1 | Permissions: declared, shown, enforced on core-mediated APIs; secrets only as declared | P2.6 | `backend/app/extensions/permissions.py` | | | ⬜ |
+| P3.2 | Signing: ed25519 publisher signature + sha256, public key shipped with the app | P2.6 | `backend/app/extensions/signing.py` | ∥ | | ⬜ |
+| P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | ⬜ |
+| P3.4 | Windows code sandbox (Job Objects, low privilege, no network, timeout) → re-enable coder agent on desktop | P1.9 | `backend/app/platform/windows.py`, `backend/app/ai/tools/code_interpreter.py` | ∥ | | ⬜ |
+| P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | ⬜ |
+
+## Phase 4: Search
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P4.1 | Filename index, all drives: own `search.db`, FTS5 trigram, parallel initial scan (process pool, batched inserts), `watchdog` updates, deny-list | P1.8 | `backend/search/` (self-contained) | ∥ | | ⬜ |
+| P4.2 | Content extraction + chunking for chosen folders (PDF, DOCX, PPTX, XLSX, TXT, MD, code) in worker processes, content-hash cache | P4.1 | `backend/search/extract/` | | | ⬜ |
+| P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ⬜ |
+| P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/search/nlq.py` | | | ⬜ |
+| P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ⬜ |
+| P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ⬜ |
+
+## Phase 5: Mail suite
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P5.1 | Google tokens → keychain in desktop mode (server mode unchanged) | P2.3 | `backend/app/ai/tools/google_auth.py` | | ✔ | ⬜ |
+| P5.2 | Mail extension: OTP card (non-LLM endpoint, auto-hide), past-day summary, classification | P5.1 | `extensions/mail/`, `apps/desktop/src/features/mail/` | ∥ with P5.4 | | ⬜ |
+| P5.3 | Watches: table, create via chat / suggested, `history.list` polling job, classify, notify, 7-day follow-up draft via HITL | P5.2 | `extensions/watches/` | | ✔ | ⬜ |
+| P5.4 | Calendar extension: today / tomorrow, free slots | P5.1 | `extensions/calendar/` | ∥ with P5.2 | | ⬜ |
+
+## Phase 6: Interface + daily use
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P6.1 | Radial menu at the cursor (hotkey), slices registered by extensions | P2.6 | `apps/desktop/src/features/radial/`, `src-tauri/src/overlay.rs` | ∥ | | ⬜ |
+| P6.2 | Overlay window + minimized orb | P6.1 | `apps/desktop/src/features/overlay/` | | | ⬜ |
+| P6.3 | Command palette + fast commands without AI (open app, math) | P6.1 | `apps/desktop/src/features/palette/`, `backend/app/fast/` | ∥ | | ⬜ |
+| P6.4 | App Usage: foreground-window collector (5 s, title hashed) + extension + panel | P1.8, P2.3 | `backend/collectors/app_usage/`, `extensions/app-usage/` | ∥ | | ⬜ |
+| P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `extensions/morning-brief/` | | | ⬜ |
+
+## Phase 7: Release v1.0
+
+| ID | Step | Deps | Owns | ∥ | Mig | Status |
+|---|---|---|---|---|---|---|
+| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ⬜ |
+| P7.2 | Uninstaller + `wipe` (data + keychain entries) | P1.9 | `backend/app/cli.py`, installer | ∥ | | ⬜ |
+| P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ⬜ |
+| P7.4 | Rename (D-31) + docs + launch kit + README eval numbers + demo | all | repo-wide | | | ⬜ |

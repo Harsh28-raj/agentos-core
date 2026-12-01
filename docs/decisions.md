@@ -325,3 +325,17 @@ during a deploy keep working; (2) the new agent's built-in 9,999 recursion limit
 **Why:** `create_react_agent` is deprecated and removed in LangGraph 2.0. Middleware is also where later features
 (history compression, tool-output trimming) will plug in.
 
+
+## D-39 Build workflow: one integration branch, spec-driven steps, parallel sessions in worktrees (2026-12-02)
+**Decision:** All v1.0 work lands on the integration branch `build/desktop-v1` (no PRs, nothing to `main` until the
+owner says so), one commit per step, pushed after local checks, pulling with rebase first. Work follows the steps in
+[STEPS.md](STEPS.md) (derived from FINAL_PLAN §7, which stays the single source of truth), each with a spec under
+`docs/specs/` written before the code ([RULEBOOK.md](RULEBOOK.md) §1). Live progress and claims are in
+[STATUS.md](STATUS.md), lessons in [GOTCHAS.md](GOTCHAS.md). Parallel Claude sessions each work in their own git
+worktree on `step/<id>` and push fast-forward to the integration branch. The desktop app lives in `apps/desktop/`
+(FINAL_PLAN §3). New dependencies use the latest stable release, pinned exactly; existing ones are refreshed in their
+own steps (the LangChain stack only with evals). OpenJarvis (Apache-2.0) is a read-only reference clone outside the
+repo; single modules are ported with headers and `NOTICE`. Desktop storage is local only: SQLite files and plain files
+under the data root, secrets in the keychain (SPEC-000). This replaces the "push straight to main" workflow for v1.0.
+**Why:** The owner wants a tracked, step-by-step build that several sessions can work on in parallel without
+breaking the live demo on `main`, with rules written down before code.
