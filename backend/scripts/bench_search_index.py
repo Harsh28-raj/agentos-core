@@ -35,6 +35,7 @@ SYLLABLES = ("ka ri to na mo se lu vi da pe ro mi ta ne so fu ha ki re yo an el 
 EXTS = ("pdf", "docx", "xlsx", "pptx", "txt", "md", "py", "js", "ts", "json", "png", "jpg", "mp4", "zip", "exe",
         "dll", "html", "css", "csv", "log")
 SEPS = ("_", "-", " ", "", ".")
+MAX_TREE_DEPTH = 8  # real trees are shallow; unbounded nesting inflated paths to ~1.5 KB/row
 
 
 def _real_words(size: int) -> list[str]:
@@ -189,7 +190,8 @@ def make_tree(root: Path, files: int, seed: int = 3) -> None:
     dirs = [root]
     for i in range(files):
         if i % 20 == 0:
-            d = rng.choice(dirs[-50:]) / _name(rng, words)
+            parent = rng.choice([d for d in dirs[-50:] if len(d.relative_to(root).parts) < MAX_TREE_DEPTH] or [root])
+            d = parent / _name(rng, words)
             d.mkdir(parents=True, exist_ok=True)
             dirs.append(d)
         (rng.choice(dirs[-30:]) / f"{_name(rng, words)}-{i}.{rng.choice(EXTS)}").write_bytes(b"x")

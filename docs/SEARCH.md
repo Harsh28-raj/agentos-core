@@ -81,11 +81,14 @@ Windows 11, Python 3.14, SQLite 3.50, a laptop shared with other build sessions 
 | Query, small real folder (`backend/app`) | p95 2 ms |
 | Query, 200k worst-case rows, before the budget | p50 19 ms, p95 111 ms (ext filter p95 222 ms: planner used the ext index → unary `+` fix) |
 | Query, **1M worst-case rows** (names from ~40 syllables: every trigram is common), 40 ms budget | p50 42.5 ms, p95 55.4 ms, p99 59 ms, max 155 ms; rare words p95 9 ms, short prefixes p95 10 ms. Most broad queries hit the budget and return partial (newest-first) results; unbounded, tier 2 p95 is 0.4–1.8 s on this data |
-| Query, 1M realistic rows (names from Python stdlib words, Zipf) and a real drive (E:\) | **pending: follow-up commit** |
+| Query, **1M realistic rows** (names from Python stdlib identifiers, Zipf s=1; mean path 134 chars), 40 ms budget | p50 16.6 ms, **p95 44.9 ms**, p99 50.8 ms, max 61 ms; 19 % of queries reach the budget (partial). Unbounded: p50 20.6 ms, p95 200 ms |
+| **Real drive** (E:\, a dev drive: 352,043 entries → 285,479 files + 57,973 folders indexed, 0 errors) | scan **11,790 entries/s** (29.9 s); 197 MB = 574 B/row; unchanged rescan 6.9 s (57,971 folders skipped, 0 writes) |
+| Query, real drive, 40 ms budget | p50 7.0 ms, **p95 41.7 ms**, p99 46 ms; unbounded p95 41.9 ms (6 % of queries > 40 ms); substrings p95 15 ms |
+| Query, 1M worst case, re-run with the final query code | p50 41.4 ms, p95 53.9 ms (57 % budget-bounded) |
 
-Budget status: the 50 ms p95 target holds on real folders and selective queries; on the 1M worst case the 40 ms
-budget bounds latency at p95 55 ms with partial results. Next levers if the realistic 1M run misses it: a 30 ms
-budget, a smaller `query_cap`, finer progress-handler checks, trigram-frequency stats to query the rarest trigrams.
+Budget status: **p95 < 50 ms holds** on 1M realistic rows (44.9 ms) and on a real drive (41.7 ms). On the 1M
+worst case (every trigram common) the budget bounds p95 at 54 ms and broad queries return the newest matches only.
+Levers if real use shows more: trigram-frequency stats to query the rarest trigrams first, a smaller `query_cap`.
 
 ## Wiring later
 - **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live

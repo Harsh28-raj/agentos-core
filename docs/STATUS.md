@@ -41,7 +41,7 @@ P4.1b search live updates (P4.1 pushed) Â· P1.2b frontend on pnpm + api-client Â
 | Date | Step | Commit | Note |
 |---|---|---|---|
 | 2026-12-02 | P1.10 | (this commit) | Futuristic dark identity, three.js AI core + HUD rings, Motion transitions; Playwright no-lag budget (render p95 0.6 ms) |
-| 2026-12-02 | P4.1 | 04f9d76 | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; 488 B/row; 1M worst-case p95 55 ms (budget-bounded), realistic 1M + real-drive numbers to follow. P4.1b unblocked |
+| 2026-12-02 | P4.1 | 04f9d76 | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; query p95 44.9 ms on 1M realistic rows, 41.7 ms on a real drive (343k rows, scan 11.8k entries/s); worst case 54 ms budget-bounded |
 | 2026-12-02 | P1.6b | 870f491 | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |
 | 2026-12-02 | P2.2 | 244e12f | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
 | 2026-12-02 | P1.6a | 3f55fd2 | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
