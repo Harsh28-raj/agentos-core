@@ -54,6 +54,12 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   from the keychain.
 
 ## Desktop shell (Tauri / Rust / packaging)
+- **A child's stdout can hit EOF a moment before Windows reports its exit status.** Wait briefly on `child.wait()`
+  before writing the failure reason, or it says "closed its output" instead of "exited (code 3)".
+- **uvicorn writes access logs to stdout.** A sidecar whose stdout is a pipe nobody reads blocks once the pipe
+  fills. The shell drains stdout after the handshake, and `--handshake` turns the access log off.
+- **`agentos` is usually not on PATH on a dev machine** (pip's Scripts folder isn't). Debug builds of the shell run
+  `python -m app.cli` from the repo's `backend/` instead; release builds use the bundled `agentosd` (P1.4).
 - **`tauri::generate_context!` fails to compile when `frontendDist` (`../dist`) doesn't exist.** Run
   `pnpm --filter desktop build` before `cargo clippy` / `cargo test` (CI does).
 - **crates.io's newest `tauri` is a 3.0 alpha**; `cargo search` shows it. Pin the latest stable 2.x (2.13.0).

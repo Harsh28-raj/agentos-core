@@ -7,8 +7,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 ### `app/`
 | File | Responsibility |
 |---|---|
-| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload]`, `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required). Later: `init`, `wipe` |
-| `main.py` | Creates the app, CORS, includes routers. Lifespan: `init_db()`, opens the checkpointer and `background_jobs()` (`app.state.background`: scheduler + collectors, or None when `SCHEDULER_ENABLED` is off), builds `app.state.graph` (None → chat endpoints return 503) |
+| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload] [--handshake] [--exit-with-parent]` (the last two make it the desktop shell's sidecar, SPEC-P1.3; no access log then), `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required). Later: `init`, `wipe` |
+| `main.py` | Creates the app, CORS, includes routers, `GET /health` (liveness for the desktop shell). Lifespan: `init_db()`, opens the checkpointer and `background_jobs()` (`app.state.background`: scheduler + collectors, or None when `SCHEDULER_ENABLED` is off), builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting
 | File | Responsibility |
@@ -19,6 +19,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
+| `sidecar.py` | Desktop shell sidecar (SPEC-P1.3): `handshake_line(port, token)` (the one stdout JSON line the shell waits for) and `watch_parent(stream, request_shutdown)` (stdin EOF → graceful uvicorn shutdown, hard exit after 5 s) |
 | `desktop.py` | Desktop mode (`AGENTOS_MODE=desktop`): `apply()` (config.toml defaults, SQLite default, keychain secrets → environment; called by `config.py`), `local_token()`, `token_matches()`, `host_allowed()`, `PROVIDERS` for `agentos keys` |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
 | `pricing.py` + `pricing.json` | Model list prices (USD per 1M tokens, source + check date); `call_cost(model, input, output, cache_read, cache_write)` → USD or `None` for unpriced models; `usage_parts(usage_metadata)` |

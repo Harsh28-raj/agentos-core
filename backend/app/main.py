@@ -92,6 +92,12 @@ app.include_router(system_router)
 app.include_router(usage_router)
 
 
+@app.get("/health")
+async def health():
+    """Liveness for the desktop shell (SPEC-P1.3): no auth and no data. Readiness details: /api/v1/system/status."""
+    return {"status": "ok"}
+
+
 @app.get("/")
 async def root():
     return {"status": f"{brand.DISPLAY_NAME} Backend is running smoothly! 🚀"}

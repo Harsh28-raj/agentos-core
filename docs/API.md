@@ -134,3 +134,5 @@ Legacy alias: `GET /api/logs/{thread_id}` (no `/v1`).
 
 ## Health
 `GET /` → `{"status": "AgentOS Backend is running smoothly! 🚀"}` (no `/api/v1` prefix, no auth).
+`GET /health` → `{"status": "ok"}`: liveness for the desktop shell (SPEC-P1.3). No prefix, no auth, no data; the
+desktop Host check still applies. Readiness details stay in `GET /api/v1/system/status`.

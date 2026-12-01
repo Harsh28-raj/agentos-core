@@ -9,7 +9,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | Command | What it does |
 |---|---|
 | `pnpm install` | Installs the workspace (pnpm version pinned in the root `package.json` `packageManager`) |
-| `pnpm --filter desktop tauri dev` | Runs the desktop app (Vite on port 1420 + the Rust shell) |
+| `pnpm --filter desktop tauri dev` | Runs the desktop app (Vite on port 1420 + the Rust shell); the shell starts the backend from `backend/` itself (debug builds), no `pip install` or PATH setup needed |
 | `pnpm --filter desktop check` | lint + typecheck + tests + build (CI runs this) |
 | `pnpm --filter desktop typecheck` | `tsc -b` on **TypeScript 7** (`typescript7` = `npm:typescript@7`); `typescript` 6 is kept only for typescript-eslint |
 | `pnpm --filter desktop exec vitest related --run <files>` | Tests for the files you changed only (RULEBOOK §7) |
@@ -29,8 +29,14 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/index.css` | Tailwind + `shared/tokens.css`, `dark:` variant, desktop base styles (`user-select: none` except `.selectable`) |
 | `src/test/` | `setup.ts` (jest-dom, cleanup, default `matchMedia`), `matchMedia.ts` mock, `render.tsx` (`renderWithQuery`) |
 | `vite.config.ts` | React + Tailwind plugins, `%BRAND_NAME%` in `index.html` from `shared/brand`, port 1420, vitest (jsdom) |
-| `src-tauri/src/lib.rs` | Wiring only: registers modules and commands |
-| `src-tauri/src/commands.rs` | `app_info()` → `{version, os}` |
+| `src/features/backend/` | `useBackendStatus()` (current state + `backend://status` events) and `BackendStatusCard` (icon + text, reason, technical details, Retry) |
+| `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit` |
+| `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
+| `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()` |
+| `src-tauri/src/sidecar/mod.rs` | `Supervisor` (SPEC-P1.3): launch → handshake → `/health` → `ready`; crash → back-off restart; 5 failures in 2 min → `failed` with reason + stderr tail; `stop()` closes stdin, waits 4 s, then ends the process tree. Status goes to an injected sink (Tauri event in the app, a recorder in tests) |
+| `src-tauri/src/sidecar/command.rs` | `Launcher`: `AGENTOS_SIDECAR` override → bundled `agentosd` next to the exe → (debug builds) `python -m app.cli` in the repo's `backend/` → `agentos` on PATH; piped stdio, kill-on-drop, no console window |
+| `src-tauri/src/sidecar/job.rs` | Windows Job Object with `KILL_ON_JOB_CLOSE` (shell crash ⇒ backend tree dies); no-op elsewhere (`--exit-with-parent` covers it) |
+| `src-tauri/src/sidecar/{backoff,handshake,net,stderr}.rs` | Restart policy · handshake line parser · `free_port()` + raw-TCP `health_ok()` (no HTTP crate) · rolling 16 KB stderr tail (ported from OpenJarvis) |
 | `src-tauri/tauri.conf.json` | Window, CSP (`connect-src` only self, IPC and `http://127.0.0.1:*`), bundle. Rename touchpoint (D-31) |
 | `src-tauri/capabilities/default.json` | Permissions of the main window (`core:default` only) |
 | `packages/shared/src/brand.ts` | `BRAND` for every TS app (D-31) |

@@ -1,7 +1,7 @@
 """The CLI command, `agentos` until the rename (D-31; name from app/core/brand.py). Installed by `pip install -e backend`, see pyproject.toml).
 
     agentos --version
-    agentos serve [--host 127.0.0.1] [--port 10000] [--reload]
+    agentos serve [--host 127.0.0.1] [--port 10000] [--reload] [--handshake] [--exit-with-parent]
     agentos token                          # desktop mode: print the local API token
     agentos keys set|delete <provider>     # store an LLM/API key in the OS keychain (prompted, never echoed)
     agentos keys list                      # which keys are stored (never their values)
@@ -28,7 +28,37 @@ def version() -> str:
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
 
-    uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload, workers=1)
+    if args.exit_with_parent and args.reload:
+        print("error: --exit-with-parent can't be combined with --reload", file=sys.stderr)
+        return 2
+    if args.handshake and (code := _handshake(args.port)):
+        return code
+    if not args.exit_with_parent:
+        uvicorn.run("app.main:app", host=args.host, port=args.port, reload=args.reload, workers=1)
+        return 0
+    from app.core.sidecar import watch_parent
+
+    # Sidecar of the desktop shell (SPEC-P1.3): no access log (stdout is a pipe the shell only drains).
+    server = uvicorn.Server(uvicorn.Config("app.main:app", host=args.host, port=args.port, workers=1,
+                                           access_log=not args.handshake))
+    watch_parent(sys.stdin.buffer, lambda: setattr(server, "should_exit", True))
+    server.run()
+    return 0
+
+
+def _handshake(port: int) -> int:
+    """Prints the one stdout line the desktop shell waits for (port + local token). Desktop mode only."""
+    from app.core import config
+    if not config.DESKTOP:
+        print(f"error: --handshake needs desktop mode ({brand.env_names('MODE')[0]}=desktop)", file=sys.stderr)
+        return 2
+    from app.core.desktop import DesktopSetupError, local_token
+    from app.core.sidecar import handshake_line
+    try:
+        print(handshake_line(port, local_token()), flush=True)
+    except DesktopSetupError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -133,6 +163,10 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=int(os.getenv("PORT", "10000")),
                        help="port (default $PORT or 10000)")
     serve.add_argument("--reload", action="store_true", help="restart on code changes (development)")
+    serve.add_argument("--handshake", action="store_true",
+                       help="desktop shell sidecar: print one JSON line with the port and local token first")
+    serve.add_argument("--exit-with-parent", action="store_true",
+                       help="stop when stdin closes (the desktop shell that started this process is gone)")
     serve.set_defaults(func=_serve)
 
     token = sub.add_parser("token", help="print the local API token (desktop mode)")
