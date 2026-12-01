@@ -16,7 +16,6 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P4.1b | session-6 | `e:/agentos-wt/P4.1b` (`step/P4.1b`) | 2026-12-02 |
 
 ## Hand-off (next session starts here)
 
@@ -31,13 +30,13 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
    reload, clear, upload); `ChatMessage`, `Typing`, `Composer` components; the desktop `features/chat` panel (threads
    via TanStack Query, `t_<random>` ids) registered in `PANELS`; tests; SPEC-P1.7. Rebase `step/P1.7` on
    `build/desktop-v1` and fast-forward when done.
-3. **Parallel:** P4.1b is claimed by session-6. If that chat is gone, release the claim and do it here.
+3. **Parallel:** P4.1b is done (session-6). Next in search: P4.1c (CODING_RULES pass on `app/search`), then P4.2.
 4. **After P1.7:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.4 PyInstaller
    sidecar, P1.5 tray/hotkey, P1.9 installer. The P0.2 eval still waits for Groq quota.
 
 ## Ready to start now (deps met)
 
-P4.1b search live updates (P4.1 pushed) · P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non-LLM dependency refresh (P1.8 pushed:
+P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non-LLM dependency refresh (P1.8 pushed:
 `requirements.txt` is free).
 
 ## Blocked
@@ -57,6 +56,7 @@ P4.1b search live updates (P4.1 pushed) · P1.2b frontend on pnpm + api-client �
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-02 | P4.1b | (this commit) | watchdog 7.1.1 live updates + `RescanJob` (6 h incremental, weekly full); event→row p50 1.5 s → 0.74 s (emitter timeout 0.2 s); 13 tests |
 | 2026-12-02 | P1.10 | (this commit) | Futuristic dark identity, three.js AI core + HUD rings, Motion transitions; Playwright no-lag budget (render p95 0.6 ms) |
 | 2026-12-02 | P4.1 | 04f9d76 | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; query p95 44.9 ms on 1M realistic rows, 41.7 ms on a real drive (343k rows, scan 11.8k entries/s); worst case 54 ms budget-bounded |
 | 2026-12-02 | P1.6b | 870f491 | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |

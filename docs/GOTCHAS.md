@@ -67,6 +67,11 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **The planner drove an exact-name lookup with the ext index** when an ext filter was present (0.4 → 60 ms). Write
   post-filters with a unary `+` (`+f.ext IN (…)`).
 
+- **watchdog delivers events once per emitter read timeout (1 s default)**: event→row was 1.5 s with a 0.5 s debounce.
+  Create observers with `Observer(timeout=0.2)`.
+- **On Windows watchdog reports a deleted folder as `FileDeletedEvent`** and emits synthetic events for every child of
+  a created/moved folder. Reconcile dirty paths with the disk instead of trusting event types.
+
 ## Desktop shell (Tauri / Rust / packaging)
 - **A child's stdout can hit EOF a moment before Windows reports its exit status.** Wait briefly on `child.wait()`
   before writing the failure reason, or it says "closed its output" instead of "exited (code 3)".

@@ -90,6 +90,15 @@ Budget status: **p95 < 50 ms holds** on 1M realistic rows (44.9 ms) and on a rea
 worst case (every trigram common) the budget bounds p95 at 54 ms and broad queries return the newest matches only.
 Levers if real use shows more: trigram-frequency stats to query the rarest trigrams first, a smaller `query_cap`.
 
+## Live updates (P4.1b, [spec](specs/SPEC-P4.1b-search-live-updates.md))
+`IndexWatcher(index).start()` (in `app.search.watch`, imported only when used) runs one watchdog observer per root.
+Events mark paths dirty; 0.5 s after the first one the dirty paths are reconciled with the disk (missing → delete with
+its subtree, file → upsert, folder → upsert + walk) and written with `FileIndex.apply()`, the same writer and lock as
+scans. Event→row ≈ 0.75 s (p50, Windows). Deny-listed entries are never written. A full buffer (10,000 paths), lost
+events, a new folder over 20,000 entries or a dead observer → incremental rescan of that root. During a scan, changes
+wait and are applied after it. `stop()` joins every thread; call `sync_roots()` after adding/removing a root.
+`RescanJob` (`app.search.jobs`) is the scheduler job: incremental every 6 h, full when the marker file is ≥ 7 days old.
+
 ## Wiring later
 - **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live
   changes through the same writer ops. Create one `FileIndex` per process and `close()` it in the lifespan.

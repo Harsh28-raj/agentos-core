@@ -17,7 +17,7 @@ from .denylist import DEFAULT_DENYLIST, DenyList
 from .drives import normalize_root
 from .query import SearchResult, search, to_epoch
 from .scanner import Progress, ProgressTracker, RootScan, RootScanner, ScanDir
-from .writer import BatchWriter
+from .writer import BatchWriter, Op, WriterStats
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +184,7 @@ class FileIndex:
               cancel: threading.Event, progress_interval: float) -> ScanReport:
         tracker = ProgressTracker(progress, progress_interval)
         abort = threading.Event()
-        writer = BatchWriter(lambda: db.connect(self._path), sep=os.sep, batch_rows=self._batch_rows, flush_seconds=self._flush_seconds)
+        writer = self._new_writer()
         writer.start()
         results: list[RootScan] = []
         try:
@@ -205,6 +205,23 @@ class FileIndex:
             roots=tuple(results), files_seen=final.files_seen, dirs_scanned=final.dirs_scanned,
             dirs_skipped=final.dirs_skipped, errors=final.errors, upserted=writer.stats.upserted,
             deleted=writer.stats.deleted, elapsed=final.elapsed, cancelled=any(r.cancelled for r in results))
+
+    def _new_writer(self) -> BatchWriter:
+        return BatchWriter(lambda: db.connect(self._path), sep=os.sep, batch_rows=self._batch_rows,
+                           flush_seconds=self._flush_seconds)
+
+    def apply(self, ops: Sequence[Op]) -> WriterStats:
+        """Writes ordered writer operations outside a scan (the live watcher, SPEC-P4.1b) through the same single
+        writer and scan lock as `scan()`. Raises ScanBusy while a scan, rebuild or root removal runs: the caller keeps
+        its changes and retries after it."""
+        with self._exclusive():
+            writer = self._new_writer()
+            writer.start()
+            try:
+                writer.put(ops)
+            finally:
+                writer.close()
+        return writer.stats
 
     def _scan_root(self, root: Root, writer: BatchWriter, tracker: ProgressTracker, full: bool,
                    should_stop: Callable[[], bool]) -> RootScan:
