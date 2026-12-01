@@ -1,0 +1,51 @@
+/*
+ * Desktop identity (SPEC-P1.10, D-42): a dark-only layer over shared/tokens.css. AI-native base with restrained HUD
+ * accents. Components keep using the semantic tokens (bg-surface, text-fg-muted, …); only the values change here.
+ * Contrast (on surface #0A1020): fg 16:1, fg-muted 7.4:1, fg-subtle 5.1:1, accent-text 11:1.
+ */
+@theme {
+  --color-accent-2: rgb(var(--accent-2));
+  --color-success: rgb(var(--success));
+}
+
+.dark {
+  --canvas: 5 7 13;          /* #05070D */
+  --surface: 10 16 32;       /* #0A1020 */
+  --subtle: 17 26 46;        /* #111A2E */
+  --line: 26 39 64;          /* #1A2740 */
+  --line-strong: 38 56 88;   /* #263858 */
+  --fg: 230 241 255;         /* #E6F1FF */
+  --fg-muted: 147 164 191;   /* #93A4BF */
+  --fg-subtle: 120 136 165;  /* #7888A5 */
+  --accent: 34 211 238;      /* #22D3EE  core energy, focus */
+  --accent-fg: 3 20 26;      /* #03141A on accent: 11:1 */
+  --accent-text: 103 232 249; /* #67E8F9 */
+  --accent-2: 139 92 246;    /* #8B5CF6  orb depth */
+  --success: 34 197 94;      /* #22C55E */
+  --warning: 251 191 36;     /* #FBBF24 */
+  --danger: 248 113 113;     /* #F87171 */
+  --info: 96 165 250;        /* #60A5FA */
+}
+
+/* Faint static grid + vignette: drawn once, no animation, no blur (cheap on every GPU). */
+.hud-backdrop {
+  background-color: rgb(var(--canvas));
+  background-image:
+    radial-gradient(ellipse at 50% 40%, rgb(var(--accent) / 0.07), transparent 60%),
+    linear-gradient(rgb(var(--accent) / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent) / 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+}
+
+/* Monospace HUD label: small caps-like tracking, used for status lines and section markers. */
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+@keyframes core-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.04); opacity: 1; }
+}

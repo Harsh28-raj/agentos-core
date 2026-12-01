@@ -56,3 +56,7 @@ backend/evals/results/subset.*
 *.egg-info/
 backend/build/
 backend/dist/
+
+# Playwright
+test-results/
+playwright-report/

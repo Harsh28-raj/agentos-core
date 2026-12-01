@@ -25,10 +25,12 @@ export default defineConfig({
   },
   build: {
     target: 'es2023', // WebView2 / WKWebView / WebKitGTK are all evergreen
+    chunkSizeWarningLimit: 600, // the lazy three.js chunk (AiCoreCanvas) is ~530 kB; it never blocks first paint
   },
   test: {
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
 })

@@ -118,4 +118,5 @@ and episodic memory panels update → theme toggle → new conversation → inva
 Testing Library; helpers in `apps/desktop/src/test/` (`renderWithQuery`, `mockMatchMedia`). Only the tests for changed
 files: `pnpm --filter desktop exec vitest related --run <files>`. Rust: `cargo clippy --all-targets -- -D warnings` and
 `cargo test` in `apps/desktop/src-tauri` (build `dist/` first). UI flows that unit tests can't cover get Playwright
-tests (RULEBOOK §7).
+tests (RULEBOOK §7): `pnpm --filter desktop test:e2e` runs `apps/desktop/e2e/` against the production build and
+enforces the SPEC-P1.10 no-lag budget (`CORE_P95_BUDGET_MS` loosens it on slow CI runners).

@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "shared/tokens.css";
+@import "./theme/desktop.css";
 
-/* dark: utilities follow the .dark class set by useSystemTheme */
+/* dark: utilities follow the .dark class (the desktop app is dark-only, D-42) */
 @custom-variant dark (&:where(.dark, .dark *));
 
 html,

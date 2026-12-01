@@ -1,36 +1,69 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import { BRAND } from 'shared/brand'
 
-import { useSystemTheme } from '../theme/useSystemTheme'
+import { useDarkTheme } from '../theme/useDarkTheme'
 import { type Panel, PANELS } from './panels'
 
 interface AppProps {
   panels?: readonly Panel[]
 }
 
+/** Shell: HUD sidebar (labelled nav, animated active marker) + the active panel with a short fade/slide.
+ *  Motion respects the OS reduced-motion setting (`reducedMotion="user"`). */
 export function App({ panels = PANELS }: AppProps) {
-  useSystemTheme()
+  useDarkTheme()
   const [activeId, setActiveId] = useState(panels[0]?.id)
   const active = panels.find((panel) => panel.id === activeId) ?? panels[0]
 
   return (
-    <div className="flex h-full bg-canvas text-fg">
-      <nav aria-label="Main" className="flex w-52 shrink-0 flex-col gap-1 border-r border-line bg-surface p-3">
-        <span className="px-2 pb-3 font-display text-sm font-semibold tracking-wide">{BRAND.name}</span>
-        {panels.map(({ id, title, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setActiveId(id)}
-            aria-current={id === active?.id ? 'page' : undefined}
-            className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-fg-muted hover:bg-subtle aria-[current=page]:bg-subtle aria-[current=page]:text-fg"
-          >
-            <Icon aria-hidden size={16} />
-            {title}
-          </button>
-        ))}
-      </nav>
-      <main className="min-w-0 flex-1 overflow-y-auto">{active && <active.Component />}</main>
-    </div>
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}>
+      <div className="hud-backdrop flex h-full text-fg">
+        <nav aria-label="Main" className="flex w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface/80 p-3">
+          <div className="flex items-center gap-2 px-2 pb-5 pt-1">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]" />
+            <span className="font-display text-sm font-semibold tracking-wide">{BRAND.name}</span>
+          </div>
+          <span className="hud-label px-2 pb-2 text-fg-subtle">Navigation</span>
+          {panels.map(({ id, title, icon: Icon }) => {
+            const current = id === active?.id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setActiveId(id)}
+                aria-current={current ? 'page' : undefined}
+                className="relative flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-fg-muted transition-colors duration-150 hover:text-fg aria-[current=page]:text-fg"
+              >
+                {current && (
+                  <motion.span
+                    layoutId="nav-active"
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-md border border-accent/30 bg-accent/10"
+                  />
+                )}
+                <Icon aria-hidden size={16} className="relative" />
+                <span className="relative">{title}</span>
+              </button>
+            )
+          })}
+        </nav>
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <AnimatePresence mode="wait" initial={false}>
+            {active && (
+              <motion.div
+                key={active.id}
+                className="h-full"
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
+              >
+                <active.Component />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
+    </MotionConfig>
   )
 }

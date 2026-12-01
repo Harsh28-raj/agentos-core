@@ -13,6 +13,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `pnpm --filter desktop check` | lint + typecheck + tests + build (CI runs this) |
 | `pnpm --filter desktop typecheck` | `tsc -b` on **TypeScript 7** (`typescript7` = `npm:typescript@7`); `typescript` 6 is kept only for typescript-eslint |
 | `pnpm --filter desktop exec vitest related --run <files>` | Tests for the files you changed only (RULEBOOK §7) |
+| `pnpm --filter desktop test:e2e` | Playwright against the production build (`e2e/`): home + 3D core, no console errors, no-lag budget (render p95, fps cap, no long tasks, pause when hidden, still under reduced motion), keyboard nav. First time: `pnpm --filter desktop exec playwright install chromium` |
 | `cargo clippy --all-targets -- -D warnings` / `cargo test` | Rust checks, in `apps/desktop/src-tauri` (needs `dist/` built first) |
 
 ## File map
@@ -25,7 +26,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/features/<name>/` | One folder per feature, exporting its `Panel` from `panel.ts` (`home` now) |
 | `src/lib/tauri.ts` | The only module that calls Tauri; typed wrappers that return `null` outside Tauri (`getAppInfo`, backend status/restart/events, `pickFolder`) |
 | `src/lib/queryClient.ts` | TanStack Query defaults for the local backend (30 s stale, 1 retry, no refetch on focus) |
-| `src/theme/useSystemTheme.ts` | Toggles `.dark` on `<html>` from `prefers-color-scheme`, follows changes |
+| `src/theme/` | `useDarkTheme` (desktop is dark-only, D-42) and `desktop.css`: the identity layer over the shared tokens (palette, `--accent-2` violet, `--success`), `.hud-backdrop` (static grid + vignette), `.hud-label` (mono tracked caps), `core-breathe` keyframes |
 | `src/index.css` | Tailwind + `shared/tokens.css`, `dark:` variant, desktop base styles (`user-select: none` except `.selectable`) |
 | `src/test/` | `setup.ts` (jest-dom, cleanup, default `matchMedia`), `matchMedia.ts` mock, `render.tsx` (`renderWithQuery`), `api.tsx` (`fakeClient`, `settingsView`, `renderWithApi`) |
 | `vite.config.ts` | React + Tailwind plugins, `%BRAND_NAME%` in `index.html` from `shared/brand`, port 1420, vitest (jsdom) |
@@ -33,6 +34,8 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/features/settings/` | Settings panel (SPEC-P1.6): `KeysSection` (keychain keys: set / replace / remove, status by icon + text), `PreferencesForm` (model, timezone, budgets, search folders, background collection; sends only changed values), `FolderList` (native picker + path field), `RestartBanner`, `queries.ts` (`useSettings`, `useUpdateSettings`, `useProviderKey`, `useCompleteFirstRun`; key factory `settingsKeys`), `providers.ts` |
 | `src/features/onboarding/` | `OnboardingGate` (wizard until `first_run_complete`) and `FirstRunWizard` (Groq key → search folders → done; restarts the backend only if a key was saved) |
 | `src/components/` | Shared UI: `ui.ts` (class recipes: button / primary / secondary / danger / input / label / hint / error, `cx`), `Section` |
+| `src/features/core/` | The AI core (SPEC-P1.10): `AiCore` (3D when WebGL works, CSS `CoreFallback` while the lazy chunk loads or without WebGL, `CoreRings` HUD rings), `AiCoreCanvas` (three.js, lazy chunk: icosphere `ShaderMaterial` + additive glow plane = 2 draw calls; 30 fps cap; pauses on `visibilitychange` / off-screen; one still frame under reduced motion; uniforms glide to the target look; disposes everything; `?perf` collects render times in `window.__coreStats`), `look.ts` (`coreLook(state)`: colours, energy, speed, label per backend state), `shaders.ts` (GLSL, simplex noise MIT), `webgl.ts` |
+| `src/components/HudFrame.tsx` | Decorative 1 px corner brackets around content |
 | `src/features/backend/` | `useBackendStatus()` (current state + `backend://status` events) and `BackendStatusCard` (icon + text, reason, technical details, Retry) |
 | `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit` |
 | `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
@@ -48,6 +51,8 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `packages/shared/src/tokens.css` | Design tokens (light + dark), keyframes, reduced motion. Taken from `frontend/src/index.css` |
 
 ## Conventions
+- Look: dark-only identity (D-42). Tokens only; HUD accents (`hud-label`, `HudFrame`, 1 px cyan lines) sparingly; one animated hero per view; Motion for transitions (transform/opacity, 120–250 ms), `MotionConfig reducedMotion="user"`.
+- No lag (SPEC-P1.10): heavy visuals in lazy chunks, render loops capped and paused when hidden, nothing allocated per frame; the e2e budget test must stay green.
 - Talk to Rust only through `src/lib/tauri.ts`; talk to the backend only through `useApi().client` (`api-client`).
 - Server state through TanStack Query; mutations invalidate their keys. No `localStorage` except UI conveniences.
 - Colours only from tokens (`bg-surface`, `text-fg-muted`, …); status never by colour alone; Lucide icons.

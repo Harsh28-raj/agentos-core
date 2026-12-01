@@ -33,7 +33,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P1.7 | Desktop chat: thread list CRUD (create/rename/delete), streaming, approval card (Confirm / Reject / Edit), via the shared client | P1.2, P1.3 | `apps/desktop/src/features/chat/` | ∥ with P1.8 | | ⬜ |
 | P1.8 | Core scheduler (asyncio, job registry, jitter, overlap guard, lifespan start/stop) + `collectors/system` self-contained package (psutil every 30 s, batched writes, 30-day retention) + boundary test | P0.3 | `backend/app/scheduler/`, `backend/app/collectors/`, `backend/app/main.py` (lifespan, minimal), `requirements.txt` (psutil), tests | ∥ with P1.7 | | ✅ |
 | P1.9 | Installer: `tauri build` NSIS `setup.exe` with the sidecar; Windows CI artifact; smoke-test checklist | P1.4, P1.5, P1.6, P1.7 | `apps/desktop/src-tauri/`, `.github/workflows/` | | | ⬜ |
-| P1.10 | Desktop visual identity (owner request 2026-12-02): ui-ux-pro-max design pass, futuristic theme, animated AI-core orb at the centre of Home (three.js / React Three Fiber, lazy-loaded, paused when hidden, reduced-motion fallback), Motion transitions; restyle existing panels | P1.6 | `apps/desktop/src/`, `packages/shared/src/tokens.css` (desktop layer) | | | ⬜ |
+| P1.10 | Desktop visual identity (owner request 2026-12-02): ui-ux-pro-max design pass, futuristic theme, animated AI-core orb at the centre of Home (three.js / React Three Fiber, lazy-loaded, paused when hidden, reduced-motion fallback), Motion transitions; restyle existing panels | P1.6 | `apps/desktop/src/`, `packages/shared/src/tokens.css` (desktop layer) | | | ✅ |
 
 ## Phase 2: First extensions (built-ins only)
 

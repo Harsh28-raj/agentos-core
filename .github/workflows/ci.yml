@@ -77,6 +77,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter api-client check
       - run: pnpm --filter desktop check
+      - name: E2E + no-lag budget (Playwright, SPEC-P1.10)
+        run: |
+          pnpm --filter desktop exec playwright install --with-deps chromium
+          pnpm --filter desktop test:e2e
+        env:
+          CORE_P95_BUDGET_MS: "12"  # shared CI runners render WebGL in software, much slower than a desktop GPU
 
   desktop-shell:
     name: Desktop shell (Rust clippy + tests, Windows)

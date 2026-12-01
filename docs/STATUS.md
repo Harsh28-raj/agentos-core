@@ -10,7 +10,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session (orchestrator) | P1.6 ✅ → next P1.10 visual identity (ui-ux-pro-max, AI-core orb) | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | P1.10 ✅ → next P1.7 desktop chat | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
@@ -40,8 +40,9 @@ P4.1b search live updates (P4.1 pushed) · P1.2b frontend on pnpm + api-client �
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P4.1 | (this commit) | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; 488 B/row; 1M worst-case p95 55 ms (budget-bounded), realistic 1M + real-drive numbers to follow. P4.1b unblocked |
-| 2026-12-02 | P1.6b | (this commit) | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |
+| 2026-12-02 | P1.10 | (this commit) | Futuristic dark identity, three.js AI core + HUD rings, Motion transitions; Playwright no-lag budget (render p95 0.6 ms) |
+| 2026-12-02 | P4.1 | 04f9d76 | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; 488 B/row; 1M worst-case p95 55 ms (budget-bounded), realistic 1M + real-drive numbers to follow. P4.1b unblocked |
+| 2026-12-02 | P1.6b | 870f491 | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |
 | 2026-12-02 | P2.2 | 244e12f | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
 | 2026-12-02 | P1.6a | 3f55fd2 | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
 | 2026-12-02 | P1.2 | 8a53a0d | `packages/api-client` (8 tests) + desktop `ApiProvider`/`useApi`; frontend switch split out as P1.2b |

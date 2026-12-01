@@ -18,11 +18,12 @@ describe('App', () => {
     expect(screen.getByText('first panel')).toBeInTheDocument()
   })
 
-  it('switches the active panel on click', () => {
+  it('switches the active panel on click (after the exit transition)', async () => {
     renderWithQuery(<App panels={panels} />)
     fireEvent.click(screen.getByRole('button', { name: 'Two' }))
-    expect(screen.getByText('second panel')).toBeInTheDocument()
+    expect(await screen.findByText('second panel')).toBeInTheDocument()
     expect(screen.queryByText('first panel')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Two' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('renders the default panels (home) outside the desktop shell', async () => {

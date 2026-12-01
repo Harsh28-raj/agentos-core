@@ -351,6 +351,13 @@ The scheduler runs from the lifespan only when `SCHEDULER_ENABLED` (default on i
 Every 30 s that is ≥ 3 % of a core in an idle daemon; every 5 min ≈ 0.3 %. The 5-minute average is exactly the
 "CPU hog > 5 min" signal Health (P2.5) needs, and one row per process lets it filter in SQL instead of parsing JSON.
 
+## D-42 The desktop app is dark-only (2026-12-02)
+**Decision:** The desktop app always uses the dark theme (`useDarkTheme`), with the desktop identity layer
+(`apps/desktop/src/theme/desktop.css`) over the shared tokens: near-black canvas, cyan core energy, violet depth,
+restrained HUD accents (SPEC-P1.10). The web frontend keeps its light/dark toggle.
+**Why:** The owner asked for a futuristic look with an AI-core orb; ui-ux-pro-max rates light mode "not recommended" for
+this style, and one theme halves the visual QA. Text contrast stays ≥ 4.5:1 (fg-subtle 5.1:1 on surface).
+
 ## D-41 Animation stack: Motion + three.js, GSAP allowed as an owner exception (2026-12-02)
 **Decision:** The desktop UI uses Motion (MIT) for React transitions and three.js (MIT) for the animated AI-core orb.
 GSAP may be used where a choreographed timeline needs it, although its "Standard no-charge" license is not on the
