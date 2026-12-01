@@ -10,13 +10,30 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session (orchestrator) | P1.10 ✅ → next P1.7 desktop chat | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | paused 2026-12-02 (owner's quota): P1.7 WIP on branch `step/P1.7` | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P4.1b | session-6 | `e:/agentos-wt/P4.1b` (`step/P4.1b`) | 2026-12-02 |
+
+## Hand-off (next session starts here)
+
+1. **CI:** the first full run with the desktop jobs is for 8eb077b. Check `gh run list --branch build/desktop-v1` and
+   fix anything red first (likely suspects: Playwright on Linux CI, `pnpm install --frozen-lockfile` with the
+   `minimumReleaseAgeExclude` list).
+2. **P1.7 desktop chat (in progress, branch `step/P1.7`, commit "WIP P1.7"):** `packages/chat-ui` started with
+   `ApprovalCard`, `Markdown`, `ThreadSidebar` moved from `frontend/` (imports switched to `shared/ui` and
+   `api-client`) and the `shared/ui` class recipes. Still to do: package.json/tsconfig/eslint/vitest for chat-ui; a
+   pure `model.ts` (Message, `actionsOf`, `stripEmoji`, stream-event reducer taken from
+   `frontend/src/components/dashboard/ChatPanel.tsx`); a `useChatSession` hook (history, send/stream, decide with 409
+   reload, clear, upload); `ChatMessage`, `Typing`, `Composer` components; the desktop `features/chat` panel (threads
+   via TanStack Query, `t_<random>` ids) registered in `PANELS`; tests; SPEC-P1.7. Rebase `step/P1.7` on
+   `build/desktop-v1` and fast-forward when done.
+3. **Parallel:** P4.1b is claimed by session-6. If that chat is gone, release the claim and do it here.
+4. **After P1.7:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.4 PyInstaller
+   sidecar, P1.5 tray/hotkey, P1.9 installer. The P0.2 eval still waits for Groq quota.
 
 ## Ready to start now (deps met)
 
