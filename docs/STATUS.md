@@ -19,6 +19,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | P1.1 | main session | `e:/agentos-core` (`build/desktop-v1`) | 2026-12-02 |
 | P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 | P0.4 | session-3 | `e:/agentos-wt/P0.4` (`step/P0.4`) | 2026-12-02 |
+| P2.1 | session-4 | `e:/agentos-wt/P2.1` (`step/P2.1`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
