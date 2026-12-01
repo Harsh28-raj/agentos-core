@@ -8,6 +8,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [BACKEND.md](BACKEND.md) | Find which backend file does what (one line per file) and backend conventions |
 | [API.md](API.md) | Call or change an HTTP endpoint: paths, auth, request/response shapes, SSE events |
 | [AGENTS_AND_TOOLS.md](AGENTS_AND_TOOLS.md) | Change routing, prompts, a worker agent, or add a tool/agent |
+| [EXTENSIONS.md](EXTENSIONS.md) | Write or load an extension: `manifest.json` format, folder layout, discovery rules |
 | [HITL.md](HITL.md) | Touch anything about approvals: interrupt(), resume values, chat "yes/no" parsing |
 | [DATA_AND_STATE.md](DATA_AND_STATE.md) | Work with the database, checkpointer, thread keys, long-term memory, uploads |
 | [DESKTOP.md](DESKTOP.md) | Change the desktop app (`apps/desktop/`, Tauri 2 + React): commands, file map, conventions |

@@ -51,6 +51,14 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
 
+### `app/extensions/` — extension manifests and discovery (FINAL_PLAN §5, [EXTENSIONS.md](EXTENSIONS.md))
+May import only `app.platform`, `app.core.brand`, the standard library and pydantic (no `app.ai`, `app.db`, routers).
+
+| File | Responsibility |
+|---|---|
+| `manifest.py` | Pydantic v2 schema of `manifest.json` (`extra="forbid"`, frozen): `ExtensionManifest`, `Permission` (closed enum), `CoreRange.accepts()`, `RequiredSecret` (names only), `PythonServer` / `ExecutableServer`, `UiEntry`, `SemVer` (semver §11 ordering); derived `full_trust`. Imports nothing from the app |
+| `loader.py` | `discover(roots, core_version=, cache=)` → `DiscoveryResult(extensions, problems)`: folder = id, core range, referenced files exist inside the folder, duplicates (first root wins, built-ins first), one bad extension never hides the others. `default_roots(builtin_dir)`, `user_extensions_dir()` (via `app.platform`), `current_core_version()`, `ManifestCache` (by path + mtime + size). Pure: no processes, no network |
+
 ### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
 | File | Responsibility |
 |---|---|

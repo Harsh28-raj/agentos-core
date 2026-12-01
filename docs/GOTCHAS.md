@@ -63,6 +63,14 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **OpenJarvis `src-tauri/Cargo.toml` says `license = "MIT"` while the repo `LICENSE` is Apache-2.0.** Treat ported
   code as Apache-2.0: keep headers, list in `NOTICE`.
 
+## Extensions
+- **The package version is PEP 440 (`0.1.0.dev0`), not semver**, and there is no package metadata at all in a checkout
+  that was never `pip install`ed. Extension core ranges compare only the release part; an unknown core version skips
+  the check (otherwise every built-in fails in CI).
+- **Pydantic's `str(ValidationError)` includes the input values.** For untrusted files (manifests) report
+  `errors(include_input=False)` locations and messages only, or a pasted secret ends up in the logs.
+- **Symlink tests skip on Windows without Developer Mode** (`os.symlink` needs extra rights); CI's Linux/macOS run them.
+
 ## Frontend
 - **typescript-eslint 8.x requires `typescript <6.1`** and TS 7 has a native `tsc` with no JS compiler API. Keep
   `typescript@6` for eslint/tooling and run the typecheck with `typescript7` (`npm:typescript@7`), RULEBOOK §6.

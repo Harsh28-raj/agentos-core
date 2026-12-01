@@ -18,7 +18,6 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 |---|---|---|---|
 | P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
 | P0.4 | session-3 | `e:/agentos-wt/P0.4` (`step/P0.4`) | 2026-12-02 |
-| P2.1 | session-4 | `e:/agentos-wt/P2.1` (`step/P2.1`) | 2026-12-02 |
 | P4.1 | session-5 | `e:/agentos-wt/P4.1` (`step/P4.1`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
@@ -41,6 +40,7 @@ pushed: both touch `requirements.txt`).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P1.1 | (this commit) | `apps/desktop` Tauri 2.13 + React 19.3 + Vite 8.4 + Tailwind 4.3, pnpm workspace, TS 7 typecheck, CI jobs |
+| 2026-12-02 | P2.1 | (this commit) | Extension manifest schema + loader, docs/EXTENSIONS.md; 73 tests |
+| 2026-12-02 | P1.1 | eec64d8 | `apps/desktop` Tauri 2.13 + React 19.3 + Vite 8.4 + Tailwind 4.3, pnpm workspace, TS 7 typecheck, CI jobs |
 | 2026-12-02 | P0.3 | eaf72d7 | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |
 | 2026-12-02 | P0.1 | 2452a3b | RULEBOOK, STEPS, STATUS, GOTCHAS, specs chain, SPEC-000 |
