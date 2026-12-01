@@ -1,0 +1,248 @@
+"""`FileIndex`: the package's one entry point (roots, scan, rebuild, query). Everything external is injected."""
+from __future__ import annotations
+
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from . import db
+from .denylist import DEFAULT_DENYLIST, DenyList
+from .drives import normalize_root
+from .query import SearchResult, search, to_epoch
+from .scanner import Progress, ProgressTracker, RootScan, RootScanner, ScanDir
+from .writer import BatchWriter
+
+logger = logging.getLogger(__name__)
+
+
+class ScanBusy(RuntimeError):
+    """A scan, rebuild or root removal is already running on this index."""
+
+
+@dataclass(frozen=True)
+class Root:
+    id: int
+    path: str
+    added_at: float
+    last_scan_at: float | None
+    last_scan_seconds: float | None
+    last_scan_errors: int | None
+
+
+@dataclass(frozen=True)
+class ScanReport:
+    roots: tuple[RootScan, ...]
+    files_seen: int
+    dirs_scanned: int
+    dirs_skipped: int
+    errors: int
+    upserted: int
+    deleted: int
+    elapsed: float
+    cancelled: bool
+
+
+@dataclass(frozen=True)
+class IndexStats:
+    files: int
+    dirs: int
+    roots: int
+
+
+def _contains(outer: str, inner: str) -> bool:
+    outer, inner = os.path.normcase(outer), os.path.normcase(inner)
+    return inner == outer or inner.startswith(outer.rstrip(os.sep) + os.sep)
+
+
+class FileIndex:
+    """Filename + path index in its own SQLite file. Thread-safe: queries use one connection per calling thread;
+    scans, rebuilds and root removal are serialized (a second one raises `ScanBusy`)."""
+
+    def __init__(self, db_path: str | os.PathLike[str], *, deny: DenyList = DEFAULT_DENYLIST,
+                 clock: Callable[[], float] = time.time, scandir: ScanDir = os.scandir,
+                 batch_rows: int = 5000, flush_seconds: float = 1.0, max_workers: int = 8,
+                 query_cap: int = 500, query_budget: float = 0.04) -> None:
+        self._path = Path(db_path)
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        self._deny, self._clock, self._scandir = deny, clock, scandir
+        self._batch_rows, self._flush_seconds = batch_rows, flush_seconds
+        self._max_workers, self._query_cap = max(1, max_workers), query_cap
+        self._query_budget = query_budget
+        self._local = threading.local()
+        self._conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
+        self._scan_lock = threading.Lock()
+        conn = self._conn()
+        db.require_trigram(conn)
+        db.migrate(conn)
+
+    # connections -------------------------------------------------------------------------------------------------
+    def _open(self) -> sqlite3.Connection:
+        conn = db.connect(self._path)
+        with self._conns_lock:
+            self._conns.append(conn)
+        return conn
+
+    def _conn(self) -> sqlite3.Connection:
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = self._local.conn = self._open()
+        return conn
+
+    def close(self) -> None:
+        """`PRAGMA optimize`, then closes every connection this index opened. Call on app shutdown."""
+        with self._conns_lock:
+            conns, self._conns = self._conns, []
+        for i, conn in enumerate(conns):
+            try:
+                if i == 0:
+                    conn.execute("PRAGMA optimize")
+            except sqlite3.Error as e:
+                logger.warning(f"search.db PRAGMA optimize failed: {e}")
+            conn.close()
+        self._local = threading.local()
+
+    def __enter__(self) -> FileIndex:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    # roots -------------------------------------------------------------------------------------------------------
+    def add_root(self, path: str | os.PathLike[str]) -> Root:
+        """Registers a folder or drive to index (scan it with `scan()`). Raises ValueError if it is not an existing
+        directory or overlaps a registered root; returns the existing root if it is already registered."""
+        norm = normalize_root(os.fspath(path))
+        if not os.path.isdir(norm):
+            raise ValueError(f"not a directory: {norm}")
+        for root in self.roots():
+            if os.path.normcase(root.path) == os.path.normcase(norm):
+                return root
+            if _contains(root.path, norm) or _contains(norm, root.path):
+                raise ValueError(f"{norm} overlaps the indexed root {root.path}")
+        conn = self._conn()
+        conn.execute("INSERT INTO roots (path, added_at) VALUES (?, ?)", (norm, self._clock()))
+        return self._root(norm)
+
+    def roots(self) -> list[Root]:
+        rows = self._conn().execute(
+            "SELECT id, path, added_at, last_scan_at, last_scan_seconds, last_scan_errors FROM roots ORDER BY path")
+        return [Root(*row) for row in rows]
+
+    def _root(self, root: int | str) -> Root:
+        for r in self.roots():
+            if r.id == root or (isinstance(root, str) and os.path.normcase(r.path) == os.path.normcase(
+                    normalize_root(root))):
+                return r
+        raise ValueError(f"unknown search root: {root}")
+
+    def remove_root(self, root: int | str) -> None:
+        """Unregisters a root and deletes its rows. Raises ValueError for an unknown root, ScanBusy during a scan."""
+        target = self._root(root)
+        with self._exclusive():
+            conn = self._conn()
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute("DELETE FROM roots WHERE id = ?", (target.id,))  # cascades to files and dir_state
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+
+    # scanning ----------------------------------------------------------------------------------------------------
+    def _exclusive(self) -> _Exclusive:
+        return _Exclusive(self._scan_lock)
+
+    def scan(self, roots: Iterable[int | str] | None = None, *, full: bool = False,
+             progress: Callable[[Progress], None] | None = None, cancel: threading.Event | None = None,
+             progress_interval: float = 0.5) -> ScanReport:
+        """Indexes the given roots (default: all), one thread per root, blocking until done or cancelled.
+
+        Incremental by default (unchanged directories are not re-listed); `full=True` re-lists everything.
+        Run it off the event loop (`anyio.to_thread`). Raises ScanBusy if another scan is running."""
+        with self._exclusive():
+            targets = [self._root(r) for r in roots] if roots is not None else self.roots()
+            return self._scan(targets, full=full, progress=progress, cancel=cancel or threading.Event(),
+                              progress_interval=progress_interval)
+
+    def rebuild(self, *, progress: Callable[[Progress], None] | None = None, cancel: threading.Event | None = None,
+                progress_interval: float = 0.5) -> ScanReport:
+        """Drops every indexed row and scans all roots from scratch (after a deny-list change, or a corrupt index)."""
+        with self._exclusive():
+            db.wipe_files(self._conn())
+            return self._scan(self.roots(), full=True, progress=progress, cancel=cancel or threading.Event(),
+                              progress_interval=progress_interval)
+
+    def _scan(self, targets: Sequence[Root], *, full: bool, progress: Callable[[Progress], None] | None,
+              cancel: threading.Event, progress_interval: float) -> ScanReport:
+        tracker = ProgressTracker(progress, progress_interval)
+        abort = threading.Event()
+        writer = BatchWriter(lambda: db.connect(self._path), sep=os.sep, batch_rows=self._batch_rows, flush_seconds=self._flush_seconds)
+        writer.start()
+        results: list[RootScan] = []
+        try:
+            if targets:
+                with ThreadPoolExecutor(max_workers=min(len(targets), self._max_workers),
+                                        thread_name_prefix="search-scan") as pool:
+                    futures = [pool.submit(self._scan_root, root, writer, tracker, full,
+                                           lambda: cancel.is_set() or abort.is_set()) for root in targets]
+                    try:
+                        results = [f.result() for f in futures]
+                    except BaseException:
+                        abort.set()
+                        raise
+        finally:
+            writer.close()
+        final = tracker.finish()
+        return ScanReport(
+            roots=tuple(results), files_seen=final.files_seen, dirs_scanned=final.dirs_scanned,
+            dirs_skipped=final.dirs_skipped, errors=final.errors, upserted=writer.stats.upserted,
+            deleted=writer.stats.deleted, elapsed=final.elapsed, cancelled=any(r.cancelled for r in results))
+
+    def _scan_root(self, root: Root, writer: BatchWriter, tracker: ProgressTracker, full: bool,
+                   should_stop: Callable[[], bool]) -> RootScan:
+        reader = db.connect(self._path)
+        try:
+            return RootScanner(root_id=root.id, root_path=root.path, reader=reader, send=writer.put,
+                               deny=self._deny, scandir=self._scandir, clock=self._clock, full=full,
+                               should_stop=should_stop, tracker=tracker).run()
+        finally:
+            reader.close()
+
+    # reading -----------------------------------------------------------------------------------------------------
+    def query(self, text: str, limit: int = 10, ext: str | Iterable[str] | None = None,
+              modified_after: datetime | float | None = None, root: int | str | None = None) -> list[SearchResult]:
+        """Ranked paths whose name or path contains every word of `text` (case-insensitive). 1-2 character queries
+        match name prefixes. `ext`: "pdf" or ["pdf", "docx"]; `modified_after`: datetime or epoch seconds."""
+        exts = [ext] if isinstance(ext, str) else ext
+        root_id = self._root(root).id if root is not None else None
+        return search(self._conn(), text, limit=limit, ext=exts, modified_after=to_epoch(modified_after),
+                      root_id=root_id, cap=self._query_cap, budget=self._query_budget)
+
+    def stats(self) -> IndexStats:
+        conn = self._conn()
+        files, dirs = conn.execute(
+            "SELECT COALESCE(SUM(is_dir = 0), 0), COALESCE(SUM(is_dir = 1), 0) FROM files").fetchone()
+        (roots,) = conn.execute("SELECT COUNT(*) FROM roots").fetchone()
+        return IndexStats(files=files, dirs=dirs, roots=roots)
+
+
+class _Exclusive:
+    """Non-blocking hold of the scan lock: a second scan fails fast instead of queueing behind a long one."""
+
+    def __init__(self, lock: threading.Lock) -> None:
+        self._lock = lock
+
+    def __enter__(self) -> None:
+        if not self._lock.acquire(blocking=False):
+            raise ScanBusy("the search index is already being updated")
+
+    def __exit__(self, *_exc: object) -> None:
+        self._lock.release()

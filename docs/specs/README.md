@@ -18,6 +18,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
 | [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |
 | [SPEC-P2.2-mcp-runner.md](SPEC-P2.2-mcp-runner.md) | P2.2 | done |
+| [SPEC-P4.1-filename-index.md](SPEC-P4.1-filename-index.md) | P4.1 | done |
 
 ## Template
 

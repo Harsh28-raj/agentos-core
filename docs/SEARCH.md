@@ -1,0 +1,94 @@
+# File search
+
+FINAL_PLAN §6.3. Built so far: **P4.1, the filename + path index core** (`backend/app/search/`). Not yet wired into the
+app: the scheduled rescan and live updates come in P4.1b, contents/embeddings in P4.2–P4.3, the extension and UI in
+P4.5. Spec: [specs/SPEC-P4.1-filename-index.md](specs/SPEC-P4.1-filename-index.md).
+
+## What it does
+Indexes the **name and path** of every file and folder under the roots it is given (by default every fixed drive)
+into its own SQLite file, `data/search.db` (SPEC-000). It finds files by any part of their name (substrings of 3+
+characters via an FTS5 trigram index, 1–2 characters by name prefix) or by folder names on their path, in a few
+milliseconds, and stays current with cheap incremental rescans. Never reads file contents. Never stores secrets
+(`.env`, keys, credentials, password-manager exports) and never walks system/noise folders (deny-list below).
+
+## Package layout (self-contained, D-33: standard library only)
+| File | Role |
+|---|---|
+| `index.py` | `FileIndex`: the one entry point (roots, scan, rebuild, query, stats, close) |
+| `db.py` | connection + SPEC-000 pragmas, schema v1, migrations, trigram check |
+| `scanner.py` | one root's iterative `os.scandir` walk, incremental diff, progress |
+| `writer.py` | the single batched writer thread |
+| `query.py` | tiered ranking, time budget, highlights/snippets |
+| `denylist.py` | what is never stored or walked (`DEFAULT_DENYLIST`, `extended()`) |
+| `drives.py` | `discover_roots()` (injectable OS listing) |
+
+## API
+```python
+from app.search import FileIndex, discover_roots
+
+index = FileIndex(data_dir / "search.db")         # creates/migrates; raises SearchUnavailable without FTS5 trigram
+for drive in discover_roots():                     # Windows: fixed drives (C:\, D:\); elsewhere: /
+    index.add_root(drive)                          # ValueError if missing or overlapping a root
+report = index.scan(progress=on_progress, cancel=stop_event)   # blocking: run in a thread
+index.scan()                                       # incremental: only changed folders are re-listed
+index.scan(full=True)                              # re-list everything (in-place edits' size/mtime)
+index.rebuild()                                    # wipe rows, full scan (after a deny-list change)
+index.query("invoice 2024", limit=10, ext="pdf", modified_after=datetime(2024, 1, 1), root="D:\\")
+index.remove_root("D:\\"); index.stats(); index.close()       # close() runs PRAGMA optimize
+```
+`SearchResult`: `path`, `name`, `ext`, `size`, `modified` (epoch s), `is_dir`, `root_id`, `tier`, `score`,
+`highlights` (spans of `path`), `snippet` (path shortened around the match, matches in `[ ]`). `Progress`:
+`files_seen`, `dirs_scanned`, `dirs_skipped`, `errors`, `elapsed`, `rate`, `done`. A second scan, rebuild or root
+removal while one runs raises `ScanBusy`.
+
+## Ranking
+Every word (split on spaces and `/` `\`) must appear, case-insensitively. Tiers, best first:
+0 exact name · 1 name starts with the query · 2 name contains every word (FTS5 trigram) · 3 path contains every word
+(through folders whose name matches). Within a tier: shorter name (0–1) or bm25 (2–3), then most recently modified.
+Each tier is bounded (capped candidates, bm25 only on those) and tiers 1–3 share a 40 ms budget, after which the rows
+already found are returned (newest first), so a very broad query on a huge index stays instant but may be partial.
+
+## Storage (`search.db`)
+`roots`, `files` (path, `parent_id`, name, ext, size, mtime_ns, is_dir, root), `dir_state` (folder mtime at its last
+full listing), `files_fts` (FTS5 trigram on names, external content), `schema_version`. WAL, one writer thread, commits
+every 5,000 rows or 1 s, so queries see results while the first scan runs.
+
+## Incremental rescans
+A folder's mtime changes when something is created, deleted or renamed directly in it. Unchanged folders (and not
+"racy", i.e. modified ≥ 2 s before they were listed) are not re-listed; their subfolders are still visited. Vanished
+entries are deleted (folders with their subtree). Edits that keep a folder's entries (a file's new size/mtime) are
+picked up by `full=True`, and live by watchdog in P4.1b.
+
+## Deny-list
+Never stored: `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `credentials.json`, `token.json`, `.netrc`,
+`.pgpass`, `.git-credentials`, SSH private keys, `*.kdbx`/`*.kdb`/`*.1pux`/`*.1pif`, `bitwarden_export*`,
+`lastpass_export*`, `*password*.csv`, `logins.csv`, page/hibernation files. Never walked: `.git`, `node_modules`,
+`__pycache__` and tool caches, `$Recycle.Bin`, `System Volume Information`, `.ssh`, `.gnupg`, `Windows\WinSxS` and
+other servicing folders, `AppData\Local\Temp`, browser caches, `Library/Caches`, `/proc`, `/sys`, `/dev`, `/run`,
+`/System/Volumes`. Symlinks and junctions are indexed but never followed. Add more with
+`DEFAULT_DENYLIST.extended(dir_names=…, dir_paths=…, file_names=…, file_patterns=…)`.
+
+## Numbers (`python scripts/bench_search_index.py`, Windows 11, Python 3.14, SQLite 3.50)
+Windows 11, Python 3.14, SQLite 3.50, a laptop shared with other build sessions (timings are noisy). Script:
+`backend/scripts/bench_search_index.py`.
+
+| What | Result |
+|---|---|
+| Size, 1M synthetic rows (mean path 140 chars, name 17) | 484 MB = 488 B/row (was 1,156 B/row with path trigrams + `parent` text) |
+| Writer throughput (FTS kept by triggers, 5,000-row commits) | 11,926 rows/s at 200k rows, 6,436 rows/s at 1M (random path order; a scan inserts in walk order) |
+| Scan, on-disk tree of 50,000 files / 2,480 folders | 5,829 entries/s first scan; unchanged rescan 1.0 s, 2,481 folders skipped, 0 rows written |
+| Scan, 10,000 files / 493 folders | 13,031 entries/s; unchanged rescan 74 ms |
+| Query, small real folder (`backend/app`) | p95 2 ms |
+| Query, 200k worst-case rows, before the budget | p50 19 ms, p95 111 ms (ext filter p95 222 ms: planner used the ext index → unary `+` fix) |
+| Query, **1M worst-case rows** (names from ~40 syllables: every trigram is common), 40 ms budget | p50 42.5 ms, p95 55.4 ms, p99 59 ms, max 155 ms; rare words p95 9 ms, short prefixes p95 10 ms. Most broad queries hit the budget and return partial (newest-first) results; unbounded, tier 2 p95 is 0.4–1.8 s on this data |
+| Query, 1M realistic rows (names from Python stdlib words, Zipf) and a real drive (E:\) | **pending: follow-up commit** |
+
+Budget status: the 50 ms p95 target holds on real folders and selective queries; on the 1M worst case the 40 ms
+budget bounds latency at p95 55 ms with partial results. Next levers if the realistic 1M run misses it: a 30 ms
+budget, a smaller `query_cap`, finer progress-handler checks, trigram-frequency stats to query the rarest trigrams.
+
+## Wiring later
+- **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live
+  changes through the same writer ops. Create one `FileIndex` per process and `close()` it in the lifespan.
+- **P4.5:** the search extension owns `FileIndex(platform.data_dir() / "search.db")`, adds roots from settings (P1.6:
+  "search folders"), runs `query()` in a thread per keystroke (debounced), and reports `Progress` to the UI.

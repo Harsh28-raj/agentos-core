@@ -53,6 +53,20 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Desktop mode ignores `backend/.env`** (D-26). Settings come from env → `config.toml` → defaults; secrets only
   from the keychain.
 
+## Search (filename index)
+- **NTFS `DirEntry.stat()` mtimes of folders are stale**: the copy in the parent's listing is updated lazily, so an
+  unchanged folder looked changed on every rescan (485/494 re-listed). Read a folder's mtime with `os.stat(folder)`.
+- **FTS5 `ORDER BY bm25()` ranks every match**: ~300 ms per 200k matches for a broad word. Rank only capped rows
+  (`ORDER BY rowid DESC LIMIT n`, then sort), and never combine `MATCH` with `rowid IN (…)` (53 s in a test).
+- **Phrase queries need `detail=full`** with the trigram tokenizer (`detail=column/none` → "phrase queries are not
+  supported"), and 1–2 character words match nothing: fall back to a name prefix.
+- **Trigram on full paths is huge**: every file repeats its folders' path (+375 B/row). Index names; answer "path
+  contains" through matching folders.
+- **`LIKE … ESCAPE` disables the LIKE index optimisation**; use a range on a NOCASE column (`name >= q AND name < q ||
+  char(0x10FFFF)`) for prefixes.
+- **The planner drove an exact-name lookup with the ext index** when an ext filter was present (0.4 → 60 ms). Write
+  post-filters with a unary `+` (`+f.ext IN (…)`).
+
 ## Desktop shell (Tauri / Rust / packaging)
 - **A child's stdout can hit EOF a moment before Windows reports its exit status.** Wait briefly on `child.wait()`
   before writing the failure reason, or it says "closed its output" instead of "exited (code 3)".

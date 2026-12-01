@@ -60,7 +60,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P4.1 | Filename index core, all drives: self-contained package, own `search.db`, FTS5 trigram, parallel scan (one worker per drive/root, batched inserts), incremental rescan by mtime, deny-list, query API. No new deps (starts early) | P0.3 | `backend/app/search/`, `backend/tests/test_search_index.py`, `docs/SEARCH.md` | ∥ | | 🔵 |
+| P4.1 | Filename index core, all drives: self-contained package, own `search.db`, FTS5 trigram, parallel scan (one worker per drive/root, batched inserts), incremental rescan by mtime, deny-list, query API. No new deps (starts early) | P0.3 | `backend/app/search/`, `backend/tests/test_search_index.py`, `docs/SEARCH.md` | ∥ | | ✅ |
 | P4.1b | Live updates (`watchdog`) + scheduled rescan job | P4.1, P1.8 | `backend/app/search/watch.py`, scheduler job | | | ⬜ |
 | P4.2 | Content extraction + chunking for chosen folders (PDF, DOCX, PPTX, XLSX, TXT, MD, code) in worker processes, content-hash cache | P4.1 | `backend/search/extract/` | | | ⬜ |
 | P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ⬜ |

@@ -117,6 +117,21 @@ Imports only itself, the standard library, SQLAlchemy, anyio and psutil (`tests/
 | `store.py` | `CollectorStore(engine)`: writes serialised by one lock in a thread (`insert_system_samples`, `insert_process_snapshots`, `purge_older_than` in batches of 5,000, `optimize`); blocking reads `latest_system_sample`, `system_samples_between`, `latest_process_snapshot`, `process_snapshots_between` (half-open, oldest first) |
 | `jobs.py` | `CollectorOptions`, `CollectJob`, `RetentionJob`, `CollectorsRuntime.open(engine, *, system, processes, options)`: jobs `system.sample` (30 s), `system.processes` (5 min), `collectors.retention` (daily, 30 days); `aclose()` flushes |
 
+### `app/search/` — filename + path index of whole drives: a self-contained package (FINAL_PLAN §6.3, D-33, SPEC-P4.1)
+Imports only itself and the standard library (`tests/test_package_boundaries.py`); the host injects the `search.db`
+path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b scheduler job + watchdog, P4.5 UI). Details:
+[SEARCH.md](SEARCH.md).
+
+| File | Responsibility |
+|---|---|
+| `index.py` | `FileIndex(db_path, *, deny, clock, scandir, batch_rows, flush_seconds, max_workers, query_cap, query_budget)`: roots CRUD (`add_root` / `roots` / `remove_root`), `scan(roots, full, progress, cancel)` (one thread per root, blocking), `rebuild()`, `query()`, `stats()`, `close()` (`PRAGMA optimize`). One scan at a time (`ScanBusy`) |
+| `db.py` | `connect()` with the SPEC-000 pragmas (copied), `require_trigram()`, schema v1 (`roots`, `files`, `dir_state`, FTS5 trigram `files_fts` on names, external content + triggers), `migrate()` with a numbered migration hook, `wipe_files()` |
+| `scanner.py` | `RootScanner`: iterative `os.scandir` walk, incremental by directory mtime (racy-safe), deny-list, no symlink/junction following + inode loop guard, errors counted not raised, cancellable; `ProgressTracker` / `Progress` |
+| `writer.py` | `BatchWriter`: the single writer thread; bounded queue of ordered ops (upsert, delete path/subtree, dir/root done), commits every N rows or T seconds, failure surfaces in the producers |
+| `query.py` | `search()`: tiers exact name → name prefix → name contains (FTS) → path contains (matching folders' subtrees), bm25 on capped rows only, recency tiebreak, time budget; `SearchResult` with highlights + snippet |
+| `denylist.py` | `DenyList` (names, path globs, file patterns; `extended()`), `DEFAULT_DENYLIST`: FINAL_PLAN §6.3 secrets + system/noise folders |
+| `drives.py` | `discover_roots(list_drives=None)` (Windows fixed drives via `os.listdrives`/`GetLogicalDrives`, else `/`), `normalize_root()` |
+
 ### `app/routers/`
 | File | Endpoints (all under `/api/v1`) |
 |---|---|

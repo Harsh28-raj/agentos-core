@@ -16,11 +16,10 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P4.1 | session-5 | `e:/agentos-wt/P4.1` (`step/P4.1`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
-P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non-LLM dependency refresh (P1.8 pushed:
+P4.1b search live updates (P4.1 pushed) · P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non-LLM dependency refresh (P1.8 pushed:
 `requirements.txt` is free).
 
 ## Blocked
@@ -40,6 +39,7 @@ P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-02 | P4.1 | (this commit) | `app/search` filename index: own `search.db`, FTS5 trigram on names, thread per root + one batched writer, incremental rescan (unchanged 2,481-folder tree: 1.0 s, 0 writes), deny-list, tiered ranking with a 40 ms budget; 488 B/row; 1M worst-case p95 55 ms (budget-bounded), realistic 1M + real-drive numbers to follow. P4.1b unblocked |
 | 2026-12-02 | P1.6b | (this commit) | Desktop settings panel + first-run wizard + gate; native folder picker (tauri-plugin-dialog 2.9.0); 18 UI tests |
 | 2026-12-02 | P2.2 | 244e12f | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
 | 2026-12-02 | P1.6a | 3f55fd2 | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
