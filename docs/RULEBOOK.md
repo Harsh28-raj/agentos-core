@@ -117,9 +117,16 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
   pushing.
 - **One step (or sub-step) = one commit**, pushed right after local checks are green. Message:
   `P1.3: sidecar lifecycle - start, health wait, process-tree kill` + body (what, why, numbers) + attribution line.
-- **Checks before every commit:** backend `cd backend && ruff check . && pytest`; shared/frontend
-  `npm run check`; desktop `cd apps/desktop && npm run check` (+ `cargo clippy` / `cargo test` in `src-tauri`
-  once Rust changes). Never push red.
+- **Checks before every commit: test what changed, not everything** (user rule, 2026-12-02):
+  - Lint/typecheck always run on the touched project (`python -m ruff check .`; `pnpm --filter desktop lint` +
+    `typecheck`; `cargo clippy` when Rust changed). They are fast.
+  - Tests: only the test files for the changed code: `python -m pytest tests/test_<area>.py …`;
+    `pnpm --filter desktop exec vitest related --run <changed files>`; `cargo test` only when Rust changed.
+  - **Full suite only when required:** changes to shared core (`app/core/config.py`, `deps.py`, `app/db/`,
+    `routers/chat.py`, agents/graph, `app/main.py` lifespan), dependency upgrades, migrations, and before the branch
+    is merged into `main`. CI runs everything on every push anyway.
+  - **UI end-to-end flows use Playwright** (when a step adds a user flow that unit tests can't cover).
+  - Never push red.
 - **Parallel sessions** (each in its own worktree, never two sessions in one folder):
   ```
   git fetch origin
@@ -138,7 +145,8 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
 ## 8. Definition of done (per step)
 
 - [ ] Spec committed; acceptance criteria all met and each covered by a test
-- [ ] Lint + tests green on this machine (Windows); nothing OS-specific outside `platform/` (guard test passes)
+- [ ] Lint + typecheck green; the tests for the changed code green (full suite when §7 requires it); nothing
+      OS-specific outside `platform/`
 - [ ] CLAUDE.md rules hold (identity from `get_current_user`, approvals via `interrupt()`, no deleted messages)
 - [ ] Docs synced; new env vars in `config.py` + `.env.example` + CONFIGURATION.md
 - [ ] STEPS.md status ✅ with commit hash, STATUS.md updated, new gotchas added to GOTCHAS.md

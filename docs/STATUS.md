@@ -18,10 +18,11 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 |---|---|---|---|
 | P1.1 | main session | `e:/agentos-core` (`build/desktop-v1`) | 2026-12-02 |
 | P1.8 | session-2 | `e:/agentos-wt/P1.8` (`step/P1.8`) | 2026-12-02 |
+| P0.4 | session-3 | `e:/agentos-wt/P0.4` (`step/P0.4`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
-P0.4 NOTICE + REFERENCES · P0.6 non-LLM dependency refresh (wait until P1.8 is pushed: both touch
+P0.6 non-LLM dependency refresh (wait until P1.8 is pushed: both touch
 `requirements.txt`). P1.1 unlocks P1.2 / P1.3.
 
 ## Blocked

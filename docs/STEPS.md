@@ -14,7 +14,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P0.1 | Workflow docs: RULEBOOK, STEPS, STATUS, GOTCHAS, spec chain + SPEC-000 architecture | — | `docs/` | — | | ✅ |
 | P0.2 | Finish the `create_agent` "after" eval (39/45 left, pinned `qwen/qwen3.8-27b`, no fallback); record result | — | `backend/evals/results/` | ∥ (Groq quota) | | ⏸ quota |
 | P0.3 | SQLite tuning for the app DB: WAL, `busy_timeout`, `synchronous=NORMAL`, `foreign_keys`; checkpoint DB same pragmas; `PRAGMA optimize` on shutdown; before/after timing | — | `backend/app/db/postgres.py`, `backend/app/ai/checkpointer.py`, tests | ∥ | | ✅ |
-| P0.4 | `NOTICE` + `docs/REFERENCES.md` (OpenJarvis modules to port, licenses verified) | — | `NOTICE`, `docs/REFERENCES.md` | ∥ | | ⬜ |
+| P0.4 | `NOTICE` + `docs/REFERENCES.md` (OpenJarvis modules to port, licenses verified) | — | `NOTICE`, `docs/REFERENCES.md` | ∥ | | 🔵 |
 | P0.5 | Wire `app/providers` into the agents (`llm.py` → `ResilientChat`; provider order in config; session-only demo key D-30) + eval | P0.2 | `backend/app/ai/llm.py`, `backend/app/providers/`, config | | | ⬜ |
 | P0.6 | Refresh non-LLM backend deps to latest stable (FastAPI, SQLAlchemy, Alembic, pydantic, uvicorn, …) + frontend deps; full tests | — | `backend/requirements*.txt`, `frontend/package*.json` | ∥ | | ⬜ |
 | P0.7 | Refresh the LangChain/LangGraph stack to latest; pinned before/after eval must not regress | P0.2, P0.5 | `backend/requirements.txt`, agent code fixes | | | ⬜ |
