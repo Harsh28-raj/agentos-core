@@ -10,7 +10,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Session | Step | Branch / worktree | Started |
 |---|---|---|---|
-| main session (orchestrator) | P1.2 ✅ → next P1.6 settings + first-run wizard | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
+| main session (orchestrator) | P1.6 a ✅ (backend) → b (desktop settings + wizard), then P1.10 visual identity | `build/desktop-v1` in `e:\agentos-core` | 2026-12-02 |
 
 ## Claims (parallel sessions write a row here, commit + push, before starting)
 
@@ -41,7 +41,8 @@ P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P1.2 | (this commit) | `packages/api-client` (8 tests) + desktop `ApiProvider`/`useApi`; frontend switch split out as P1.2b |
+| 2026-12-02 | P1.6a | (this commit) | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
+| 2026-12-02 | P1.2 | 8a53a0d | `packages/api-client` (8 tests) + desktop `ApiProvider`/`useApi`; frontend switch split out as P1.2b |
 | 2026-12-02 | P1.3 | 2963e7e | Sidecar supervisor: handshake + /health, back-off restarts, Job Object; shell kill → backend gone < 1 s |
 | 2026-12-02 | P1.8 | 31b1952 | Core scheduler + collectors (`collectors.db`): system every 30 s, top processes every 5 min (D-40), 30-day retention; `SCHEDULER_ENABLED` (desktop on, server off); psutil 7.2.2 |
 | 2026-12-02 | P0.4 | e9814f3 | NOTICE + REFERENCES.md: OpenJarvis reuse map by step, 40+ deps license-verified; red flags: PyMuPDF AGPL, libjob LGPL, keyring v4 API |

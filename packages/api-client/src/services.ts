@@ -4,9 +4,13 @@ import type {
   ApprovalAction,
   ChatReply,
   HistoryResponse,
+  KeyResult,
   LoginResponse,
   LogEntry,
   Metrics,
+  Provider,
+  SettingsView,
+  SettingValues,
   StreamEvent,
   SystemStatus,
   ThreadSummary,
@@ -80,5 +84,17 @@ export function createIntegrationsService(http: Http) {
     googleComplete: (code: string, state: string) =>
       http.post<{ connected: boolean }>('/integrations/google/complete', { code, state }),
     googleDisconnect: () => http.delete<{ connected: boolean }>('/integrations/google'),
+  }
+}
+
+/** Desktop-only settings (SPEC-P1.6). `null` resets a setting to its default. */
+export function createSettingsService(http: Http) {
+  return {
+    get: () => http.get<SettingsView>('/settings'),
+    update: (values: { [K in keyof SettingValues]?: SettingValues[K] | null }) =>
+      http.patch<SettingsView>('/settings', { values }),
+    completeFirstRun: () => http.post<SettingsView>('/settings/first-run'),
+    setKey: (provider: Provider, value: string) => http.put<KeyResult>(`/settings/keys/${provider}`, { value }),
+    deleteKey: (provider: Provider) => http.delete<KeyResult>(`/settings/keys/${provider}`),
   }
 }

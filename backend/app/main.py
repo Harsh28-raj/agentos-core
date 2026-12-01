@@ -14,6 +14,7 @@ from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
+from app.routers.settings import router as settings_router
 from app.routers.system import router as system_router
 from app.routers.upload import router as upload_router
 from app.routers.usage import router as usage_router
@@ -90,6 +91,7 @@ app.include_router(logs_router)
 app.include_router(integrations_router)
 app.include_router(system_router)
 app.include_router(usage_router)
+app.include_router(settings_router)
 
 
 @app.get("/health")

@@ -15,6 +15,7 @@ export interface Http {
   get<T>(endpoint: string): Promise<T>
   post<T>(endpoint: string, body?: unknown): Promise<T>
   patch<T>(endpoint: string, body?: unknown): Promise<T>
+  put<T>(endpoint: string, body?: unknown): Promise<T>
   delete<T>(endpoint: string): Promise<T>
   /** A raw authenticated request (streaming); 401 handling and errors are still applied. */
   send(method: string, endpoint: string, body?: unknown): Promise<Response>
@@ -57,6 +58,7 @@ export function createHttp(config: ClientConfig): Http {
     get: (endpoint) => json('GET', endpoint),
     post: (endpoint, body) => json('POST', endpoint, body ?? {}),
     patch: (endpoint, body) => json('PATCH', endpoint, body ?? {}),
+    put: (endpoint, body) => json('PUT', endpoint, body ?? {}),
     delete: (endpoint) => json('DELETE', endpoint),
     send,
   }

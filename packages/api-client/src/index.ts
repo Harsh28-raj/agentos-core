@@ -1,7 +1,13 @@
 /** Typed client for the backend API, shared by the web frontend and the desktop app (SPEC-P1.2).
  *  Host apps inject the base URL, token and 401 handling; nothing here reads globals or storage. */
 import { type ClientConfig, createHttp } from './http'
-import { createAuthService, createChatService, createIntegrationsService, createSystemService } from './services'
+import {
+  createAuthService,
+  createChatService,
+  createIntegrationsService,
+  createSettingsService,
+  createSystemService,
+} from './services'
 
 export { ApiError, errorMessage } from './errors'
 export type { ClientConfig, Http } from './http'
@@ -17,6 +23,7 @@ export function createApiClient(config: ClientConfig) {
     chat: createChatService(http),
     system: createSystemService(http),
     integrations: createIntegrationsService(http),
+    settings: createSettingsService(http),
   }
 }
 

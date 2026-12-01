@@ -19,6 +19,7 @@ from collections.abc import MutableMapping
 from pathlib import Path
 
 from app.core import brand
+from app.core.settings_store import APP_TABLE
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,8 @@ def toml_defaults(path: Path) -> tuple[dict[str, str], list[str]]:
     values, ignored = {}, []
     for key, value in data.items():
         name = key.upper()
+        if key == APP_TABLE and isinstance(value, dict):
+            continue  # app settings (search folders, first run), read by settings_store, not environment variables
         if isinstance(value, dict | list):
             ignored.append(name)
         elif any(word in name for word in _SECRET_WORDS):

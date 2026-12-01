@@ -96,3 +96,17 @@ describe('readSse', () => {
     expect(seen).toEqual([{ a: 1 }, { b: 2 }])
   })
 })
+
+describe('settings service', () => {
+  it('patches values (null resets) and puts keys without echoing them', async () => {
+    const view = { values: {}, effective: {}, keys: {}, first_run_complete: false, restart_required: true }
+    const { calls, fetchImpl } = fakeFetch([json(200, view), json(200, { provider: 'groq', status: 'set', restart_required: true })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => 't', fetch: fetchImpl })
+    await client.settings.update({ groq_model: 'x', search_folders: null })
+    await expect(client.settings.setKey('groq', 'secret')).resolves.toMatchObject({ status: 'set' })
+    expect(calls[0]?.init?.method).toBe('PATCH')
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ values: { groq_model: 'x', search_folders: null } })
+    expect(calls[1]?.url).toBe('http://h/settings/keys/groq')
+    expect(calls[1]?.init?.method).toBe('PUT')
+  })
+})

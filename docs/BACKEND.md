@@ -19,6 +19,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
+| `settings_store.py` | Desktop settings (SPEC-P1.6): `SETTINGS` registry (one entry per setting: parser, env name or `[app]` table), `values` / `effective` / `update` (validated, atomic write, unknown keys kept, `restart_required`), `first_run_complete`, minimal `toml_dumps` (refuses secret-looking keys), keychain `key_status` / `set_key` / `delete_key` via an injected platform |
 | `sidecar.py` | Desktop shell sidecar (SPEC-P1.3): `handshake_line(port, token)` (the one stdout JSON line the shell waits for) and `watch_parent(stream, request_shutdown)` (stdin EOF → graceful uvicorn shutdown, hard exit after 5 s) |
 | `desktop.py` | Desktop mode (`AGENTOS_MODE=desktop`): `apply()` (config.toml defaults, SQLite default, keychain secrets → environment; called by `config.py`), `local_token()`, `token_matches()`, `host_allowed()`, `PROVIDERS` for `agentos keys` |
 | `hitl.py` | `classify_approval(text)` (chat reply → CONFIRM/REJECT/None) and `resolve_approval(resume_value)` (used inside tools) |
@@ -120,6 +121,7 @@ Imports only itself, the standard library, SQLAlchemy, anyio and psutil (`tests/
 | `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent) |
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
+| `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |
 | `usage.py` | `GET /api/v1/usage/summary` (usage report) and `GET /api/v1/usage/waste` (waste insights) for the caller, run in a thread on the sync session |
 | `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
 

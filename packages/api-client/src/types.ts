@@ -171,3 +171,32 @@ export interface LoginResponse {
   token_type: string
   user: User
 }
+
+/** Desktop settings (SPEC-P1.6). `values` = set in config.toml, `effective` = in use now. */
+export type KeyStatus = 'set' | 'not_set' | 'unavailable'
+export type Provider = 'groq' | 'tavily' | 'openai' | 'anthropic'
+
+export interface SettingValues {
+  groq_model: string
+  default_timezone: string
+  usage_budget_weekly_usd: number
+  usage_budget_monthly_usd: number
+  scheduler_enabled: boolean
+  search_folders: string[]
+}
+
+export interface SettingsView {
+  values: Partial<SettingValues>
+  effective: SettingValues
+  keys: Record<Provider, KeyStatus>
+  first_run_complete: boolean
+  data_dir: string
+  config_file: string
+  restart_required: boolean
+}
+
+export interface KeyResult {
+  provider: Provider
+  status: KeyStatus
+  restart_required: boolean
+}

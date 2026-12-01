@@ -14,6 +14,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P1.1-desktop-scaffold.md](SPEC-P1.1-desktop-scaffold.md) | P1.1 | done |
 | [SPEC-P1.2-shared-client.md](SPEC-P1.2-shared-client.md) | P1.2 / P1.2b | a done, b todo |
 | [SPEC-P1.3-sidecar.md](SPEC-P1.3-sidecar.md) | P1.3 | done |
+| [SPEC-P1.6-settings.md](SPEC-P1.6-settings.md) | P1.6 | a done, b in progress |
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
 | [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |
 

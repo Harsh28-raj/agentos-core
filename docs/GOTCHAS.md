@@ -103,6 +103,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
 
 ## Windows dev machine
+- **A shell heredoc with an unmatched apostrophe ("system's", "can't") fails to parse in the Bash tool**, even
+  with a quoted `<<'EOF'`, and nothing is written. Write such files with the Write tool.
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
 - **A dependency that has no wheel / breaks on Python 3.14 → use Python 3.11** (`py -3.11`, installed; RULEBOOK §6).

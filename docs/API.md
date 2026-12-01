@@ -132,6 +132,20 @@ Legacy alias: `GET /api/logs/{thread_id}` (no `/v1`).
 | POST | `/integrations/google/complete` | `{code, state}` with the user's JWT. Stores the encrypted token only if the JWT user is the user in `state` (`403` otherwise, `400` expired/failed) → `{connected: true}` |
 | DELETE | `/integrations/google` | Removes the stored token |
 
+## Settings (desktop mode only) — `/settings`
+Desktop mode only (404 in server mode); local token required. SPEC-P1.6.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/settings` | — | `{values, effective, keys, first_run_complete, data_dir, config_file, restart_required}`: `values` = set in `config.toml`, `effective` = in use now, `keys` = `{groq, tavily, openai, anthropic}: set \| not_set \| unavailable` (never values) |
+| PATCH | `/settings` | `{values: {key: value \| null}}` (`null` resets) | same view; `restart_required: true` when an env-mapped setting changed. 422 `"<key>: <reason>"` for a bad value or unknown key |
+| POST | `/settings/first-run` | — | same view with `first_run_complete: true` |
+| PUT | `/settings/keys/{provider}` | `{value}` (1–512 chars) | `{provider, status, restart_required: true}`; stored in the OS keychain, never returned or logged. 404 unknown provider, 503 no keychain |
+| DELETE | `/settings/keys/{provider}` | — | same shape |
+
+Settings: `groq_model`, `default_timezone`, `usage_budget_weekly_usd`, `usage_budget_monthly_usd`, `scheduler_enabled`
+(restart needed), `search_folders` (existing absolute folders; no restart).
+
 ## Health
 `GET /` → `{"status": "AgentOS Backend is running smoothly! 🚀"}` (no `/api/v1` prefix, no auth).
 `GET /health` → `{"status": "ok"}`: liveness for the desktop shell (SPEC-P1.3). No prefix, no auth, no data; the
