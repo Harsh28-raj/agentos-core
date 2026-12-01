@@ -1,0 +1,40 @@
+AgentOS Core
+Copyright (c) 2026 Harsh Raj
+
+This product is licensed under the MIT License (see LICENSE).
+
+"AgentOS" is a working name; the product name is defined in one place
+(backend/app/core/brand.py, src/brand.ts) and may change before release.
+
+This NOTICE file follows the Apache License 2.0, section 4(d) convention. It
+lists third-party code that is copied or adapted into this repository (not
+ordinary dependencies installed from a package registry; those keep their own
+license files and are tracked in docs/REFERENCES.md).
+
+Rule: every file that contains ported third-party code must be listed below in
+the same commit that adds it, with its source path and commit. The ported file
+keeps the original license header and states its source path and commit in
+its own header. Ported code stays under its original license; the rest of the
+file and the project remain MIT.
+
+===============================================================================
+Includes code from
+===============================================================================
+
+-------------------------------------------------------------------------------
+OpenJarvis
+https://github.com/open-jarvis/OpenJarvis
+Source commit: 2e3203b
+License: Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+   Copyright 2025 The OpenJarvis Authors
+
+(Copied exactly from the OpenJarvis LICENSE file. Upstream ships no NOTICE
+file. Its frontend/src-tauri/Cargo.toml declares license "MIT", but the
+repository LICENSE is Apache-2.0, so all code ported from OpenJarvis, including
+the Rust shell code, is treated as Apache-2.0.)
+
+Ported files (source path @ 2e3203b -> path in this repository):
+
+   (none yet)
+-------------------------------------------------------------------------------

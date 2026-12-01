@@ -1,6 +1,6 @@
 # AgentOS — Final Product & Build Plan
 
-> **Status:** Final, adopted 2026-12-02 (D-37). This document merges `docs/AGENTOS_VISION.md` (Harsh) and the Desktop + Extensions plan (teammate, `sarthakkaushik927/agentos-core` PR #1). Where they conflict, **this file wins**. Supporting docs: `docs/GAP_LIST.md` (status + traceability), `docs/decisions.md` (decision log). A list of open-source building blocks (`docs/REFERENCES.md`) is still to be written; until then see §9.
+> **Status:** Final, adopted 2026-12-02 (D-37). This document merges `docs/AGENTOS_VISION.md` (Harsh) and the Desktop + Extensions plan (teammate, `sarthakkaushik927/agentos-core` PR #1). Where they conflict, **this file wins**. Supporting docs: `docs/GAP_LIST.md` (status + traceability), `docs/decisions.md` (decision log). Open-source building blocks, licenses verified: [`docs/REFERENCES.md`](REFERENCES.md) (summary in §9).
 >
 > **Product name:** "AgentOS" is a working name only (taken on PyPI, too common). The final name and logo are chosen before the first public release. All names (package, CLI command, `~/.<name>/` folder, keychain service, installer) read from **one constant**, so the rename is a single change.
 >
@@ -204,7 +204,7 @@ Broken into steps in [STEPS.md](STEPS.md); progress in [STATUS.md](STATUS.md); h
 
 ## 9. Open-Source Reuse
 
-Summary (full list to be written in `docs/REFERENCES.md`; nothing below is verified until its license is checked):
+Summary. The verified list (license, latest version, step, verdict, exact OpenJarvis files) is [REFERENCES.md](REFERENCES.md); it wins where this summary is out of date:
 - **DEP:** Tauri 2 + plugins, keyring, Alembic, psutil, watchdog, markitdown/Docling, sentence-transformers, pywin32, Ollama, ray-menu
 - **PORT (Apache-2.0, keep headers + NOTICE):** OpenJarvis Tauri shell pieces (backend manager, keyring, shortcut, tray, updater, single instance), search modules, `mcp/` client, `speech/`, installer scripts, `doctor`
 - **ADAPT / REF:** radialsan, Tauri + FastAPI sidecar templates, DeskSearch, Kensaku, MailPilot AI, TokenSense, ccusage, ActivityWatch, Atticus
@@ -243,7 +243,7 @@ Summary (full list to be written in `docs/REFERENCES.md`; nothing below is verif
 3. Never break the web/server mode or its API contracts.
 4. Never commit secrets; never log OTPs, tokens or email bodies.
 5. OS code → `platform/`; LLM calls → `providers/`; extensions → self-contained packages.
-6. Before building an item, check §9 (later `REFERENCES.md`) for something to reuse; verify licenses.
+6. Before building an item, check [REFERENCES.md](REFERENCES.md) for something to reuse; verify licenses.
 7. Every feature ships with tests, docs and (where relevant) eval numbers.
 8. Big or risky changes (agent framework, providers, storage) need before/after evals and review.
 9. Decisions not covered here: pick the simpler, more private option and log it in `decisions.md`.

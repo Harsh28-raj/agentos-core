@@ -56,6 +56,13 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **crates.io's newest `tauri` is a 3.0 alpha**; `cargo search` shows it. Pin the latest stable 2.x (2.13.0).
 - **Two packages providing a `tsc` bin (`typescript` 6 and the `typescript7` alias) clash in `.bin`.** The
   `typecheck` script calls `node node_modules/typescript7/bin/tsc -b` directly (pnpm always links direct deps there).
+- **`keyring` (Rust) 4.x is restructured** (latest 4.2.0): the v3 features `windows-native` / `apple-native` /
+  `sync-secret-service` are gone. Default feature `v1` enables the native stores; apps that want control depend on
+  `keyring-core` + `windows-native-keyring-store`. The v3 entry below only applies when porting OpenJarvis code as-is.
+- **OpenJarvis has no process-tree kill.** Its `BackendManager` calls `child.kill()` (direct child only) plus
+  `kill_on_drop(true)`. Porting it does not give us tree kill; add the Job Object ourselves (P1.3).
+- **OpenJarvis's overlay is macOS-only** (`native_overlay` = NSPanel via `objc`; the shortcut only toggles it on macOS).
+  Only `overlay.html` is reusable as a UI reference; the Windows overlay is a transparent always-on-top Tauri window.
 - **`keyring` v3 enables no backend by default** and silently uses an in-memory mock, so keys vanish on restart.
   Enable `windows-native` / `apple-native` / `sync-secret-service` per target (seen in OpenJarvis `Cargo.toml`).
 - **PyInstaller one-file: child processes don't die with the bootloader PID.** Kill the whole process tree on exit
@@ -70,6 +77,14 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Pydantic's `str(ValidationError)` includes the input values.** For untrusted files (manifests) report
   `errors(include_input=False)` locations and messages only, or a pasted secret ends up in the logs.
 - **Symlink tests skip on Windows without Developer Mode** (`os.symlink` needs extra rights); CI's Linux/macOS run them.
+## Licenses and dependencies
+- **Registry license metadata can disagree with the project's own license file.** pywin32 says "PSF" on PyPI but
+  `win32/License.txt` is BSD-3-style; OpenJarvis `Cargo.toml` says MIT while its `LICENSE` is Apache-2.0;
+  `jaraco/keyring` has no root LICENSE file (MIT only in `pyproject.toml`). Check the source file, record it in
+  REFERENCES.md.
+- **Some licenses hide in transitive deps or extras.** PyMuPDF is AGPL (never); `libjob` is LGPL (never);
+  `markitdown[all]` pulls Azure SDKs; Docling and sentence-transformers pull `torch`; the `mcp` SDK requires `pywin32`
+  on Windows. Inspect `requires_dist` before adding.
 
 ## Frontend
 - **typescript-eslint 8.x requires `typescript <6.1`** and TS 7 has a native `tsc` with no JS compiler API. Keep

@@ -23,6 +23,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [STATUS.md](STATUS.md) | Where the build is right now: current step, claims by parallel sessions, blockers, done log |
 | [STEPS.md](STEPS.md) | The step-by-step plan to v1.0 (from FINAL_PLAN §7) with deps, owned paths and status |
 | [GOTCHAS.md](GOTCHAS.md) | Errors and traps already hit, so nobody hits them twice |
+| [REFERENCES.md](REFERENCES.md) | **Check before building anything.** Verified reuse map: OpenJarvis files to port (path, lines, step), every dependency with license + latest version, license red flags |
 | [specs/](specs/README.md) | One spec per step + SPEC-000 desktop architecture and storage |
 | [FINAL_PLAN.md](FINAL_PLAN.md) | **Start here for new work.** The final product and build plan: desktop app, extensions, features, phases, safety rules. Wins over the vision where they conflict (D-37) |
 | [AGENTOS_VISION.md](AGENTOS_VISION.md) | Understand where the product is going: desktop app, features, release plan |
