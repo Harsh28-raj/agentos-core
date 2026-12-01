@@ -387,11 +387,13 @@ def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool) -> bool:
         return True
     if not app_modules:
         return False
+    if top in ("mcp", "anyio"):  # the runtime (P2.2) speaks MCP through the official SDK
+        return True
     return (module == "app.platform" or module.startswith("app.platform.") or module == "app.core.brand"
             or (module == "app.core" and set(names) <= {"brand"}))
 
 
-def test_extensions_import_only_platform_brand_stdlib_and_pydantic():
+def test_extensions_import_only_platform_brand_stdlib_pydantic_and_the_mcp_sdk():
     offenders = []
     for path in sorted(EXTENSIONS.glob("*.py")):
         pure = path.name == "manifest.py"  # the schema imports nothing from the app at all

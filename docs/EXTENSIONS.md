@@ -81,11 +81,42 @@ result.problems     # tuple[Problem(id, folder, reason)]; also logged as warning
   `ManifestCache()` to isolate tests.
 - Pure and synchronous: no processes, no network. Call it via `anyio.to_thread` from async code.
 
+## Runtime (`envs`, `runner`, `supervisor`)
+
+Spec: [specs/SPEC-P2.2-mcp-runner.md](specs/SPEC-P2.2-mcp-runner.md). Every extension runs as its own process and
+speaks MCP over stdio through the official SDK (`mcp==2.3.0`).
+
+```python
+from app.extensions import EnvManager, Supervisor, discover, default_roots, current_core_version
+
+supervisor = Supervisor(EnvManager(), secrets=lambda ext: {...})   # secrets: declared name → value (P3.1: keychain)
+await supervisor.start_all(discover(default_roots(builtin_dir), core_version=current_core_version()).extensions)
+supervisor.tools()                      # {"ai-usage": (ToolInfo(name, title, description, input_schema), ...)}
+await supervisor.call_tool("ai-usage", "usage_summary", {}, timeout_s=30)   # → ToolResult(content, structured, is_error)
+supervisor.statuses()                   # {"ai-usage": ExtensionStatus(state, last_error, stderr_tail, ...)}
+await supervisor.stop_all()             # shutdown
+```
+
+- **Environment:** Python extensions get their own venv: `<extension>/.venv`, or `<venvs_root>/<id>` for read-only
+  built-ins in the installed bundle. `uv venv --clear` + `uv pip install -r <requirements>` run only when the sha256 of
+  `requirements.txt` changed (marker `.requirements.sha256`, written last). Executables need none. `uv` is found on
+  PATH for now; P1.9 bundles it.
+- **Launch:** `<venv python> -m <module>` with `PYTHONPATH=<server root>` (or the executable), cwd = the extension
+  folder. The child gets the SDK's minimal allow-list (`PATH`, `SYSTEMROOT`, `TEMP`, profile dirs), a few Python
+  settings and **only the secrets its manifest declares**. The core's AI key never reaches an extension. Write logs to
+  **stderr** (stdout is the protocol): the last 200 lines are kept in the status.
+- **States:** `stopped → starting → running`; a crash (or a failed start) → `crashed` → restart after 1, 2, 4, 8,
+  16 s; a 6th crash within 5 min → `failed`. A `uv` failure → `failed` at once. `restart()` clears the history.
+  `stop()` closes stdin, waits 2 s, then kills the whole process tree (Job Object on Windows).
+- **Timeouts:** start (spawn + handshake + tool list) 20 s; tool calls 60 s by default (`ToolTimeout`, the server
+  keeps running).
+- **Built-in folder:** `<repo>/extensions/` in a checkout, `<bundle>/extensions/` when frozen (wired in P1.9/P2.4).
+- The supervisor makes **no approval, redaction or cost decisions**: every call must come through the P2.3 gateway.
+
 ## Coming next
 
 | Step | Adds |
 |---|---|
-| P2.2 | MCP runner: start/stop/restart each loaded extension as its own process, one `uv` env per extension built from `requirements`; decides where the built-in folder lives (repo `extensions/` vs. the PyInstaller bundle) |
 | P2.3 | Core gateway: every extension tool call goes through the core; `interrupt()` with a full preview before any call not verified read-only; OTP redaction on all output; cost per extension |
 | P2.6 | Extensions page + `routers/extensions.py`: list, problems, enable/disable built-ins, status, logs |
 | P3.1 / P3.2 | Permission enforcement and secrets handed out only as declared; ed25519 publisher signatures + sha256 |

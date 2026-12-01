@@ -17,7 +17,6 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P4.1 | session-5 | `e:/agentos-wt/P4.1` (`step/P4.1`) | 2026-12-02 |
-| P2.2 | session-4 | `e:/agentos-wt/P2.2` (`step/P2.2`) | 2026-12-02 |
 
 ## Ready to start now (deps met)
 
@@ -41,6 +40,7 @@ P1.2b frontend on pnpm + api-client · P1.4 PyInstaller sidecar · P1.5 shortcut
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-02 | P2.2 | (this commit) | MCP runner (`mcp==2.3.0` SDK, MIT) + supervisor + per-extension `uv` envs; spec SPEC-P2.2; 34 tests (real stdio round-trips) |
 | 2026-12-02 | P1.6a | (this commit) | Settings API (config.toml + keychain), desktop only; api-client settings service; full suite 433 passed |
 | 2026-12-02 | P1.2 | 8a53a0d | `packages/api-client` (8 tests) + desktop `ApiProvider`/`useApi`; frontend switch split out as P1.2b |
 | 2026-12-02 | P1.3 | 2963e7e | Sidecar supervisor: handshake + /health, back-off restarts, Job Object; shell kill → backend gone < 1 s |

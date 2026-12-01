@@ -53,13 +53,17 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.ma
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
 
-### `app/extensions/` — extension manifests and discovery (FINAL_PLAN §5, [EXTENSIONS.md](EXTENSIONS.md))
-May import only `app.platform`, `app.core.brand`, the standard library and pydantic (no `app.ai`, `app.db`, routers).
+### `app/extensions/` — extension manifests, discovery and runtime (FINAL_PLAN §5, [EXTENSIONS.md](EXTENSIONS.md))
+May import only `app.platform`, `app.core.brand`, the standard library, pydantic and the MCP SDK (`mcp`, `anyio`;
+imported lazily) — no `app.ai`, `app.db`, routers.
 
 | File | Responsibility |
 |---|---|
 | `manifest.py` | Pydantic v2 schema of `manifest.json` (`extra="forbid"`, frozen): `ExtensionManifest`, `Permission` (closed enum), `CoreRange.accepts()`, `RequiredSecret` (names only), `PythonServer` / `ExecutableServer`, `UiEntry`, `SemVer` (semver §11 ordering); derived `full_trust`. Imports nothing from the app |
 | `loader.py` | `discover(roots, core_version=, cache=)` → `DiscoveryResult(extensions, problems)`: folder = id, core range, referenced files exist inside the folder, duplicates (first root wins, built-ins first), one bad extension never hides the others. `default_roots(builtin_dir)`, `user_extensions_dir()` (via `app.platform`), `current_core_version()`, `ManifestCache` (by path + mtime + size). Pure: no processes, no network |
+| `envs.py` | `EnvManager(uv=, venvs_root=, run=).ensure(ext)` → the venv python (`None` for executables): `uv venv --clear` + `uv pip install -r`, skipped while the sha256 marker matches `requirements.txt`; one lock per venv. `run_command` (minimal env, bounded output, kill on timeout), `EnvError` |
+| `runner.py` | `McpRunner(launch)`: one stdio MCP connection via the official SDK — `start()` (spawn + initialize + tools/list, 20 s), `call_tool(..., timeout_s=)`, `wait_exited()`, `stop()` (SDK: close stdin, 2 s, kill the process tree), `stderr_tail()` (bounded `StderrTail`). `build_launch` / `child_env`: allow-listed env + declared secrets only (never the AI key), cwd = extension folder. Own value types `ToolInfo`, `ToolResult` |
+| `supervisor.py` | `Supervisor(envs, secrets, runner_factory, options)`: start/start_all (≤ 4 in parallel)/stop/stop_all/restart, `status`/`statuses` (`ExtensionState` + last error + stderr tail), `tools()` by extension id, `call_tool`. Crash → back-off restart (`BackoffPolicy`), gives up after 5 restarts in 5 min; per-extension locks, so one extension never affects another. No approval/redaction decisions (P2.3) |
 
 ### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
 | File | Responsibility |

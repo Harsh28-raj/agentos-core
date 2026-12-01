@@ -80,6 +80,21 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   code as Apache-2.0: keep headers, list in `NOTICE`.
 
 ## Extensions
+- **`import mcp` takes ~1.5 s warm (2-3 s cold) on Windows** (`mcp_types` builds pydantic models for every protocol
+  version). Import it lazily, only when an extension starts; every SDK-based child pays it again on start.
+- **The SDK's `stdio_client` always merges its own env allow-list** (`get_default_environment()`: PATH, SYSTEMROOT,
+  TEMP, profile dirs) under what you pass. Pass only extras; secret names that collide with those are dropped.
+- **`stdio_client(errlog=...)` needs a real file descriptor** (it becomes the child's stderr), not an in-memory
+  stream. Use `os.pipe()` + a drain thread, and close your copy of the write end right after the spawn or EOF never
+  comes.
+- **A server that hangs in the handshake ignores a graceful stop** (the connection waits for `initialize`). Cancel the
+  task instead; the SDK's shielded shutdown still kills the process tree (Job Object on Windows).
+- **The SDK exposes no process handle**, so there is no exit code. End of the stdout stream is the crash signal (relay
+  between the transport and `ClientSession`).
+- **`uv venv` into an existing folder** warns now and will require `--clear` later; always pass `--clear` when
+  rebuilding. `uv pip install --python <venv python>` needs no `VIRTUAL_ENV`.
+- **A non-JSON line on a server's stdout is logged by the SDK with a full traceback** (`Failed to parse JSONRPC
+  message`). It is noise from that extension, not a core error; extensions must log to stderr only.
 - **The package version is PEP 440 (`0.1.0.dev0`), not semver**, and there is no package metadata at all in a checkout
   that was never `pip install`ed. Extension core ranges compare only the release part; an unknown core version skips
   the check (otherwise every built-in fails in CI).
