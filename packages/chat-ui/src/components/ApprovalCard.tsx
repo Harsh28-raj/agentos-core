@@ -2,7 +2,9 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { BrainCircuit, CalendarPlus, Check, Code2, Mail, Pencil, ShieldCheck, X, Zap } from 'lucide-react'
 import { btn, input as inputBase } from 'shared/ui'
-import type { ApprovalAction, InterruptData, PendingAction } from 'api-client'
+import type { InterruptData, PendingAction } from 'api-client'
+
+import type { Decision } from '../model'
 
 const ICONS: Record<string, ReactNode> = {
   send_email: <Mail size={16} />,
@@ -32,12 +34,6 @@ const EDITABLE: Record<string, { key: string; list?: boolean }[]> = {
   ],
   python_code_interpreter: [{ key: 'code' }],
   remember_fact: [{ key: 'fact' }],
-}
-
-export interface Decision {
-  action: ApprovalAction
-  updatedArgs?: Record<string, unknown>
-  interruptId?: string
 }
 
 interface Props {
