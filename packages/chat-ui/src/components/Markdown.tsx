@@ -64,19 +64,20 @@ type Block =
 function parse(source: string): Block[] {
   const blocks: Block[] = []
   const lines = source.replace(/\r\n/g, '\n').split('\n')
+  const at = (k: number): string => lines[k] ?? '' // loop guards keep k in range; this makes it explicit
   for (let i = 0; i < lines.length; ) {
-    const line = lines[i]
+    const line = at(i)
     if (line.trimStart().startsWith('```')) {
       const body: string[] = []
       i++
-      while (i < lines.length && !lines[i].trimStart().startsWith('```')) body.push(lines[i++])
+      while (i < lines.length && !at(i).trimStart().startsWith('```')) body.push(at(i++))
       i++ // closing fence (or end of text while streaming)
       blocks.push({ kind: 'code', text: body.join('\n') })
       continue
     }
     const heading = /^(#{1,4})\s+(.*)$/.exec(line)
     if (heading) {
-      blocks.push({ kind: 'heading', level: heading[1].length, text: heading[2] })
+      blocks.push({ kind: 'heading', level: (heading[1] ?? '').length, text: heading[2] ?? '' })
       i++
       continue
     }
@@ -86,7 +87,7 @@ function parse(source: string): Block[] {
       const ordered = numbered.test(line)
       const pattern = ordered ? numbered : bullet
       const items: string[] = []
-      while (i < lines.length && pattern.test(lines[i])) items.push(pattern.exec(lines[i++])![1])
+      while (i < lines.length && pattern.test(at(i))) items.push(pattern.exec(at(i++))?.[1] ?? '')
       blocks.push({ kind: 'list', ordered, items })
       continue
     }
@@ -95,8 +96,8 @@ function parse(source: string): Block[] {
       continue
     }
     const para: string[] = []
-    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|\s*[-*•]\s|\s*\d+[.)]\s|\s*```)/.test(lines[i])) para.push(lines[i++])
-    if (para.length === 0) para.push(lines[i++]) // never stall on an unexpected line
+    while (i < lines.length && at(i).trim() && !/^(#{1,4}\s|\s*[-*•]\s|\s*\d+[.)]\s|\s*```)/.test(at(i))) para.push(at(i++))
+    if (para.length === 0) para.push(at(i++)) // never stall on an unexpected line
     blocks.push({ kind: 'paragraph', lines: para })
   }
   return blocks

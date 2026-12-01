@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 
+import { chatPanel } from '../features/chat/panel'
 import { homePanel } from '../features/home/panel'
 import { settingsPanel } from '../features/settings/panel'
 
@@ -13,4 +14,4 @@ export interface Panel {
   Component: ComponentType
 }
 
-export const PANELS: readonly Panel[] = [homePanel, settingsPanel]
+export const PANELS: readonly Panel[] = [homePanel, chatPanel, settingsPanel]

@@ -15,6 +15,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P1.2-shared-client.md](SPEC-P1.2-shared-client.md) | P1.2 / P1.2b | a done, b todo |
 | [SPEC-P1.3-sidecar.md](SPEC-P1.3-sidecar.md) | P1.3 | done |
 | [SPEC-P1.6-settings.md](SPEC-P1.6-settings.md) | P1.6 | done |
+| [SPEC-P1.7-desktop-chat.md](SPEC-P1.7-desktop-chat.md) | P1.7 | done |
 | [SPEC-P1.10-visual-identity.md](SPEC-P1.10-visual-identity.md) | P1.10 | done |
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
 | [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |

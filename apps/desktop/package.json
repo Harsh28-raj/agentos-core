@@ -21,6 +21,7 @@
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "api-client": "workspace:*",
+    "chat-ui": "workspace:*",
     "lucide-react": "1.85.0",
     "motion": "14.14.0",
     "react": "19.3.1",

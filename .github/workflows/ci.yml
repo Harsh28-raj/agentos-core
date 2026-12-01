@@ -76,6 +76,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter api-client check
+      - run: pnpm --filter chat-ui check
       - run: pnpm --filter desktop check
       - name: E2E + no-lag budget (Playwright, SPEC-P1.10)
         run: |

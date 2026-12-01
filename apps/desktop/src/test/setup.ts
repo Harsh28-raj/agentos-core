@@ -10,5 +10,8 @@ afterEach(cleanup)
 
 mockMatchMedia(false)
 
+// jsdom has no element scrolling; the chat list scrolls itself to the newest message.
+Element.prototype.scrollTo = function scrollTo() {}
+
 // Animations finish instantly in unit tests (exit transitions would otherwise keep old panels mounted).
 MotionGlobalConfig.skipAnimations = true

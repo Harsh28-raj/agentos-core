@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { open } from '@tauri-apps/plugin-dialog'
+import { ask, open } from '@tauri-apps/plugin-dialog'
 
 /** The only module that talks to the Rust shell. Every command gets a typed wrapper here, and every wrapper
  *  works outside Tauri (browser dev server, tests) by returning `null` / doing nothing. */
@@ -50,4 +50,10 @@ export async function pickFolder(title: string): Promise<string | null> {
   if (!isTauri()) return null
   const chosen = await open({ directory: true, multiple: false, title })
   return typeof chosen === 'string' ? chosen : null
+}
+
+/** Native yes/no question (destructive actions); the browser dialog outside the desktop shell. */
+export async function confirmAction(message: string, title: string): Promise<boolean> {
+  if (!isTauri()) return window.confirm(message)
+  return ask(message, { title, kind: 'warning' })
 }

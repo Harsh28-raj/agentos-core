@@ -84,3 +84,8 @@ export function applyReply(state: ChatState, reply: ChatReply): ChatState {
     pending: reply.hitl_interrupt ? actionsOf(reply.interrupts, reply.interrupt_data) : null,
   }
 }
+
+/** A new conversation id (`t_<time><random>`, matches the server's `^[A-Za-z0-9_-]{1,64}$`). */
+export function newThreadId(): string {
+  return `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+}
