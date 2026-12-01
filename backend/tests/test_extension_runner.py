@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
+import subprocess
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -338,6 +340,17 @@ def test_a_crash_ends_the_connection_and_keeps_the_stderr_tail(tmp_path):
     assert "boom: crashing on purpose" in runner.stderr_tail()
 
 
+def _sdk_importable_in_isolation() -> bool:
+    """Extension children run with PYTHONNOUSERSITE=1. When the SDK sits in the user site-packages (pip --user,
+    e.g. a read-only system Python on Windows), the test interpreter's child can't import it. Real extensions use
+    their own venv, so this only concerns the test setup (see GOTCHAS)."""
+    probe = subprocess.run([sys.executable, "-c", "import mcp.server"], capture_output=True,
+                           env={**os.environ, "PYTHONNOUSERSITE": "1"}, timeout=60)
+    return probe.returncode == 0
+
+
+@pytest.mark.skipif(not _sdk_importable_in_isolation(),
+                    reason="mcp SDK only in the user site-packages; extension children ignore it (PYTHONNOUSERSITE)")
 def test_a_real_mcp_sdk_server_round_trip(tmp_path):
     ext = make_ext(tmp_path, source=SDK_SERVER)
 

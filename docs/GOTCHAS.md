@@ -125,6 +125,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   with a quoted `<<'EOF'`, and nothing is written. Write such files with the Write tool.
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
+- **Extension children run with `PYTHONNOUSERSITE=1`.** Packages that pip put in the *user* site-packages (the
+  default here: `C:\Python314` is read-only) are invisible to them. Real extensions use their own venv; the SDK
+  round-trip test skips when the SDK is only in the user site. A project venv (`py -3.11 -m venv .venv`) avoids it.
 - **A dependency that has no wheel / breaks on Python 3.14 → use Python 3.11** (`py -3.11`, installed; RULEBOOK §6).
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.
