@@ -40,7 +40,7 @@ pushed: both touch `requirements.txt`).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P2.1 | (this commit) | Extension manifest schema + loader, docs/EXTENSIONS.md; 73 tests |
+| 2026-12-02 | P2.1 | 5ae606a | Extension manifest schema + loader, docs/EXTENSIONS.md; 73 tests |
 | 2026-12-02 | P1.1 | eec64d8 | `apps/desktop` Tauri 2.13 + React 19.3 + Vite 8.4 + Tailwind 4.3, pnpm workspace, TS 7 typecheck, CI jobs |
 | 2026-12-02 | P0.3 | eaf72d7 | SQLite pragmas on every connection; 500 commits + reader 5.1 s → 0.24 s |
 | 2026-12-02 | P0.1 | 2452a3b | RULEBOOK, STEPS, STATUS, GOTCHAS, specs chain, SPEC-000 |

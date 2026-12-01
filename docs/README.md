@@ -19,6 +19,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [TESTING.md](TESTING.md) | Run or write tests (fake LLMs, approval flows, browser e2e) |
 | [BUG_AUDIT.md](BUG_AUDIT.md) | See the 49-bug audit, what was fixed, and what is still open |
 | [RULEBOOK.md](RULEBOOK.md) | **Read before writing code.** How we build: spec-driven chain, SOLID/clean-code rules, desktop storage, performance, dependencies, git workflow (no PRs), parallel sessions |
+| [CODING_RULES.md](CODING_RULES.md) | **Mandatory coding standard**: SOLID, clean code, reusable code, Python / TypeScript / Rust / SQL best practices, self-review checklist |
 | [STATUS.md](STATUS.md) | Where the build is right now: current step, claims by parallel sessions, blockers, done log |
 | [STEPS.md](STEPS.md) | The step-by-step plan to v1.0 (from FINAL_PLAN §7) with deps, owned paths and status |
 | [GOTCHAS.md](GOTCHAS.md) | Errors and traps already hit, so nobody hits them twice |

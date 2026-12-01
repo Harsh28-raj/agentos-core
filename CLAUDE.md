@@ -2,7 +2,7 @@
 
 Multi-agent assistant: FastAPI + LangGraph backend (`backend/`), React + Vite frontend (`frontend/`).
 
-**Building v1.0? Read `docs/RULEBOOK.md`, then `docs/STATUS.md`, the step in `docs/STEPS.md`, `docs/GOTCHAS.md` and the step's spec in `docs/specs/`.** `docs/FINAL_PLAN.md` is the single source of truth for what we build; all work goes on branch `build/desktop-v1` (no PRs).
+**Building v1.0? Read `docs/RULEBOOK.md` and `docs/CODING_RULES.md` (mandatory: SOLID, clean, reusable code), then `docs/STATUS.md`, the step in `docs/STEPS.md`, `docs/GOTCHAS.md` and the step's spec in `docs/specs/`.** `docs/FINAL_PLAN.md` is the single source of truth for what we build; all work goes on branch `build/desktop-v1` (no PRs).
 
 **Start with `docs/README.md`** — it maps every task to one small doc. Read only the doc you need instead of the code:
 architecture → `docs/ARCHITECTURE.md`, backend file map → `docs/BACKEND.md`, endpoints → `docs/API.md`,

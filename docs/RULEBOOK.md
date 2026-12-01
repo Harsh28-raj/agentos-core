@@ -8,7 +8,7 @@ we build it) → [decisions.md](decisions.md). If two disagree, the earlier one 
 
 1. `git fetch origin && git pull --rebase --autostash origin build/desktop-v1` (or rebase your step branch onto
    it, §7). `--autostash` keeps uncommitted edits; a plain `--rebase` refuses to run with them.
-2. Read [STATUS.md](STATUS.md) (what is in flight, what is claimed), the step's row in [STEPS.md](STEPS.md),
+2. Read [CODING_RULES.md](CODING_RULES.md) once per session, then [STATUS.md](STATUS.md) (what is in flight, what is claimed), the step's row in [STEPS.md](STEPS.md),
    [GOTCHAS.md](GOTCHAS.md) and the step's spec in [specs/](specs/). Then only the docs the step touches
    (see [README.md](README.md)); do not read the whole codebase.
 3. Claim the step in STATUS.md (commit + push the claim) before writing code if other sessions are running.
@@ -31,6 +31,10 @@ spec ─▶ contract ─▶ tests ─▶ implementation ─▶ checks green ─�
 | **Docs** | Update the topic docs the change affects (API.md, BACKEND.md, DATA_AND_STATE.md, FRONTEND.md, CONFIGURATION.md, …) in the same commit |
 
 ## 2. Design rules (SOLID, applied to this codebase)
+
+The full, mandatory coding standard (SOLID, clean code, reusable code, per-language best practices, self-review
+checklist) is [CODING_RULES.md](CODING_RULES.md). Summary:
+
 
 - **S: one reason to change.** Routers are thin: parse, authenticate (`Depends(get_current_user)`), call a service,
   map errors. Business logic lives in services; SQL lives in repository/query functions; OS calls live in
@@ -145,6 +149,7 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
 ## 8. Definition of done (per step)
 
 - [ ] Spec committed; acceptance criteria all met and each covered by a test
+- [ ] [CODING_RULES.md](CODING_RULES.md) §10 self-review checklist passed
 - [ ] Lint + typecheck green; the tests for the changed code green (full suite when §7 requires it); nothing
       OS-specific outside `platform/`
 - [ ] CLAUDE.md rules hold (identity from `get_current_user`, approvals via `interrupt()`, no deleted messages)
