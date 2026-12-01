@@ -104,6 +104,9 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
   `package.json` (`save-exact`), commit `package-lock.json` and `Cargo.lock`.
 - **Existing dependencies** are refreshed in their own steps (STEPS P0.6/P0.7) with the full test suite; the
   LangChain/LangGraph stack only with a pinned before/after eval (D-34, rule 8 of FINAL_PLAN §12).
+- **Python: if a dependency fails to install or import on the newest local Python (3.14), use Python 3.11** (the
+  project minimum, also in CI): `py -3.11 -m venv .venv311` in `backend/`, install `requirements-dev.txt` there, run the
+  checks with it. Record the failing package in GOTCHAS.md.
 - **TypeScript: the `tsc` typecheck always runs on TypeScript 7** (native compiler, installed as the npm alias
   `typescript7` → `npm:typescript@7.x`, script `typecheck`). Tools that are not compatible with 7 yet (typescript-eslint
   needs `<6.1`) use **TypeScript 6** as the plain `typescript` package. Move them to 7 as soon as their peer range allows.

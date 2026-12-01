@@ -105,5 +105,6 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 ## Windows dev machine
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
+- **A dependency that has no wheel / breaks on Python 3.14 → use Python 3.11** (`py -3.11`, installed; RULEBOOK §6).
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.

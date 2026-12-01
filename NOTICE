@@ -36,5 +36,11 @@ the Rust shell code, is treated as Apache-2.0.)
 
 Ported files (source path @ 2e3203b -> path in this repository):
 
-   (none yet)
+   frontend/src-tauri/src/lib.rs (spawn_jarvis_stderr_drainer, STDERR_TAIL_LIMIT)
+      -> apps/desktop/src-tauri/src/sidecar/stderr.rs (adapted: rolling 16 KB stderr tail)
+   frontend/src-tauri/src/lib.rs (spawn_owned_child)
+      -> apps/desktop/src-tauri/src/sidecar/command.rs (adapted: kill_on_drop on every child)
+   frontend/src-tauri/src/lib.rs (wait_for_jarvis_health, BackendManager::stop_all)
+      -> apps/desktop/src-tauri/src/sidecar/mod.rs (adapted: health wait that checks
+         try_wait() for an early exit; stop the boot task before killing children)
 -------------------------------------------------------------------------------

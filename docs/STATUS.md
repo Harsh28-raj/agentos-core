@@ -31,11 +31,6 @@ P1.2 shared client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non
 | P0.2 `create_agent` "after" eval | Groq daily quota; 6/45 done, resume with `python -m evals.run_evals --run after --pin-primary` from `backend/` (state in untracked `evals/results/after.json`) | The owner allows quota use; same model per case as the baseline (44/45) |
 | P0.5, P0.7 | Need P0.2 | — |
 
-## Orchestrator to-do
-
-- When P0.4 (NOTICE) lands: list the OpenJarvis-derived pieces of `apps/desktop/src-tauri/src/sidecar/` (stderr tail,
-  kill-on-drop children, health wait with early-exit check; `frontend/src-tauri/src/lib.rs` @ 2e3203b).
-
 ## Needs owner review before `build/desktop-v1` is merged into `main`
 
 - a0a4f4a `create_agent` migration (D-38): merge only if the P0.2 eval shows no regression vs baseline 44/45.
@@ -46,7 +41,7 @@ P1.2 shared client · P1.4 PyInstaller sidecar · P1.5 shortcut/tray · P0.6 non
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-02 | P1.3 | (this commit) | Sidecar supervisor: handshake + /health, back-off restarts, Job Object; shell kill → backend gone < 1 s |
+| 2026-12-02 | P1.3 | 2963e7e | Sidecar supervisor: handshake + /health, back-off restarts, Job Object; shell kill → backend gone < 1 s |
 | 2026-12-02 | P1.8 | 31b1952 | Core scheduler + collectors (`collectors.db`): system every 30 s, top processes every 5 min (D-40), 30-day retention; `SCHEDULER_ENABLED` (desktop on, server off); psutil 7.2.2 |
 | 2026-12-02 | P0.4 | e9814f3 | NOTICE + REFERENCES.md: OpenJarvis reuse map by step, 40+ deps license-verified; red flags: PyMuPDF AGPL, libjob LGPL, keyring v4 API |
 | 2026-12-02 | P2.1 | 5ae606a | Extension manifest schema + loader, docs/EXTENSIONS.md; 73 tests |
