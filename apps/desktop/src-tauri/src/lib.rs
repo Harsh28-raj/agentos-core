@@ -3,7 +3,9 @@
 
 mod brand;
 mod commands;
+mod shortcut;
 mod sidecar;
+mod tray;
 
 use std::sync::Arc;
 
@@ -18,9 +20,26 @@ pub const BACKEND_STATUS_EVENT: &str = "backend://status";
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg("--hidden")
+                .build(),
+        )
         .setup(|app| {
+            app.manage(shortcut::ShortcutRegistration::new());
+            tray::install(app.handle())?;
+            let registration = app.state::<shortcut::ShortcutRegistration>();
+            if let Err(error) = shortcut::set_global_shortcut(
+                app.handle(),
+                &registration,
+                shortcut::DEFAULT_GLOBAL_SHORTCUT,
+            ) {
+                log::warn!("Global shortcut is unavailable: {error}");
+            }
             let handle = app.handle().clone();
             let sink: StatusSink = Arc::new(move |status: &BackendStatus| {
+                tray::update_backend_status(&handle, status);
                 let _ = handle.emit(BACKEND_STATUS_EVENT, status);
             });
             let supervisor = Supervisor::new(sink);
@@ -31,8 +50,17 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
             commands::backend_status,
-            commands::restart_backend
+            commands::restart_backend,
+            commands::get_autostart,
+            commands::set_autostart,
+            commands::set_global_shortcut
         ])
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = shortcut::hide_main_window(window.app_handle());
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building the desktop shell"); // startup invariant: nothing to recover to
 

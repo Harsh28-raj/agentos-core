@@ -15,6 +15,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P1.2-shared-client.md](SPEC-P1.2-shared-client.md) | P1.2 / P1.2b | a done, b todo |
 | [SPEC-P1.3-sidecar.md](SPEC-P1.3-sidecar.md) | P1.3 | done |
 | [SPEC-P1.4-sidecar-freeze.md](SPEC-P1.4-sidecar-freeze.md) | P1.4 | done |
+| [SPEC-P1.5-desktop-controls.md](SPEC-P1.5-desktop-controls.md) | P1.5 | adopted |
 | [SPEC-P1.6-settings.md](SPEC-P1.6-settings.md) | P1.6 | done |
 | [SPEC-P1.7-desktop-chat.md](SPEC-P1.7-desktop-chat.md) | P1.7 | done |
 | [SPEC-P1.10-visual-identity.md](SPEC-P1.10-visual-identity.md) | P1.10 | done |

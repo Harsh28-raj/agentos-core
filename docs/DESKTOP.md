@@ -42,6 +42,8 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit` |
 | `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
 | `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()` |
+| `src-tauri/src/shortcut.rs` | Global `Ctrl+Shift+Space` registration and replacement; show/hide/focus helpers for the main window (SPEC-P1.5) |
+| `src-tauri/src/tray.rs` | System tray: Show, backend state, launch-at-login, Quit; native autostart state (SPEC-P1.5) |
 | `src-tauri/src/sidecar/mod.rs` | `Supervisor` (SPEC-P1.3): launch → handshake → `/health` → `ready`; crash → back-off restart; 5 failures in 2 min → `failed` with reason + stderr tail; `stop()` closes stdin, waits 4 s, then ends the process tree. Status goes to an injected sink (Tauri event in the app, a recorder in tests) |
 | `src-tauri/src/sidecar/command.rs` | `Launcher`: `AGENTOS_SIDECAR` override → bundled `agentosd/agentosd.exe` next to the exe (one-dir, SPEC-P1.4) → (debug builds) `python -m app.cli` in the repo's `backend/` → `agentos` on PATH; piped stdio, kill-on-drop, no console window |
 | `src-tauri/src/sidecar/job.rs` | Windows Job Object with `KILL_ON_JOB_CLOSE` (shell crash ⇒ backend tree dies); no-op elsewhere (`--exit-with-parent` covers it) |
