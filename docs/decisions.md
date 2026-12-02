@@ -366,3 +366,18 @@ animated must meet the no-lag budget in SPEC-P1.10 (lazy-loaded, paused when hid
 rate, reduced-motion fallback).
 **Why:** The owner wants a futuristic UI with an animated AI core and no lag; Motion and three.js cover it with MIT
 licenses, GSAP stays available for timelines. Re-check GSAP's license terms before any public release (D-32).
+
+## D-43 Python 3.11 is the main Python; the desktop sidecar ships on it (2026-12-02)
+**Decision:** The owner set Python 3.11 (the project minimum) as the main Python. The frozen sidecar `agentosd` is
+built with 3.11 (local `py -3.11` venv and the CI `sidecar` job). `numpy` is pinned to 2.4.6, the newest release that
+supports 3.11 (2.5 requires 3.12, and the old 2.5.5 pin made `requirements.txt` uninstallable on 3.11).
+**Why:** One interpreter for what we test and what we ship, and `requires-python = ">=3.11"` must actually hold. The
+CI test matrix still runs 3.13; moving it to 3.11 is a separate owner call.
+
+## D-44 The sidecar is a PyInstaller one-dir build, bundled as a resource folder (2026-12-02)
+**Decision:** `agentosd` is frozen one-dir and installed as `<shell folder>/agentosd/` through
+`src-tauri/tauri.sidecar.conf.json` (`bundle.resources`), merged only for release builds (`tauri build --config`).
+**Why:** Measured in SPEC-P1.4: one-dir starts faster (2.0 s warm vs one-file always unpacking 140 MB), and one-file
+leaves its unpacked copy in `%TEMP%` whenever the shell's Job Object kills it. A resource folder instead of
+`externalBin` because `externalBin` takes one file, and a separate config file because `tauri-build` fails every dev
+build when a bundled path is missing.

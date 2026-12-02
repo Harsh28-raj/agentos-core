@@ -110,6 +110,30 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo test --locked
 
+  sidecar:
+    name: Desktop sidecar (PyInstaller agentosd, Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"  # the sidecar ships on 3.11 (SPEC-P1.4)
+          cache: pip
+          cache-dependency-path: backend/packaging/requirements-build.txt
+      - run: pip install -r packaging/requirements-build.txt
+      - run: pip install --no-deps -e .  # package metadata for `agentosd --version`
+      - name: Build, install into src-tauri/binaries, smoke test (handshake, /health, idle RAM, exit on stdin close)
+        run: python scripts/build_sidecar.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentosd-windows
+          path: apps/desktop/src-tauri/binaries/
+          if-no-files-found: error
+          retention-days: 14
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest

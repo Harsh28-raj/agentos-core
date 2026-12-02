@@ -1,6 +1,6 @@
 # Backend (`backend/`)
 
-FastAPI + LangGraph, Python 3.11+ (tested on 3.13). Entry point: `uvicorn app.main:app --port 10000`, or `agentos serve` after `pip install -e .` (package metadata, the `agentos` command and the ruff config are in `pyproject.toml`; runtime pins stay in `requirements.txt`).
+FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 3.11, D-43). Entry point: `uvicorn app.main:app --port 10000`, or `agentos serve` after `pip install -e .` (package metadata, the `agentos` command and the ruff config are in `pyproject.toml`; runtime pins stay in `requirements.txt`).
 
 ## File map
 
@@ -148,6 +148,7 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | File | Purpose |
 |---|---|
 | `tests/` | pytest suite, see [TESTING.md](TESTING.md) |
+| `scripts/build_sidecar.py` | Builds the desktop sidecar `agentosd` (PyInstaller one-dir, `packaging/agentosd.spec`), copies it to `apps/desktop/src-tauri/binaries/agentosd/`, smoke-tests it (SPEC-P1.4). See [DESKTOP.md](DESKTOP.md#packaging-the-backend-sidecar-agentosd) |
 | `scripts/generate_token.py` | Local OAuth flow writing `backend/token.json` (dev only). Run from `backend/`: `python scripts/generate_token.py` |
 | `scripts/migrate_token.py --email you@x.com` | Store `token.json` for one AgentOS user (fallback to the in-app Connect Google button) |
 | `requirements.txt` / `requirements-dev.txt` | Pinned runtime / test dependencies |

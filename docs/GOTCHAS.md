@@ -73,6 +73,23 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   a created/moved folder. Reconcile dirty paths with the disk instead of trusting event types.
 
 ## Desktop shell (Tauri / Rust / packaging)
+- **`bundle.resources` / `externalBin` in `tauri.conf.json` break every `cargo build` and `tauri dev`** when the files
+  don't exist yet: `tauri-build` copies them in its build script and fails on a missing path. Keep the sidecar in
+  `tauri.sidecar.conf.json` and merge it with `tauri build --config` for release builds only.
+- **PyInstaller one-file leaves its unpacked copy in `%TEMP%` when it is killed** (the bootloader deletes it only after
+  a normal exit; seen: a 68 MB `_MEI…` folder after a Job Object kill) and can take > 10 s to exit while deleting it.
+  The sidecar is one-dir (SPEC-P1.4).
+- **Windows trims the working set of an idle process under memory pressure**: `rss` of the idle sidecar read 2 MB
+  once. Budget checks use private committed memory (`memory_info().private`) on Windows.
+- **`googleapiclient` ships discovery documents for every Google API (~110 MB)**; the frozen app keeps only Gmail v1
+  and Calendar v3 (filtered in `agentosd.spec`). Add a document there when the app builds a new Google API.
+- **A folder named `backend/packaging/` must not get an `__init__.py`**: `backend/` is on `sys.path` in tests, so it
+  would shadow the PyPI `packaging` library (pip, pytest and PyInstaller import it).
+- **The first start of a freshly copied sidecar folder is slow** (71 s on a loaded machine) while Defender scans 966
+  new files; later starts are warm. Re-measure after a real install (P1.9).
+- **Timing measurements are meaningless while other sessions build or test** (CPU at 90-100 %, 300 MB free RAM:
+  `/health` went from 2 s to 12-38 s and `rustc` was killed). Check `LoadPercentage` first; compare variants
+  interleaved under the same load. Build Rust with `cargo -j 2` when memory is short.
 - **A child's stdout can hit EOF a moment before Windows reports its exit status.** Wait briefly on `child.wait()`
   before writing the failure reason, or it says "closed its output" instead of "exited (code 3)".
 - **uvicorn writes access logs to stdout.** A sidecar whose stdout is a pipe nobody reads blocks once the pipe
@@ -140,6 +157,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
 
 ## Windows dev machine
+- **numpy 2.5 requires Python >= 3.12** (`requirements.txt` pinned 2.5.5 while the project says 3.11+), so the backend
+  did not install on 3.11 at all. Pinned numpy 2.4.6, the newest release for 3.11 (D-43). Check `Requires-Python`
+  of every new pin against 3.11.
 - **A shell heredoc with an unmatched apostrophe ("system's", "can't") fails to parse in the Bash tool**, even
   with a quoted `<<'EOF'`, and nothing is written. Write such files with the Write tool.
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or

@@ -43,7 +43,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
 | `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()` |
 | `src-tauri/src/sidecar/mod.rs` | `Supervisor` (SPEC-P1.3): launch → handshake → `/health` → `ready`; crash → back-off restart; 5 failures in 2 min → `failed` with reason + stderr tail; `stop()` closes stdin, waits 4 s, then ends the process tree. Status goes to an injected sink (Tauri event in the app, a recorder in tests) |
-| `src-tauri/src/sidecar/command.rs` | `Launcher`: `AGENTOS_SIDECAR` override → bundled `agentosd` next to the exe → (debug builds) `python -m app.cli` in the repo's `backend/` → `agentos` on PATH; piped stdio, kill-on-drop, no console window |
+| `src-tauri/src/sidecar/command.rs` | `Launcher`: `AGENTOS_SIDECAR` override → bundled `agentosd/agentosd.exe` next to the exe (one-dir, SPEC-P1.4) → (debug builds) `python -m app.cli` in the repo's `backend/` → `agentos` on PATH; piped stdio, kill-on-drop, no console window |
 | `src-tauri/src/sidecar/job.rs` | Windows Job Object with `KILL_ON_JOB_CLOSE` (shell crash ⇒ backend tree dies); no-op elsewhere (`--exit-with-parent` covers it) |
 | `src-tauri/src/sidecar/{backoff,handshake,net,stderr}.rs` | Restart policy · handshake line parser · `free_port()` + raw-TCP `health_ok()` (no HTTP crate) · rolling 16 KB stderr tail (ported from OpenJarvis) |
 | `src-tauri/tauri.conf.json` | Window, CSP (`connect-src` only self, IPC and `http://127.0.0.1:*`), bundle. Rename touchpoint (D-31) |
@@ -51,6 +51,34 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `packages/api-client/` | Typed backend client shared with the web app (SPEC-P1.2): `createApiClient({baseUrl, token, onUnauthorized})`, services, `ApiError`, `readSse`, all API types. `pnpm --filter api-client check` |
 | `packages/shared/src/brand.ts` | `BRAND` for every TS app (D-31) |
 | `packages/shared/src/tokens.css` | Design tokens (light + dark), keyframes, reduced motion. Taken from `frontend/src/index.css` |
+
+## Packaging the backend sidecar (`agentosd`)
+
+The release build ships the backend frozen with PyInstaller as a **one-dir** build (SPEC-P1.4, D-44): the folder
+`agentosd/` (`agentosd.exe` + `_internal/`) is installed next to the shell, and `bundled_sidecar()` finds
+`<shell folder>/agentosd/agentosd.exe`. Debug builds keep running the repo's backend.
+
+```
+cd backend
+py -3.11 -m venv .venv-sidecar                       # Python 3.11 (D-43); gitignored
+.venv-sidecar\Scripts\python -m pip install -r packaging/requirements-build.txt
+.venv-sidecar\Scripts\python -m pip install --no-deps -e .   # package metadata for `agentosd --version`
+.venv-sidecar\Scripts\python scripts/build_sidecar.py         # freeze (~3-5 min) + copy + smoke test
+.venv-sidecar\Scripts\python scripts/build_sidecar.py --no-build   # smoke-test the last build again
+pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   # release bundle with the sidecar
+```
+
+The smoke test starts it like the shell does (handshake, `/health`, 10 s idle, memory, close stdin, clean exit) with
+a temporary data root, and fails above 200 MB idle. CI job `sidecar` (windows-latest) builds it and uploads
+`binaries/` as the artifact `agentosd-windows`. Output in `backend/build/` and `src-tauri/binaries/` is never
+committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-sidecar-freeze.md).
+
+| Path | Responsibility |
+|---|---|
+| `backend/packaging/agentosd.py` | Frozen entry point (`freeze_support()` → `app.cli.main`) |
+| `backend/packaging/agentosd.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
+| `backend/packaging/requirements-build.txt` | Runtime pins + PyInstaller (build tool only) |
+| `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd`, merged with `--config` for release builds only |
 
 ## Conventions
 - Look: dark-only identity (D-42). Tokens only; HUD accents (`hud-label`, `HudFrame`, 1 px cyan lines) sparingly; one animated hero per view; Motion for transitions (transform/opacity, 120–250 ms), `MotionConfig reducedMotion="user"`.

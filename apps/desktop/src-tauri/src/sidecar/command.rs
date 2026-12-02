@@ -13,10 +13,13 @@ pub fn resolve_program(env_override: Option<PathBuf>, bundled: Option<PathBuf>) 
         .unwrap_or_else(|| PathBuf::from(brand::CLI_NAME))
 }
 
-/// The bundled sidecar path if it exists next to `exe` (Tauri puts `externalBin` there).
+/// The bundled sidecar if it exists: `<shell folder>/agentosd/agentosd.exe`, the PyInstaller one-dir build that
+/// `tauri.sidecar.conf.json` installs as a resource folder next to the shell (SPEC-P1.4).
 pub fn bundled_sidecar(exe: &Path) -> Option<PathBuf> {
     let name = format!("{}{}", brand::SIDECAR_NAME, std::env::consts::EXE_SUFFIX);
-    exe.parent().map(|dir| dir.join(name)).filter(|path| path.is_file())
+    exe.parent()
+        .map(|dir| dir.join(brand::SIDECAR_NAME).join(name))
+        .filter(|path| path.is_file())
 }
 
 /// What to run: a program plus arguments placed before the backend's own (`serve --port …`).
@@ -96,6 +99,20 @@ mod tests {
         assert_eq!(resolve_program(Some(PathBuf::new()), Some(bundled.clone())), bundled);
         assert_eq!(resolve_program(None, Some(bundled.clone())), bundled);
         assert_eq!(resolve_program(None, None), PathBuf::from(brand::CLI_NAME));
+    }
+
+    #[test]
+    fn bundled_sidecar_is_the_one_dir_build_next_to_the_shell() {
+        let root = std::env::temp_dir().join(format!("agentos-bundled-{}", std::process::id()));
+        let folder = root.join(brand::SIDECAR_NAME);
+        std::fs::create_dir_all(&folder).expect("temp dir");
+        let shell = root.join(format!("desktop{}", std::env::consts::EXE_SUFFIX));
+        assert_eq!(bundled_sidecar(&shell), None);
+
+        let sidecar = folder.join(format!("{}{}", brand::SIDECAR_NAME, std::env::consts::EXE_SUFFIX));
+        std::fs::write(&sidecar, b"").expect("fake sidecar");
+        assert_eq!(bundled_sidecar(&shell), Some(sidecar));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

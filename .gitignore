@@ -56,6 +56,9 @@ backend/evals/results/subset.*
 *.egg-info/
 backend/build/
 backend/dist/
+# Desktop sidecar (SPEC-P1.4): build venv and the frozen agentosd copied for `tauri build` (never commit binaries)
+backend/.venv-sidecar/
+apps/desktop/src-tauri/binaries/
 
 # Playwright
 test-results/
