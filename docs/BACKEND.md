@@ -55,7 +55,9 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 
 ### `app/extensions/` — extension manifests, discovery and runtime (FINAL_PLAN §5, [EXTENSIONS.md](EXTENSIONS.md))
 May import only `app.platform`, `app.core.brand`, the standard library, pydantic and the MCP SDK (`mcp`, `anyio`;
-imported lazily) — no `app.ai`, `app.db`, routers.
+imported lazily) — no `app.ai`, `app.db`, routers. Exceptions, enforced per file by `tests/test_extension_manifest.py`:
+`gateway.py` imports `langgraph.types.interrupt` and `app.core.hitl.resolve_approval`; `output_filter.py` imports
+`app.ai.redaction`.
 
 | File | Responsibility |
 |---|---|
@@ -64,6 +66,10 @@ imported lazily) — no `app.ai`, `app.db`, routers.
 | `envs.py` | `EnvManager(uv=, venvs_root=, run=).ensure(ext)` → the venv python (`None` for executables): `uv venv --clear` + `uv pip install -r`, skipped while the sha256 marker matches `requirements.txt`; one lock per venv. `run_command` (minimal env, bounded output, kill on timeout), `EnvError` |
 | `runner.py` | `McpRunner(launch)`: one stdio MCP connection via the official SDK — `start()` (spawn + initialize + tools/list, 20 s), `call_tool(..., timeout_s=)`, `wait_exited()`, `stop()` (SDK: close stdin, 2 s, kill the process tree), `stderr_tail()` (bounded `StderrTail`). `build_launch` / `child_env`: allow-listed env + declared secrets only (never the AI key), cwd = extension folder. Own value types `ToolInfo`, `ToolResult` |
 | `supervisor.py` | `Supervisor(envs, secrets, runner_factory, options)`: start/start_all (≤ 4 in parallel)/stop/stop_all/restart, `status`/`statuses` (`ExtensionState` + last error + stderr tail), `tools()` by extension id, `call_tool`. Crash → back-off restart (`BackoffPolicy`), gives up after 5 restarts in 5 min; per-extension locks, so one extension never affects another. No approval/redaction decisions (P2.3) |
+| `gateway.py` | `Gateway(supervisor, lookup).call(ext_id, tool, args)` → `GatewayOutcome(approved, result)`: running tool + bounded JSON args, `interrupt()` with a full preview unless `needs_approval()` is false (built-in, not full trust, declared read-only: D-45), edit = `arguments_json` only, safe `GatewayError`s, filtered result, accounting |
+| `output_filter.py` | `filter_result(ToolResult)`: OTP redaction of every string with result-wide code context, non-text/binary omitted, bounded |
+| `usage.py` | `UsageLedger`: per-extension calls, approvals, denials, tool errors, failures, time spent (no content) |
+| `host.py` | `open_extension_host(roots)`: discovery, background `start_all`, `stop_all` on exit; `ExtensionHost.gateway`, `running()` (extensions with tools), `statuses()`; `default_builtin_dir()` |
 
 ### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
 | File | Responsibility |

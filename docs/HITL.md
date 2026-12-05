@@ -69,6 +69,13 @@ Whole-word matching, in this order:
 
 Examples: "no, don't do it" → REJECT · "eyes on it later" → re-ask · "yes but change the subject" → re-ask · "ok bhej do" → CONFIRM.
 
+## Extension tools (P2.3)
+
+`call_extension_tool` pauses through the extension gateway with `tool: "extension_tool"` and the fields `extension`,
+`extension_id`, `extension_tool`, `tool_description`, `arguments_json` (the exact JSON that will be sent). Only
+`arguments_json` can be edited (`{"decision": "EDIT", "args": {"arguments_json": "..."}}`); it is re-validated, and any
+other edited key fails closed. The approval card shows the identity fields read-only and the JSON in a text area.
+
 ## Invariants (do not break)
 
 - **Never call `update_state` / `aupdate_state` while a thread is paused** — it discards the pending interrupt

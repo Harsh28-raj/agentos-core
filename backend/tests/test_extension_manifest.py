@@ -381,13 +381,23 @@ def _absolute_imports(path: Path):
             yield node.module or "", tuple(alias.name for alias in node.names)
 
 
-def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool) -> bool:
+# The gateway (SPEC-P2.3) is the one bridge to the core's approval and redaction helpers: exactly these imports,
+# each only in the file that needs it.
+_BRIDGE_IMPORTS = {
+    "gateway.py": {("langgraph.types", ("interrupt",)), ("app.core.hitl", ("resolve_approval",))},
+    "output_filter.py": {("app.ai.redaction", ("REDACTED", "has_code_keyword", "redact_codes"))},
+}
+
+
+def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool, bridge: set) -> bool:
     top = module.split(".")[0]
     if top in ("__future__", "pydantic") or top in sys.stdlib_module_names:
         return True
     if not app_modules:
         return False
     if top in ("mcp", "anyio"):  # the runtime (P2.2) speaks MCP through the official SDK
+        return True
+    if (module, names) in bridge:
         return True
     return (module == "app.platform" or module.startswith("app.platform.") or module == "app.core.brand"
             or (module == "app.core" and set(names) <= {"brand"}))
@@ -397,6 +407,7 @@ def test_extensions_import_only_platform_brand_stdlib_pydantic_and_the_mcp_sdk()
     offenders = []
     for path in sorted(EXTENSIONS.glob("*.py")):
         pure = path.name == "manifest.py"  # the schema imports nothing from the app at all
+        bridge = _BRIDGE_IMPORTS.get(path.name, set())
         offenders += [f"{path.name}: {module}" for module, names in _absolute_imports(path)
-                      if not _allowed(module, names, app_modules=not pure)]
+                      if not _allowed(module, names, app_modules=not pure, bridge=bridge)]
     assert not offenders, "app/extensions must not depend on app.ai, app.db or routers:\n" + "\n".join(offenders)

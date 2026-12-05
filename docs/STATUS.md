@@ -26,6 +26,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
    P1.2b moves it onto `api-client` + `chat-ui` + `shared/ui`.
 3. **Search:** P4.2 is done: `ContentExtractor` (chosen folders → isolated workers → cached text → chunks), not wired
    into the app yet. Next: P4.3 stores and ranks the chunks (embeddings + BM25 + RRF) and owns the wiring.
+3b. **Extensions:** P2.3 is done: gateway + host + `extensions_agent` (desktop mode). Next: P2.4 / P2.5 build the first
+   built-ins in `extensions/` (they also decide how the installer bundles `extensions/` and `uv`), P2.6 the page.
 4. **After P1.7/P1.5:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.9 installer (P1.4 sidecar is done: build it with `backend/scripts/build_sidecar.py`, bundle with
    `tauri build --config src-tauri/tauri.sidecar.conf.json`, DESKTOP.md).
 5. **P1.4 follow-ups (outside P1.4's owned paths):** (a) desktop mode leaves `UPLOAD_DIR` at its server default
@@ -59,6 +61,7 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-05 | P2.3 | this commit | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |
 | 2026-12-05 | P4.2 | this commit | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |
 | 2026-12-05 | P4.1c | this commit | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
 | 2026-12-02 | P1.5 | this commit | Global `Ctrl+Shift+Space`, status-aware tray, close-to-tray, native launch-at-login and typed IPC; 20 Rust tests + Clippy + desktop check green |

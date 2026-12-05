@@ -25,7 +25,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
-from app.ai.agents.supervisor import MEMBERS
+from app.ai.agents.supervisor import ALL_MEMBERS
 from app.core import brand, config
 from app.core.deps import CurrentUser, get_current_user
 from app.core.hitl import classify_approval
@@ -317,7 +317,7 @@ async def iter_events(graph, cfg: dict, graph_input, key: str):
         name = event.get("name", "")
         node = event.get("metadata", {}).get("langgraph_node")
         run_id = str(event.get("run_id"))
-        if kind == "on_chain_start" and name in MEMBERS and node == name and name != last_route:
+        if kind == "on_chain_start" and name in ALL_MEMBERS and node == name and name != last_route:
             last_route = name
             yield {"type": "route", "agent": name, "content": f"Routing task to {name.replace('_', ' ').title()}"}
         elif kind == "on_chain_start" and name == "supervisor" and node == name:

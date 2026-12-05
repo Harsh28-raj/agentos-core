@@ -381,3 +381,15 @@ CI test matrix still runs 3.13; moving it to 3.11 is a separate owner call.
 leaves its unpacked copy in `%TEMP%` whenever the shell's Job Object kills it. A resource folder instead of
 `externalBin` because `externalBin` takes one file, and a separate config file because `tauri-build` fails every dev
 build when a bundled path is missing.
+
+## D-45 Extension approvals and cost: what the core trusts in v1 (2026-12-05)
+**Decision:** (1) The core skips the approval pause only for a tool that a **built-in** extension lists in
+`read_only_tools` and only when that extension is not full trust (no `shell`, no opaque executable). Every user-installed
+extension's tool asks, whatever its manifest says, until signing and permission enforcement (P3.1/P3.2) give the core
+a basis to verify more. (2) "Cost per extension" is recorded as call accounting (calls, approvals, denials, tool
+errors, failures, time spent) in memory per extension. Model cost per extension is added when the core lets
+extensions use the model (MCP sampling or a core endpoint); none can today. (3) Extensions run in desktop mode only.
+**Why:** FINAL_PLAN §5: a tool is side-effecting unless the core can treat it as read-only, and an extension is never
+trusted to ask for approval itself. The core reviewed and ships the built-ins; it cannot verify a user extension's claim.
+Extensions cannot reach the AI key or the model yet, so there is no model cost to attribute. On a multi-user server,
+one user's local tools must never run for another.

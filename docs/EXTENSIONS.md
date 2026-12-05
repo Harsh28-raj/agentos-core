@@ -111,12 +111,33 @@ await supervisor.stop_all()             # shutdown
 - **Timeouts:** start (spawn + handshake + tool list) 20 s; tool calls 60 s by default (`ToolTimeout`, the server
   keeps running).
 - **Built-in folder:** `<repo>/extensions/` in a checkout, `<bundle>/extensions/` when frozen (wired in P1.9/P2.4).
-- The supervisor makes **no approval, redaction or cost decisions**: every call must come through the P2.3 gateway.
+- The supervisor makes **no approval, redaction or cost decisions**: every call comes through the gateway (below).
+
+## Gateway and host (P2.3, [spec](specs/SPEC-P2.3-extension-gateway.md))
+
+Every extension tool call goes through **`Gateway.call(extension_id, tool, arguments)`** (`gateway.py`):
+1. The extension and tool must be running (`supervisor.tools()`); arguments must be a bounded JSON object (32 KB,
+   depth 20, finite numbers).
+2. **Approval:** `interrupt()` with a full preview (extension name/id/built-in or user, tool, tool description,
+   the exact `arguments_json`) unless `needs_approval()` is false: only a built-in, non-full-trust extension's
+   declared `read_only_tools` skip it (D-45). Reject → the extension is never called. Edit → only `arguments_json`,
+   re-validated.
+3. Calls the supervisor with exactly the approved arguments. Any failure becomes a safe `GatewayError` (no
+   arguments, output or extension internals).
+4. **Output filter** (`output_filter.py`): every string goes through the core OTP redaction, with code wording
+   anywhere in the result as context; non-text blocks and binary-looking fields are omitted; size and depth bounded.
+5. **Accounting** (`usage.py`, `UsageLedger`): per extension calls, approvals, denials, tool errors, failures,
+   time spent. Never arguments or results.
+
+**Host** (`host.py`): `open_extension_host(default_roots(default_builtin_dir()))` runs in the app lifespan when
+`EXTENSIONS_ENABLED` (desktop mode only): discovery, `start_all` in the background (the app never waits on `uv`),
+`stop_all` on shutdown. The agent graph then gets an **`extensions_agent`** worker with two tools:
+`list_extension_tools` (what is running now) and `call_extension_tool` (through the gateway). Its output reaches the
+model marked as data, truncated to 8,000 characters.
 
 ## Coming next
 
 | Step | Adds |
 |---|---|
-| P2.3 | Core gateway: every extension tool call goes through the core; `interrupt()` with a full preview before any call not verified read-only; OTP redaction on all output; cost per extension |
 | P2.6 | Extensions page + `routers/extensions.py`: list, problems, enable/disable built-ins, status, logs |
 | P3.1 / P3.2 | Permission enforcement and secrets handed out only as declared; ed25519 publisher signatures + sha256 |

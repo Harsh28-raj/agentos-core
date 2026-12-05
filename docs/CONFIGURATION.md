@@ -41,6 +41,7 @@ Template: `backend/.env.example`.
 | `USAGE_BUDGET_WEEKLY_USD` | `0` | | Weekly AI spending budget per user, in API-equivalent USD (`/usage/summary`, `agentos usage`): warning at 80%, over at 100%. `0` = no budget |
 | `USAGE_BUDGET_MONTHLY_USD` | `0` | | Same, per calendar month |
 | `SCHEDULER_ENABLED` | `true` in desktop mode, `false` in server mode | | Runs the core scheduler and its collectors (host CPU/RAM/disk/battery every 30 s, top processes every 5 min, in `<data dir>/collectors.db`, 30-day retention). Off by default on servers so the web demo never records its host (SPEC-P1.8) |
+| `EXTENSIONS_ENABLED` | `true` | | Desktop mode only: starts the extensions (MCP servers in the built-in folder and `~/.<name>/extensions/`) and adds the extensions agent. `false` = none start. Always off in server mode, whatever the value (one user's local tools must never run for another; SPEC-P2.3) |
 | `UPLOAD_DIR` | `backend/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |

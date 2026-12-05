@@ -139,6 +139,9 @@ USAGE_BUDGET_MONTHLY_USD = max(_float("USAGE_BUDGET_MONTHLY_USD", 0.0), 0.0)
 # The core scheduler and its collectors (host CPU/RAM/disk/process/battery samples in <data dir>/collectors.db).
 # On by default only in desktop mode, so a server (e.g. the Render demo) never records its host.
 SCHEDULER_ENABLED = _bool("SCHEDULER_ENABLED", DESKTOP)
+# Extensions (MCP servers under the built-in folder and ~/.<name>/extensions/) run only in desktop mode: one user's
+# local tools must never run for another user on a server, so server mode ignores this setting (SPEC-P2.3).
+EXTENSIONS_ENABLED = DESKTOP and _bool("EXTENSIONS_ENABLED", True)
 
 # --- Google OAuth (Gmail + Calendar) ---
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")

@@ -11,16 +11,18 @@ const ICONS: Record<string, ReactNode> = {
   create_calendar_event: <CalendarPlus size={16} />,
   python_code_interpreter: <Code2 size={16} />,
   remember_fact: <BrainCircuit size={16} />,
+  extension_tool: <Zap size={16} />,
 }
 
 const HIDDEN_KEYS = new Set(['message', 'tool', 'action'])
-const READ_ONLY_KEYS = new Set(['draft_id'])
-const MULTILINE_KEYS = new Set(['body', 'description', 'code', 'fact'])
+const READ_ONLY_KEYS = new Set(['draft_id', 'extension', 'extension_id', 'extension_tool', 'tool_description'])
+const MULTILINE_KEYS = new Set(['body', 'description', 'code', 'fact', 'arguments_json'])
 const LABELS: Record<string, string> = {
   send_email: 'Send email',
   create_calendar_event: 'Create calendar event',
   python_code_interpreter: 'Run Python code on the server',
   remember_fact: 'Save to long-term memory',
+  extension_tool: 'Run an extension tool',
 }
 // Fields that can be edited even when the agent left them empty (e.g. no description yet)
 const EDITABLE: Record<string, { key: string; list?: boolean }[]> = {
@@ -34,6 +36,7 @@ const EDITABLE: Record<string, { key: string; list?: boolean }[]> = {
   ],
   python_code_interpreter: [{ key: 'code' }],
   remember_fact: [{ key: 'fact' }],
+  extension_tool: [{ key: 'arguments_json' }],
 }
 
 interface Props {

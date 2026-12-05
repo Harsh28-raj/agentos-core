@@ -95,6 +95,33 @@ describe('ApprovalCard', () => {
     expect(onDecide).toHaveBeenCalledWith({ action: 'EDIT', updatedArgs: { subject: 'Hello again' }, interruptId: 'i1' })
   })
 
+  it('shows an extension call and lets only its arguments be edited', () => {
+    const onDecide = vi.fn()
+    const data = {
+      tool: 'extension_tool',
+      action: 'Run extension tool',
+      extension: 'Demo (demo-ext, user-installed)',
+      extension_id: 'demo-ext',
+      extension_tool: 'write',
+      tool_description: 'Writes a file.',
+      arguments_json: '{"path":"a.txt"}',
+    }
+    render(<ApprovalCard actions={[{ id: 'i1', data }]} busy={false} onDecide={onDecide} />)
+    expect(screen.getByText('Run an extension tool')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Edit/ }))
+    expect(screen.queryByRole('textbox', { name: 'extension tool' })).toBeNull()
+    expect(screen.getByText('write')).toBeTruthy()
+    const args = screen.getByLabelText('arguments json')
+    expect(args.tagName).toBe('TEXTAREA')
+    fireEvent.change(args, { target: { value: '{"path":"b.txt"}' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save & approve/ }))
+    expect(onDecide).toHaveBeenCalledWith({
+      action: 'EDIT',
+      updatedArgs: { arguments_json: '{"path":"b.txt"}' },
+      interruptId: 'i1',
+    })
+  })
+
   it('approves or rejects everything shown', () => {
     const onDecide = vi.fn()
     render(<ApprovalCard actions={[{ id: 'i1', data: EMAIL }, { id: 'i2', data: EMAIL }]} busy={false} onDecide={onDecide} />)

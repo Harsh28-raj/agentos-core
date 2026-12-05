@@ -29,16 +29,26 @@ async def lifespan(app: FastAPI):
     await init_db()
     try:
         jobs = background_jobs() if config.SCHEDULER_ENABLED else nullcontext()
-        async with open_checkpointer() as (saver, kind), jobs as background:
+        async with open_checkpointer() as (saver, kind), jobs as background, _extensions() as extensions:
             app.state.checkpointer_kind = kind
             app.state.background = background  # scheduler + collectors, or None when disabled
-            app.state.graph = _build_graph(saver)
+            app.state.extensions = extensions  # ExtensionHost (desktop mode), or None
+            app.state.graph = _build_graph(saver, extensions)
             yield
     finally:
         await optimize_async(engine)  # refresh SQLite planner statistics; no-op on Postgres
 
 
-def _build_graph(saver):
+def _extensions():
+    """Extensions start in the background and stop on shutdown (SPEC-P2.3). Desktop mode only."""
+    if not config.EXTENSIONS_ENABLED:
+        return nullcontext()
+    from app.extensions import default_roots
+    from app.extensions.host import default_builtin_dir, open_extension_host
+    return open_extension_host(default_roots(default_builtin_dir()))
+
+
+def _build_graph(saver, extensions=None):
     """The supervisor graph, or None (chat endpoints then answer 503 with a clear reason)."""
     if not config.GROQ_API_KEY:
         # Without a key every message would wait through the client's retries and then fail
@@ -47,7 +57,7 @@ def _build_graph(saver):
         return None
     try:
         from app.ai.agents.supervisor import build_supervisor_graph
-        return build_supervisor_graph(checkpointer=saver)
+        return build_supervisor_graph(checkpointer=saver, extensions=extensions)
     except Exception as e:
         # Keep auth/health endpoints up; chat endpoints answer 503
         logger.error(f"Could not build the agent graph: {e}")

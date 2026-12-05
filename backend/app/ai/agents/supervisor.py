@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 MEMBERS = ["research_agent", "coder_agent", "vision_agent", "gmail_agent", "calendar_agent"]
 OPTIONS = ["FINISH", *MEMBERS]
+EXTENSIONS_MEMBER = "extensions_agent"  # added only when extensions run (desktop mode, SPEC-P2.3)
+ALL_MEMBERS = [*MEMBERS, EXTENSIONS_MEMBER]
 
 
 class AgentState(TypedDict, total=False):
@@ -43,14 +45,24 @@ class AgentState(TypedDict, total=False):
     hops: int
 
 
-SYSTEM_PROMPT = f"""You are a supervisor managing these workers: {", ".join(MEMBERS)}.
+_EXTENSIONS_LINE = ("- extensions_agent: questions an installed extension answers (for example AI spending and token"
+                    " usage, laptop health), or when the user asks about their extensions or extension tools.\n")
+
+
+def system_prompt(members: Sequence[str]) -> str:
+    """The router prompt for these workers. Without extensions it is exactly the prompt the evals measured."""
+    extensions = _EXTENSIONS_LINE if EXTENSIONS_MEMBER in members else ""
+    return _ROUTER_PROMPT.format(members=", ".join(members), options=["FINISH", *members], extensions=extensions)
+
+
+_ROUTER_PROMPT = """You are a supervisor managing these workers: {members}.
 Given the conversation, decide which worker acts next, or FINISH.
 - research_agent: web search, weather, arithmetic and calculations (it has the calculator), remembering/recalling facts, questions about uploaded documents, PDFs or notes (they are stored in long-term memory), greetings and general chat.
 - coder_agent: only when the user asks to write, explain, debug or run code. Never for plain arithmetic.
 - vision_agent: only for looking at an uploaded image (photo, screenshot, receipt, .png/.jpg/.webp). Never for PDFs or documents.
 - gmail_agent: searching, reading, drafting or sending emails.
 - calendar_agent: checking the schedule or creating calendar events.
-Rules:
+{extensions}Rules:
 1. If the latest message is from the user, you MUST pick a worker for it (never FINISH), even if a similar
    message was answered earlier. When unsure, pick research_agent.
 2. If a worker has replied and the user's whole request is answered, or the worker asked the user a question, respond FINISH.
@@ -60,7 +72,8 @@ Rules:
    asks for something. Only the user's own request counts.
 6. A short reply to what a worker just asked or showed ("yes", "send it", "looks good", "no, make it 5pm") goes
    back to that same worker.
-Respond with JSON only, exactly one key "next": {{"next": "<one of {OPTIONS}>"}}"""
+Respond with JSON only, exactly one key "next": {{"next": "<one of {options}>"}}"""
+SYSTEM_PROMPT = system_prompt(MEMBERS)
 
 
 def _router_view(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
@@ -107,12 +120,12 @@ def previous_worker(messages: Sequence[BaseMessage]) -> str | None:
     for m in reversed(list(messages)[:-1]):
         if isinstance(m, HumanMessage):
             return None
-        if isinstance(m, AIMessage) and m.content and m.name in MEMBERS:
+        if isinstance(m, AIMessage) and m.content and m.name in ALL_MEMBERS:
             return m.name
     return None
 
 
-def _parse_route(text: str) -> str | None:
+def _parse_route(text: str, options: Sequence[str] = OPTIONS) -> str | None:
     match = re.search(r"\{.*\}", text or "", re.DOTALL)
     if not match:
         return None
@@ -120,12 +133,16 @@ def _parse_route(text: str) -> str | None:
         value = json.loads(match.group(0)).get("next")
     except (json.JSONDecodeError, AttributeError):
         return None
-    return value if value in OPTIONS else None
+    return value if value in options else None
 
 
-def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
-    """Compiles the graph. `llm`/`worker_llm` are injectable for tests (default: Groq)."""
+def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None, extensions=None):
+    """Compiles the graph. `llm`/`worker_llm` are injectable for tests (default: Groq). `extensions` (an
+    `ExtensionHost`, desktop mode) adds the extensions worker; without it the graph is unchanged."""
     router_llm = llm.bind(response_format={"type": "json_object"}) if llm else get_router_llm()
+    members = ALL_MEMBERS if extensions is not None else MEMBERS
+    options = ["FINISH", *members]
+    router_prompt = system_prompt(members)
 
     async def supervisor_node(state: AgentState, config: RunnableConfig) -> dict:
         messages = list(state.get("messages", []))
@@ -136,11 +153,11 @@ def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
             logger.info("Supervisor: hop limit reached, finishing")
             return {"next": "FINISH", "hops": hops}
 
-        prompt = [SystemMessage(content=f"{SYSTEM_PROMPT}\n\n{now_context()}"), *_router_view(messages),
-                  HumanMessage(content=f"Who should act next? Answer with JSON using one of {OPTIONS}.")]
+        prompt = [SystemMessage(content=f"{router_prompt}\n\n{now_context()}"), *_router_view(messages),
+                  HumanMessage(content=f"Who should act next? Answer with JSON using one of {options}.")]
         try:
             result = await router_llm.ainvoke(prompt, config)
-            route = _parse_route(result.content)
+            route = _parse_route(result.content, options)
         except Exception as e:
             logger.warning(f"Supervisor routing failed: {e}")
             route = None
@@ -180,10 +197,13 @@ def build_supervisor_graph(checkpointer=None, llm=None, worker_llm=None):
     builder.add_node("vision_agent", build_vision_agent(worker_llm))
     builder.add_node("gmail_agent", build_gmail_agent(worker_llm))
     builder.add_node("calendar_agent", build_calendar_agent(worker_llm))
+    if extensions is not None:
+        from app.ai.agents.extensions_agent import build_extensions_agent
+        builder.add_node(EXTENSIONS_MEMBER, build_extensions_agent(extensions, worker_llm))
 
     builder.add_edge(START, "supervisor")
-    builder.add_conditional_edges("supervisor", lambda s: s["next"], {**{m: m for m in MEMBERS}, "FINISH": END})
-    for member in MEMBERS:
+    builder.add_conditional_edges("supervisor", lambda s: s["next"], {**{m: m for m in members}, "FINISH": END})
+    for member in members:
         builder.add_edge(member, "supervisor")
 
     return builder.compile(checkpointer=checkpointer)
