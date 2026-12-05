@@ -3,7 +3,7 @@
 Incremental rule (SPEC-P4.1 "Incremental rescan"): a directory's mtime changes when an entry is created, deleted or
 renamed directly inside it (NTFS, ext4, APFS). If the mtime equals the one recorded when the directory was last fully
 listed, and that recording was not "racy" (mtime too close to the listing time for coarse clocks), its children are
-taken from the index and only its subdirectories are visited. `full=True` lists everything.
+taken from the index and only its subdirectories are visited. A full scan lists everything.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ _FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x
 ScanDir = Callable[[str], AbstractContextManager[Iterator[os.DirEntry[str]]]]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Progress:
     files_seen: int
     dirs_scanned: int
@@ -40,7 +40,7 @@ class Progress:
     done: bool
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class RootScan:
     root_id: int
     path: str
@@ -111,17 +111,33 @@ def _ext(name: str) -> str:
     return os.path.splitext(name)[1][1:].lower()
 
 
+@dataclass(frozen=True, slots=True)
+class ScannerContext:
+    """Dependencies and per-root state supplied to a scanner by the index."""
+
+    root_id: int
+    root_path: str
+    reader: sqlite3.Connection
+    send: Callable[[list[Op]], None]
+    deny: DenyList
+    scandir: ScanDir
+    clock: Callable[[], float]
+    full: bool
+    should_stop: Callable[[], bool]
+    tracker: ProgressTracker
+    ops_per_send: int = 500
+    send_seconds: float = 0.5
+
+
 class RootScanner:
     """Scans one root on the calling thread. `send` hands ordered operations to the writer."""
 
-    def __init__(self, *, root_id: int, root_path: str, reader: sqlite3.Connection, send: Callable[[list[Op]], None],
-                 deny: DenyList, scandir: ScanDir, clock: Callable[[], float], full: bool,
-                 should_stop: Callable[[], bool], tracker: ProgressTracker, ops_per_send: int = 500,
-                 send_seconds: float = 0.5) -> None:
-        self.root_id, self.root_path = root_id, root_path
-        self._reader, self._send, self._deny, self._scandir = reader, send, deny, scandir
-        self._clock, self._full, self._should_stop, self._tracker = clock, full, should_stop, tracker
-        self._ops_per_send, self._send_seconds = ops_per_send, send_seconds
+    def __init__(self, context: ScannerContext) -> None:
+        self.root_id, self.root_path = context.root_id, context.root_path
+        self._reader, self._send, self._deny, self._scandir = context.reader, context.send, context.deny, context.scandir
+        self._clock, self._full = context.clock, context.full
+        self._should_stop, self._tracker = context.should_stop, context.tracker
+        self._ops_per_send, self._send_seconds = context.ops_per_send, context.send_seconds
         self._ops: list[Op] = []
         self._last_send = time.monotonic()
         self._visited: set[tuple[int, int]] = set()

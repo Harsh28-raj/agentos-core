@@ -28,7 +28,8 @@ FULL_RESCAN_EVERY_S = 7 * 24 * HOUR_S  # catches in-place edits the watcher miss
 
 
 class Scannable(Protocol):
-    def scan(self, *, full: bool = False, cancel: threading.Event | None = None) -> ScanReport: ...
+    def scan(self, *, cancel: threading.Event | None = None) -> ScanReport: ...
+    def full_scan(self, *, cancel: threading.Event | None = None) -> ScanReport: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +105,8 @@ class RescanJob:
 
     async def _scan(self, full: bool) -> ScanReport:
         cancel = threading.Event()
-        task = asyncio.ensure_future(asyncio.to_thread(self._index.scan, full=full, cancel=cancel))
+        scan = self._index.full_scan if full else self._index.scan
+        task = asyncio.ensure_future(asyncio.to_thread(scan, cancel=cancel))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:

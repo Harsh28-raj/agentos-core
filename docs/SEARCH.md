@@ -1,8 +1,8 @@
 # File search
 
-FINAL_PLAN §6.3. Built so far: **P4.1, the filename + path index core** (`backend/app/search/`). Not yet wired into the
-app: the scheduled rescan and live updates come in P4.1b, contents/embeddings in P4.2–P4.3, the extension and UI in
-P4.5. Spec: [specs/SPEC-P4.1-filename-index.md](specs/SPEC-P4.1-filename-index.md).
+FINAL_PLAN §6.3. Built so far: the filename index, live updates and scheduled rescans (`backend/app/search/`). These
+are not yet wired into the app; content and embeddings come in P4.2–P4.3, and the extension and UI in P4.5.
+Spec: [specs/SPEC-P4.1-filename-index.md](specs/SPEC-P4.1-filename-index.md).
 
 ## What it does
 Indexes the **name and path** of every file and folder under the roots it is given (by default every fixed drive)
@@ -24,16 +24,16 @@ milliseconds, and stays current with cheap incremental rescans. Never reads file
 
 ## API
 ```python
-from app.search import FileIndex, discover_roots
+from app.search import FileIndex, SearchFilters, discover_roots
 
 index = FileIndex(data_dir / "search.db")         # creates/migrates; raises SearchUnavailable without FTS5 trigram
 for drive in discover_roots():                     # Windows: fixed drives (C:\, D:\); elsewhere: /
     index.add_root(drive)                          # ValueError if missing or overlapping a root
 report = index.scan(progress=on_progress, cancel=stop_event)   # blocking: run in a thread
 index.scan()                                       # incremental: only changed folders are re-listed
-index.scan(full=True)                              # re-list everything (in-place edits' size/mtime)
+index.full_scan()                                  # re-list everything (in-place edits' size/mtime)
 index.rebuild()                                    # wipe rows, full scan (after a deny-list change)
-index.query("invoice 2024", limit=10, ext="pdf", modified_after=datetime(2024, 1, 1), root="D:\\")
+index.query("invoice 2024", limit=10, filters=SearchFilters(ext="pdf", modified_after=datetime(2024, 1, 1), root="D:\\"))
 index.remove_root("D:\\"); index.stats(); index.close()       # close() runs PRAGMA optimize
 ```
 `SearchResult`: `path`, `name`, `ext`, `size`, `modified` (epoch s), `is_dir`, `root_id`, `tier`, `score`,
@@ -57,7 +57,7 @@ every 5,000 rows or 1 s, so queries see results while the first scan runs.
 A folder's mtime changes when something is created, deleted or renamed directly in it. Unchanged folders (and not
 "racy", i.e. modified ≥ 2 s before they were listed) are not re-listed; their subfolders are still visited. Vanished
 entries are deleted (folders with their subtree). Edits that keep a folder's entries (a file's new size/mtime) are
-picked up by `full=True`, and live by watchdog in P4.1b.
+picked up by `full_scan()`, and live by watchdog in P4.1b.
 
 ## Deny-list
 Never stored: `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `credentials.json`, `token.json`, `.netrc`,

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from watchdog.events import EventsLostEvent
 
-from app.search import FileIndex, ScanBusy
+from app.search import FileIndex, IndexEnvironment, ScanBusy
 from app.search.jobs import FullScanMarker, RescanJob, RescanOptions
 from app.search.watch import ChangePlanner, IndexWatcher, WatchOptions
 
@@ -157,11 +157,11 @@ def test_changes_during_a_scan_are_applied_after_it(tmp_path, root):
     with FileIndex(db) as index:
         index.add_root(root)
         index.scan()
-        slow = FileIndex(db, scandir=slow_scandir)
+        slow = FileIndex(db, environment=IndexEnvironment(scandir=slow_scandir))
         slow._scan_lock = index._scan_lock  # same process-wide lock, as one FileIndex would have
         watcher = IndexWatcher(index, options=FAST)
         watcher.start()
-        scan = threading.Thread(target=lambda: slow.scan(full=True))
+        scan = threading.Thread(target=slow.full_scan)
         try:
             time.sleep(0.3)
             scan.start()
@@ -215,7 +215,13 @@ class FakeIndex:
         self.busy, self.block = busy, block
         self.cancel: threading.Event | None = None
 
-    def scan(self, *, full=False, cancel=None):
+    def scan(self, *, cancel=None):
+        return self._scan(False, cancel)
+
+    def full_scan(self, *, cancel=None):
+        return self._scan(True, cancel)
+
+    def _scan(self, full, cancel):
         if self.busy:
             self.busy -= 1
             raise ScanBusy("busy")

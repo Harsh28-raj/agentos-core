@@ -48,11 +48,21 @@ def subtree_bounds(path: str, sep: str) -> tuple[str, str]:
     return prefix, prefix[:-1] + chr(ord(prefix[-1]) + 1)
 
 
-@dataclass
+@dataclass(slots=True)
 class WriterStats:
     upserted: int = 0
     deleted: int = 0
     commits: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class WriterOptions:
+    """Bounded batching and memory settings for one writer."""
+
+    batch_rows: int = 5000
+    flush_seconds: float = 1.0
+    max_queue: int = 64
+    cache_kib: int = 65536
 
 
 _STOP = object()
@@ -61,14 +71,15 @@ _STOP = object()
 class BatchWriter:
     """Owns one connection on its own thread. `put()` blocks while the queue is full (back-pressure)."""
 
-    def __init__(self, connect: Callable[[], sqlite3.Connection], *, sep: str, batch_rows: int = 5000,
-                 flush_seconds: float = 1.0, max_queue: int = 64, cache_kib: int = 65536) -> None:
+    def __init__(self, connect: Callable[[], sqlite3.Connection], *, sep: str,
+                 options: WriterOptions | None = None) -> None:
+        options = options or WriterOptions()
         self._connect = connect
         self._sep = sep
-        self._batch_rows = batch_rows
-        self._flush_seconds = flush_seconds
-        self._cache_kib = cache_kib  # page cache for this connection only: index inserts +20 % (SPEC-P4.1)
-        self._queue: queue.Queue[object] = queue.Queue(maxsize=max_queue)
+        self._batch_rows = options.batch_rows
+        self._flush_seconds = options.flush_seconds
+        self._cache_kib = options.cache_kib  # page cache for this connection only: index inserts +20 % (SPEC-P4.1)
+        self._queue: queue.Queue[object] = queue.Queue(maxsize=options.max_queue)
         self._failed = threading.Event()
         self._error: BaseException | None = None
         self._thread = threading.Thread(target=self._run, name="search-writer", daemon=True)

@@ -20,28 +20,30 @@ app yet). NTFS MFT/USN reader: later (needs admin). No new dependencies.
    rows; unreadable folders are counted and skipped; the user cancels → `cancel.set()` → scan stops after the current
    folder, `cancelled=True`, `last_scan_at` unchanged, the next scan continues where it is needed.
 2. Later rescans (P4.1b schedule) → `scan()` re-lists only folders whose mtime changed → adds, renames and deletes
-   applied. `scan(full=True)` re-lists everything (picks up in-place edits' size/mtime); `rebuild()` wipes and rescans.
-3. User types → host debounces → `query(text, limit, ext, modified_after, root)` → ranked `SearchResult`s with
+   applied. `full_scan()` re-lists everything (picks up in-place edits' size/mtime); `rebuild()` wipes and rescans.
+3. User types → host debounces → `query(text, limit, filters)` → ranked `SearchResult`s with
    highlight spans and a snippet. A second scan while one runs → `ScanBusy`.
 
 ## CRUD matrix
 | Entity | Create | Read | Update | Delete | Who / scope |
 |---|---|---|---|---|---|
 | Root | `add_root(path)` (ValueError: not a directory, overlaps a root; idempotent for the same path) | `roots()` | `scan()` sets `last_scan_*` | `remove_root(id or path)` (cascades to its rows; ValueError unknown; ScanBusy during a scan) | the one local user (desktop); the host decides which roots |
-| Indexed entry (file/folder) | `scan()` | `query()`, `stats()` | `scan()` (size/mtime on re-list; `full=True` for in-place edits) | `scan()` (vanished), `rebuild()`, `remove_root()` | — |
+| Indexed entry (file/folder) | `scan()` | `query()`, `stats()` | `scan()` (size/mtime on re-list; `full_scan()` for in-place edits) | `scan()` (vanished), `rebuild()`, `remove_root()` | — |
 | Index as a whole | first `FileIndex(path)` (migrates) | — | `rebuild()` | host deletes `search.db*` (`wipe`, P7.2) | — |
 
 ## Contract (Python API, `app.search`)
-- `FileIndex(db_path, *, deny=DEFAULT_DENYLIST, clock=time.time, scandir=os.scandir, batch_rows=5000,
-  flush_seconds=1.0, max_workers=8, query_cap=500, query_budget=0.04)`; context manager; `close()` runs
+- `FileIndex(db_path, *, environment=IndexEnvironment(), options=IndexOptions())`; the environment carries the
+  injected deny-list, clock and scandir;
+  `IndexOptions(batch_rows=5000, flush_seconds=1.0, max_workers=8, query_cap=500, query_budget_s=0.04)`; `close()` runs
   `PRAGMA optimize`. Raises `SearchUnavailable` (no FTS5 trigram: SQLite < 3.34), `SchemaTooNew`.
 - `add_root(path) -> Root` · `roots() -> list[Root]` · `remove_root(root: int | str) -> None`.
-- `scan(roots=None, *, full=False, progress=None, cancel=None, progress_interval=0.5) -> ScanReport` (blocking; the
-  host runs it in a thread). `rebuild(*, progress, cancel, progress_interval) -> ScanReport`.
+- `scan(roots=None, *, progress=None, cancel=None, progress_interval=0.5) -> ScanReport` (blocking; the
+  host runs it in a thread). `full_scan()` accepts the same arguments and re-lists everything;
+  `rebuild(*, progress, cancel, progress_interval) -> ScanReport`.
 - `Progress(files_seen, dirs_scanned, dirs_skipped, errors, elapsed, rate, done)`, called from a scan thread at most
   every `progress_interval` s and once at the end. `ScanReport(roots: tuple[RootScan], files_seen, dirs_scanned,
   dirs_skipped, errors, upserted, deleted, elapsed, cancelled)`.
-- `query(text, limit=10, ext=None, modified_after=None, root=None) -> list[SearchResult]`; `ext` "pdf" / ".PDF" /
+- `query(text, limit=10, filters=SearchFilters()) -> list[SearchResult]`; `ext` "pdf" / ".PDF" /
   list; `modified_after` datetime or epoch s; `root` id or path (ValueError if unknown); `limit < 1` → ValueError.
   `SearchResult(path, name, ext, size, modified, is_dir, root_id, tier, score, highlights, snippet)`.
 - `stats() -> IndexStats(files, dirs, roots)` · `discover_roots(list_drives=None) -> list[str]` · `DenyList`,
@@ -81,7 +83,7 @@ name matches instead (below). Measured on 200k synthetic rows (mean path 134 cha
   Otherwise it is listed and diffed against its indexed children (upsert new/changed, delete vanished; a vanished
   folder deletes its subtree by `path` range). `dir_state` is written after the folder's rows, in the same ordered
   stream, so a cancel or crash never marks a half-listed folder as done. Not detected incrementally: in-place edits
-  (size/mtime of a file in an unchanged folder) → watchdog (P4.1b) or `full=True`. mtime comes from `os.stat(folder)`,
+  (size/mtime of a file in an unchanged folder) → watchdog (P4.1b) or `full_scan()`. mtime comes from `os.stat(folder)`,
   not `DirEntry.stat()`: on NTFS the parent's copy is updated lazily (GOTCHAS).
 - **Skips:** symlinks and Windows reparse points (junctions) are indexed as entries but never followed; an
   `(st_dev, st_ino)` set guards bind-mount loops; `PermissionError`/`OSError` per folder or entry → `errors += 1`;

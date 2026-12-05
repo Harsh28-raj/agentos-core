@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.search import FileIndex  # noqa: E402
+from app.search import FileIndex, IndexEnvironment, IndexOptions, SearchFilters  # noqa: E402
 from app.search.db import connect  # noqa: E402
 from app.search.writer import UPSERT, BatchWriter  # noqa: E402
 
@@ -167,13 +167,13 @@ def _pct(values, p):
 def bench_queries(db_path: Path, queries, label: str) -> None:
     """Twice: with the default 40 ms budget (what users get) and unbounded (the work each query really needs)."""
     for budget_label, budget in (("40 ms budget", 0.04), ("unbounded", 60.0)):
-        with FileIndex(db_path, query_budget=budget) as index:
+        with FileIndex(db_path, options=IndexOptions(query_budget_s=budget)) as index:
             for _, text, ext in queries[:50]:  # warm the page cache like a running app
-                index.query(text, ext=ext)
+                index.query(text, filters=SearchFilters(ext=ext))
             by_kind: dict[str, list[float]] = {}
             for kind, text, ext in queries:
                 start = time.perf_counter()
-                index.query(text, ext=ext)
+                index.query(text, filters=SearchFilters(ext=ext))
                 by_kind.setdefault(kind, []).append((time.perf_counter() - start) * 1000)
         every = [t for times in by_kind.values() for t in times]
         print(f"\nqueries {label}, {budget_label}: {len(every)} mixed  p50 {_pct(every, 50):.1f} ms  "
@@ -199,7 +199,7 @@ def make_tree(root: Path, files: int, seed: int = 3) -> None:
 
 def bench_scan(tmp: Path, folder: Path, label: str) -> Path:
     db_path = tmp / f"scan-{abs(hash(label))}.db"
-    with FileIndex(db_path, clock=lambda: time.time() + 10) as index:  # +10 s: freshly made dirs are not "racy"
+    with FileIndex(db_path, environment=IndexEnvironment(clock=lambda: time.time() + 10)) as index:
         index.add_root(folder)
         first = index.scan()
         again = index.scan()

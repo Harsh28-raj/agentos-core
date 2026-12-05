@@ -13,10 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from app.search import DEFAULT_DENYLIST, FileIndex, ScanBusy, SchemaTooNew, discover_roots
+from app.search import (
+    DEFAULT_DENYLIST,
+    FileIndex,
+    IndexEnvironment,
+    IndexOptions,
+    ScanBusy,
+    SchemaTooNew,
+    SearchFilters,
+    discover_roots,
+)
 from app.search import db as search_db
 from app.search.drives import normalize_root
-from app.search.writer import DELETE_TREE, UPSERT, BatchWriter
+from app.search.writer import DELETE_TREE, UPSERT, BatchWriter, WriterOptions
 
 LATER = 10.0  # clock offset: directories made by the test are older than the "racy" window when scanned
 
@@ -44,12 +53,13 @@ def tree(tmp_path):
 
 @pytest.fixture
 def index(tmp_path):
-    with FileIndex(tmp_path / "data" / "search.db", clock=_clock, flush_seconds=0.05) as idx:
+    with FileIndex(tmp_path / "data" / "search.db", environment=IndexEnvironment(clock=_clock),
+                   options=IndexOptions(flush_seconds=0.05)) as idx:
         yield idx
 
 
 def _paths(index, text, **kw):
-    return [Path(r.path).name for r in index.query(text, limit=50, **kw)]
+    return [Path(r.path).name for r in index.query(text, limit=50, filters=SearchFilters(**kw))]
 
 
 def _indexed(index) -> set[str]:
@@ -153,7 +163,7 @@ def test_scan_indexes_tree_and_skips_deny_list(index, tree):
 
 def test_deny_list_is_configurable(tmp_path, tree):
     deny = DEFAULT_DENYLIST.extended(dir_names=("old",), file_patterns=("*.md", "*.py"))
-    with FileIndex(tmp_path / "s.db", deny=deny, clock=_clock) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(deny=deny, clock=_clock)) as idx:
         idx.add_root(tree)
         idx.scan()
         assert _indexed(idx) == {"docs", "src", "reports", "Annual Report 2024.pdf", "report.txt"}
@@ -167,7 +177,7 @@ def test_permission_error_is_counted_not_raised(tmp_path, tree):
             raise PermissionError(path)
         return os.scandir(path)
 
-    with FileIndex(tmp_path / "s.db", scandir=scandir, clock=_clock) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(scandir=scandir, clock=_clock)) as idx:
         idx.add_root(tree)
         report = idx.scan()
         assert report.errors == 1 and not report.cancelled
@@ -256,7 +266,7 @@ def test_parallel_roots_each_get_a_worker(tmp_path):
             entered.wait()  # all three roots are being listed at the same time
         return os.scandir(path)
 
-    with FileIndex(tmp_path / "s.db", scandir=scandir, clock=_clock) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(scandir=scandir, clock=_clock)) as idx:
         for r in roots:
             idx.add_root(r)
         report = idx.scan()
@@ -285,7 +295,7 @@ def test_cancel_stops_the_scan_and_keeps_partial_rows_consistent(tmp_path):
             cancel.set()
         return os.scandir(path)
 
-    with FileIndex(tmp_path / "s.db", scandir=scandir, clock=_clock) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(scandir=scandir, clock=_clock)) as idx:
         idx.add_root(root)
         report = idx.scan(cancel=cancel)
         assert report.cancelled and len(listed) == 5
@@ -302,7 +312,7 @@ def test_second_scan_while_running_raises_busy(tmp_path, tree):
         release.wait(10)
         return os.scandir(path)
 
-    with FileIndex(tmp_path / "s.db", scandir=scandir, clock=_clock) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(scandir=scandir, clock=_clock)) as idx:
         idx.add_root(tree)
         worker = threading.Thread(target=idx.scan)
         worker.start()
@@ -355,7 +365,7 @@ def test_full_rescan_sees_in_place_edits_and_rebuild_starts_over(index, tree):
     os.utime(target, ns=(target.stat().st_atime_ns, target.stat().st_mtime_ns + 5_000_000_000))
     index.scan()  # incremental: the folder's entries did not change, so the edit waits for watchdog or a full scan
     assert index.query("main.py")[0].size == 1
-    index.scan(full=True)
+    index.full_scan()
     assert index.query("main.py")[0].size == len(b"much longer content now")
     report = index.rebuild()
     assert report.upserted == 9 and index.stats().files == 5 and _paths(index, "main") == ["main.py"]
@@ -418,7 +428,7 @@ def test_filters_ext_modified_after_root(ranked, tmp_path):
     ranked.scan()
     assert _paths(ranked, "budget", root=str(other)) == ["budget-other.txt"]
     with pytest.raises(ValueError):
-        ranked.query("budget", root=999)
+        ranked.query("budget", filters=SearchFilters(root=999))
 
 
 def test_short_queries_use_name_prefix(ranked):
@@ -459,7 +469,7 @@ def test_results_carry_snippet_and_highlights(ranked):
 
 
 def test_query_budget_bounds_the_slow_tiers(tmp_path, ranked):
-    with FileIndex(ranked._path, query_budget=0) as no_time:  # budget spent: only the exact-name lookup runs
+    with FileIndex(ranked._path, options=IndexOptions(query_budget_s=0)) as no_time:
         assert {r.tier for r in no_time.query("budget")} == {0}
 
 
@@ -474,7 +484,8 @@ def test_queries_work_while_a_scan_is_writing(tmp_path):
     for i in range(200):
         _touch(root / f"d{i % 10}" / f"item{i}.txt")
     seen_during_scan = []
-    with FileIndex(tmp_path / "s.db", clock=_clock, batch_rows=10, flush_seconds=0.01) as idx:
+    with FileIndex(tmp_path / "s.db", environment=IndexEnvironment(clock=_clock),
+                   options=IndexOptions(batch_rows=10, flush_seconds=0.01)) as idx:
         idx.add_root(root)
         idx.scan(progress=lambda p: seen_during_scan.append(len(idx.query("item", limit=500))),
                  progress_interval=0)
@@ -489,7 +500,7 @@ def _writer(tmp_path, **kw):
     FileIndex(path).close()
     conn = search_db.connect(path)
     conn.execute("INSERT INTO roots (id, path, added_at) VALUES (1, 'R', 0)")
-    writer = BatchWriter(lambda: search_db.connect(path), sep="/", **kw)
+    writer = BatchWriter(lambda: search_db.connect(path), sep="/", options=WriterOptions(**kw))
     writer.start()
     try:
         yield writer, conn

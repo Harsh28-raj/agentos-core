@@ -31,7 +31,7 @@ _CHECK_EVERY = 1000  # SQLite VM steps between deadline checks
 _WORDS = re.compile(r"[\s/\\]+")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SearchResult:
     path: str
     name: str
@@ -46,11 +46,32 @@ class SearchResult:
     snippet: str  # the path, shortened around the first match, matches wrapped in [ ]
 
 
-@dataclass
+@dataclass(slots=True)
 class _Candidate:
     row: tuple[Any, ...]
     tier: int
     bm25: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class QueryOptions:
+    """Filters and work limits for a search."""
+
+    limit: int = 10
+    ext: Iterable[str] | None = None
+    modified_after: float | None = None
+    root_id: int | None = None
+    cap: int = 500
+    budget_s: float = 0.04
+
+
+@dataclass(frozen=True, slots=True)
+class _PathQuery:
+    fts_terms: list[str]
+    terms: list[str]
+    where: str
+    params: list[Any]
+    cap: int
 
 
 def _phrase(term: str) -> str:
@@ -142,9 +163,9 @@ class _Budget:
         return out
 
 
-def search(conn: sqlite3.Connection, text: str, *, limit: int = 10, ext: Iterable[str] | None = None,
-           modified_after: float | None = None, root_id: int | None = None, cap: int = 500, budget: float = 0.04) -> list[SearchResult]:
-    """`budget` (seconds) bounds tiers 1-3; the exact-name lookup always runs (SPEC-P4.1 "Query budget")."""
+def search(conn: sqlite3.Connection, text: str, options: QueryOptions) -> list[SearchResult]:
+    """The time budget bounds tiers 1-3; exact-name lookup always runs (SPEC-P4.1)."""
+    limit, cap = options.limit, options.cap
     if limit < 1:
         raise ValueError("limit must be at least 1")
     text = " ".join(text.split())
@@ -154,7 +175,7 @@ def search(conn: sqlite3.Connection, text: str, *, limit: int = 10, ext: Iterabl
     if not terms:
         return []
     long_terms = [t for t in terms if len(t) >= MIN_TRIGRAM]
-    where, params = _filters(ext, modified_after, root_id)
+    where, params = _filters(options.ext, options.modified_after, options.root_id)
     found: dict[int, _Candidate] = {}
 
     def add(rows: Iterable[tuple[Any, ...]], tier: int, bm25: float | None = None) -> None:
@@ -167,7 +188,7 @@ def search(conn: sqlite3.Connection, text: str, *, limit: int = 10, ext: Iterabl
 
     add(conn.execute(f"SELECT {_COLUMNS} FROM files f WHERE f.name = ?{where} LIMIT ?",
                      [text, *params, limit]), TIER_EXACT)
-    timer = _Budget(conn, budget)
+    timer = _Budget(conn, options.budget_s)
     add(timer.rows(f"SELECT {_COLUMNS} FROM files f WHERE f.name >= ? AND f.name < ?{where} LIMIT ?",
                      [text, text + "\U0010ffff", *params, cap]), TIER_PREFIX)
     if len(text) >= MIN_TRIGRAM:
@@ -181,26 +202,25 @@ def search(conn: sqlite3.Connection, text: str, *, limit: int = 10, ext: Iterabl
             f"WHERE files_fts MATCH ?{short_sql}{where} ORDER BY files_fts.rowid DESC LIMIT ?",
             [" AND ".join(phrases), *short_params, *params, cap]), TIER_NAME)
         if len(found) < limit:
-            _add_path_matches(timer, add, fts_terms, terms if long_terms else [text], where, params, cap)
+            _add_path_matches(timer, add, _PathQuery(fts_terms, terms if long_terms else [text], where, params, cap))
     ranked = sorted(found.values(), key=lambda c: (
         c.tier, len(c.row[2]) if c.tier <= TIER_PREFIX else c.bm25, -c.row[5], c.row[1]))
     marks = terms if long_terms else [text]
     return [_result(c, marks) for c in ranked[:limit]]
 
 
-def _add_path_matches(timer: _Budget, add: Any, fts_terms: list[str], terms: list[str], where: str,
-                      params: list[Any], cap: int) -> None:
+def _add_path_matches(timer: _Budget, add: Any, query: _PathQuery) -> None:
     """Tier 3: rows below a folder whose name matches one of the words, keeping those whose path has every word."""
     folders = timer.rows(
         "SELECT f.path, bm25(files_fts) FROM files_fts JOIN files f ON f.id = files_fts.rowid "
         "WHERE files_fts MATCH ? AND f.is_dir = 1 ORDER BY files_fts.rowid DESC LIMIT ?",
-        [" OR ".join(_phrase(t) for t in fts_terms), _FOLDER_CAP])
-    wanted = [t.casefold() for t in terms]
-    remaining = cap
+        [" OR ".join(_phrase(t) for t in query.fts_terms), _FOLDER_CAP])
+    wanted = [t.casefold() for t in query.terms]
+    remaining = query.cap
     for folder, bm25 in sorted(folders, key=lambda f: f[1]):
         low, high = folder + os.sep, folder + chr(ord(os.sep) + 1)
-        rows = timer.rows(f"SELECT {_COLUMNS} FROM files f WHERE f.path >= ? AND f.path < ?{where} LIMIT ?",
-                          [low, high, *params, remaining])
+        rows = timer.rows(f"SELECT {_COLUMNS} FROM files f WHERE f.path >= ? AND f.path < ?{query.where} LIMIT ?",
+                          [low, high, *query.params, remaining])
         add((r for r in rows if all(t in r[1].casefold() for t in wanted)), TIER_PATH, bm25)
         remaining -= len(rows)
         if remaining <= 0:

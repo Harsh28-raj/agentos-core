@@ -18,7 +18,7 @@ and embeddings: P4.2/P4.3. NTFS USN journal: later.
    observer → incremental `scan([root])` of that root (dead observers are also replaced).
 3. A scan holds the scan lock → `apply()` raises `ScanBusy` → dirty paths are put back and reconciled after it.
 4. Every 6 h (±10 min) the scheduler runs `RescanJob` → `scan()` incremental; when the marker file says the last full
-   rescan is ≥ 7 days old → `scan(full=True)` (catches in-place edits made while the app was closed). App shutdown
+   rescan is ≥ 7 days old → `full_scan()` (catches in-place edits made while the app was closed). App shutdown
    cancels the task → the scan's `cancel` event is set and the job waits for the thread.
 
 ## Contract (`app.search.watch`, `app.search.jobs`; not exported from `app.search`, so watchdog loads only when used)

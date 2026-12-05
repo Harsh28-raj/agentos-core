@@ -24,7 +24,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
    `minimumReleaseAgeExclude` list).
 2. **P1.7 done:** desktop chat on the shared `packages/chat-ui`. The web `frontend/` still has its own copies until
    P1.2b moves it onto `api-client` + `chat-ui` + `shared/ui`.
-3. **Parallel:** P4.1b is done (session-6). Next in search: P4.1c (CODING_RULES pass on `app/search`), then P4.2.
+3. **Search:** P4.1b and P4.1c are done. Next: P4.2 (content extraction + chunking).
 4. **After P1.7/P1.5:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.9 installer (P1.4 sidecar is done: build it with `backend/scripts/build_sidecar.py`, bundle with
    `tauri build --config src-tauri/tauri.sidecar.conf.json`, DESKTOP.md).
 5. **P1.4 follow-ups (outside P1.4's owned paths):** (a) desktop mode leaves `UPLOAD_DIR` at its server default
@@ -56,6 +56,7 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-05 | P4.1c | this commit | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
 | 2026-12-02 | P1.5 | this commit | Global `Ctrl+Shift+Space`, status-aware tray, close-to-tray, native launch-at-login and typed IPC; 20 Rust tests + Clippy + desktop check green |
 | 2026-12-02 | P1.4 | bad79f6 | `agentosd` PyInstaller one-dir on Python 3.11 (numpy → 2.4.6): 140 MB / 966 files (262 MB before dropping 110 MB of Google discovery docs + Postgres/Redis), `/health` 2.0 s warm / 2.9 s first run on a quiet machine, idle 135 MB private; one-file rejected (slower under the same load, leaves `%TEMP%` orphans when killed); shell → bundled sidecar → kill verified; CI `sidecar` job |
 | 2026-12-02 | P1.7 | e113642 | Desktop chat: `packages/chat-ui` (model, `useChatSession`, ApprovalCard/Markdown/ThreadSidebar/Composer) + `features/chat`; 9 + 28 tests |
