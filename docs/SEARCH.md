@@ -11,7 +11,7 @@ characters via an FTS5 trigram index, 1–2 characters by name prefix) or by fol
 milliseconds, and stays current with cheap incremental rescans. Never reads file contents. Never stores secrets
 (`.env`, keys, credentials, password-manager exports) and never walks system/noise folders (deny-list below).
 
-## Package layout (self-contained, D-33: standard library only)
+## Package layout (self-contained, D-33)
 | File | Role |
 |---|---|
 | `index.py` | `FileIndex`: the one entry point (roots, scan, rebuild, query, stats, close) |
@@ -98,6 +98,33 @@ scans. Event→row ≈ 0.75 s (p50, Windows). Deny-listed entries are never writ
 events, a new folder over 20,000 entries or a dead observer → incremental rescan of that root. During a scan, changes
 wait and are applied after it. `stop()` joins every thread; call `sync_roots()` after adding/removing a root.
 `RescanJob` (`app.search.jobs`) is the scheduler job: incremental every 6 h, full when the marker file is ≥ 7 days old.
+
+## Content extraction (P4.2, [spec](specs/SPEC-P4.2-content-extraction.md))
+
+`app.search.extract` turns files in the folders the user chose into text chunks for content search (P4.3 ranks
+them). The filename index above still never reads contents. One entry point:
+
+```python
+pool = ExtractionPool(PoolOptions())                     # on the running loop; await pool.close() on shutdown
+extractor = ContentExtractor(FileAccess(chosen_folders, deny), ContentCache(cache_dir / "content.db"), pool)
+doc = await extractor.extract_file(path)                 # -> ExtractedDocument(path, kind, chunks, cached)
+```
+
+| File | Role |
+|---|---|
+| `files.py` | `FileAccess.read`: real path (links resolved) must be inside a chosen folder; no deny-listed folder on the way or secret file name; regular file of a supported type; bounded read; the opened file must be the authorized one |
+| `text.py`, `office.py` | bytes → text: UTF-8 text/code, PDF (`pypdf`), basic DOCX/PPTX/XLSX (standard library OOXML reader; archive, XML and output limits) |
+| `worker.py` | `ExtractionPool`: long-lived spawned workers, one request each at a time; hard per-task timeout (kill + replace), crash recovery, bounded admission (`ExtractionBusy`) |
+| `isolation.py` | Worker limits: Windows Job Object (768 MiB committed memory, below-normal priority, killed with the job) via `ctypes`; POSIX `RLIMIT_AS` + `nice` |
+| `cache.py` | `ContentCache`: rebuildable SQLite under `cache/`, key = hash of bytes + kind + extractor revision (+ `pypdf` version) + limits; LRU by entry count and text bytes |
+| `chunking.py` | `chunk_text`: source slices with Unicode offsets; paragraph → sentence → whitespace splits; char/token caps, overlap |
+| `pipeline.py` | `ContentExtractor`: read → cache → worker → chunks; blocking work in threads, parsing in workers |
+
+Errors carry user-safe messages only (`FileNotAllowed`, `ExtractionError`, `ExtractionBusy`). Workers disable
+logging and warnings, so parser diagnostics, which can quote document text, never reach the app log.
+Supported types: `kind_for()` in `files.py` (`.txt .md .csv .json .py .ts ...`, `.pdf .docx .pptx .xlsx`). Not
+supported: legacy `.doc/.ppt/.xls`, scanned PDFs (no OCR), images, formatting, notes, headers. The `lxml`-based
+Office libraries were not added for license reasons (REFERENCES.md §4).
 
 ## Wiring later
 - **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live

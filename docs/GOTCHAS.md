@@ -54,6 +54,13 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   from the keychain.
 
 ## Search (filename index)
+- **A worker that answers and then exits still looks alive for a moment**: reusing its pipe gives EOF on the next
+  request. A worker that must die (after `MemoryError`) answers `fatal`, and the parent disposes it at once.
+- **`ProcessPoolExecutor` cannot stop one stuck task or cap memory**: use own spawned workers with a pipe,
+  `conn.poll(timeout)` and kill/replace; cap memory with a Job Object (Windows) assigned before sending any data.
+- **Concurrent initialization can make SQLite WAL setup return `database is locked` immediately**, and separate
+  schema PRAGMA reads can see different commits. The content cache retries transient setup locks with a deadline and
+  reads schema identity in one snapshot; never apply cache pragmas before checking database identity.
 - **NTFS `DirEntry.stat()` mtimes of folders are stale**: the copy in the parent's listing is updated lazily, so an
   unchanged folder looked changed on every rescan (485/494 re-listed). Read a folder's mtime with `os.stat(folder)`.
 - **FTS5 `ORDER BY bm25()` ranks every match**: ~300 ms per 200k matches for a broad word. Rank only capped rows

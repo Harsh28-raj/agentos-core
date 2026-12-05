@@ -164,7 +164,11 @@ its scripts, installers or package managers; never import it). License: Apache-2
 ## 4. Not in §9 but used by planned steps (verify in that step)
 
 - **NSIS** (Tauri's Windows installer backend, downloaded by `tauri build`): license not verified here; check in P1.9.
-- **Windows Job Objects**: Win32 API through `windows-sys` (Rust) or `pywin32` `win32job` (Python). No extra library.
+- **P4.2 Office parsing:** the `lxml==6.2.1` wheel's `LICENSES.txt` reports bundled iconv (LGPL-2.1), so neither
+  it nor its dependent `python-docx` / `python-pptx` may be added under RULEBOOK §6. `openpyxl==3.1.5` is MIT but
+  its `et-xmlfile==2.0.0` dependency includes Python-standard-library code under the Python license
+  (`LICENCE.python` in the source archive), which is outside the explicit allow-list. Do not add these unreviewed.
+- **Windows Job Objects**: Win32 API through `windows-sys` (Rust) and `ctypes` (Python, `app/search/extract/isolation.py`). No extra library.
 
 ## Updating this file
 

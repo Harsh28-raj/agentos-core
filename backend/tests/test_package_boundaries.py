@@ -13,7 +13,7 @@ PACKAGES = {
     "usage": {"sqlalchemy"},
     "providers": {"langchain_core", "langchain_groq", "langchain_openai", "langchain_anthropic"},
     "collectors": {"sqlalchemy", "anyio", "psutil"},  # the app injects the tuned engine for collectors.db (SPEC-P1.8)
-    "search": {"watchdog"},  # stdlib (sqlite3) + watchdog for live updates (SPEC-P4.1b)
+    "search": {"watchdog", "pypdf"},  # watcher and lazy PDF parser; both are declared runtime dependencies
 }
 
 

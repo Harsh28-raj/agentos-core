@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import db
 from .denylist import DEFAULT_DENYLIST, DenyList
-from .drives import normalize_root
+from .drives import is_within, normalize_root
 from .query import QueryOptions, SearchResult, search, to_epoch
 from .scanner import Progress, ProgressTracker, RootScan, RootScanner, ScanDir, ScannerContext
 from .writer import BatchWriter, Op, WriterOptions, WriterStats
@@ -103,11 +103,6 @@ class _RootScanTask:
     should_stop: Callable[[], bool]
 
 
-def _contains(outer: str, inner: str) -> bool:
-    outer, inner = os.path.normcase(outer), os.path.normcase(inner)
-    return inner == outer or inner.startswith(outer.rstrip(os.sep) + os.sep)
-
-
 class FileIndex:
     """Filename + path index in its own SQLite file. Thread-safe: queries use one connection per calling thread;
     scans, rebuilds and root removal are serialized (a second one raises `ScanBusy`)."""
@@ -172,7 +167,7 @@ class FileIndex:
         for root in self.roots():
             if os.path.normcase(root.path) == os.path.normcase(norm):
                 return root
-            if _contains(root.path, norm) or _contains(norm, root.path):
+            if is_within(root.path, norm) or is_within(norm, root.path):
                 raise ValueError(f"{norm} overlaps the indexed root {root.path}")
         conn = self._conn()
         conn.execute("INSERT INTO roots (path, added_at) VALUES (?, ?)", (norm, self._clock()))

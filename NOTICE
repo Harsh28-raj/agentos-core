@@ -43,4 +43,6 @@ Ported files (source path @ 2e3203b -> path in this repository):
    frontend/src-tauri/src/lib.rs (wait_for_jarvis_health, BackendManager::stop_all)
       -> apps/desktop/src-tauri/src/sidecar/mod.rs (adapted: health wait that checks
          try_wait() for an early exit; stop the boot task before killing children)
+   src/openjarvis/connectors/chunker.py
+      -> backend/app/search/extract/chunking.py (adapted: bounded document chunks with source offsets)
 -------------------------------------------------------------------------------

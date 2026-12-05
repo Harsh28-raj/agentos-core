@@ -37,6 +37,12 @@ def normalize_root(path: str) -> str:
     return os.path.abspath(os.path.normpath(path))
 
 
+def is_within(outer: str, inner: str) -> bool:
+    """True when `inner` is `outer` or below it (case-insensitive where the OS is)."""
+    outer, inner = os.path.normcase(outer), os.path.normcase(inner)
+    return inner == outer or inner.startswith(outer.rstrip(os.sep) + os.sep)
+
+
 def discover_roots(list_drives: Callable[[], Iterable[str]] | None = None) -> list[str]:
     """Sorted, de-duplicated roots to index."""
     drives = (list_drives or default_drives)()

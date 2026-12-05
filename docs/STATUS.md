@@ -24,7 +24,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
    `minimumReleaseAgeExclude` list).
 2. **P1.7 done:** desktop chat on the shared `packages/chat-ui`. The web `frontend/` still has its own copies until
    P1.2b moves it onto `api-client` + `chat-ui` + `shared/ui`.
-3. **Search:** P4.1b and P4.1c are done. Next: P4.2 (content extraction + chunking).
+3. **Search:** P4.2 is done: `ContentExtractor` (chosen folders → isolated workers → cached text → chunks), not wired
+   into the app yet. Next: P4.3 stores and ranks the chunks (embeddings + BM25 + RRF) and owns the wiring.
 4. **After P1.7/P1.5:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.9 installer (P1.4 sidecar is done: build it with `backend/scripts/build_sidecar.py`, bundle with
    `tauri build --config src-tauri/tauri.sidecar.conf.json`, DESKTOP.md).
 5. **P1.4 follow-ups (outside P1.4's owned paths):** (a) desktop mode leaves `UPLOAD_DIR` at its server default
@@ -49,6 +50,8 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 ## Needs owner review before `build/desktop-v1` is merged into `main`
 
 - a0a4f4a `create_agent` migration (D-38): merge only if the P0.2 eval shows no regression vs baseline 44/45.
+- P4.2: `lxml` (LGPL iconv) and `et-xmlfile` (Python license) were refused for Office parsing; a standard-library
+  reader is used instead. Confirm, or allow one of them, if richer Word/PowerPoint extraction is wanted.
 - Licenses (P0.4, [REFERENCES.md](REFERENCES.md) red flags 4–5): confirm PyInstaller (GPL-2.0+ with Bootloader
   Exception, build tool only) and pywin32 (BSD-3-style file, "PSF" on PyPI) as allowed; log as a decision.
 
@@ -56,6 +59,7 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-05 | P4.2 | this commit | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |
 | 2026-12-05 | P4.1c | this commit | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
 | 2026-12-02 | P1.5 | this commit | Global `Ctrl+Shift+Space`, status-aware tray, close-to-tray, native launch-at-login and typed IPC; 20 Rust tests + Clippy + desktop check green |
 | 2026-12-02 | P1.4 | bad79f6 | `agentosd` PyInstaller one-dir on Python 3.11 (numpy → 2.4.6): 140 MB / 966 files (262 MB before dropping 110 MB of Google discovery docs + Postgres/Redis), `/health` 2.0 s warm / 2.9 s first run on a quiet machine, idle 135 MB private; one-file rejected (slower under the same load, leaves `%TEMP%` orphans when killed); shell → bundled sidecar → kill verified; CI `sidecar` job |
