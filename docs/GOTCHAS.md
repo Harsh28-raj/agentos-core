@@ -58,6 +58,11 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   Icons"), UI Automation coordinates are physical pixels (call `SetProcessDPIAware()` first or clicks land in the
   wrong place), the Tauri/muda popup menu (`#32768`) does not expose its items by name and ignored synthetic clicks,
   and it closes when the calling process ends. Test tray Quit by hand (one click) and check processes from a script.
+- **Never call a Tauri menu/tray setter from a background thread while the main thread may block.** Off the main
+  thread, `MenuItem::set_text` (and the other menu setters) waits for the main thread; `RunEvent::Exit` blocks the
+  main thread on `supervisor.stop()`, whose final `Stopped` status went through the sink to `set_text`: tray → Quit
+  hung forever (0 % CPU, hidden window so Windows still says "Responding"). Queue UI updates from background code
+  with `app.run_on_main_thread(...)` (fire-and-forget). Unit tests can't see this: only a real Quit does.
 - **The installed app uses the real `~\.agentos` and keychain**, not a test folder: only program files go into the
   install folder.
 

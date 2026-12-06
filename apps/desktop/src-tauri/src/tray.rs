@@ -96,9 +96,17 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// Reflects the supervised backend state in the disabled tray menu item.
+///
+/// Queued on the main thread instead of called directly: off the main thread, Tauri menu setters wait for the main
+/// thread, and on exit the main thread itself waits for the supervisor to stop (which reports `Stopped` through here),
+/// so a direct call deadlocked tray → Quit (SPEC-P1.9).
 pub fn update_backend_status(app: &AppHandle, status: &BackendStatus) {
-    let controls = app.state::<TrayControls>();
-    let _ = controls.backend.set_text(backend_label(status.state));
+    let label = backend_label(status.state);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let controls = handle.state::<TrayControls>();
+        let _ = controls.backend.set_text(label);
+    });
 }
 
 /// Returns the current native launch-at-login state.

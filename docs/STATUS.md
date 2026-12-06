@@ -3,7 +3,7 @@
 Update this file in the same commit as every step. Plan: [STEPS.md](STEPS.md) · rules: [RULEBOOK.md](RULEBOOK.md) ·
 lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.md).
 
-**Updated:** 2026-12-02 · **Integration branch:** `build/desktop-v1` (based on `feat/create-agent`, which is
+**Updated:** 2026-12-06 · **Integration branch:** `build/desktop-v1` (based on `feat/create-agent`, which is
 `origin/main` + the unpushed `create_agent` migration a0a4f4a) · **Phase:** 0 → 1
 
 ## Now
@@ -16,25 +16,14 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P1.9 | open: part 2 = tray Quit check + uninstall (Hand-off 1) | `E:\agentos-wt\P1.9` | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **19 of 50 steps done** (+ P1.9 half done). Everything is pushed; every worktree is clean. CI is
-green up to 53be0c3. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
+State on 2026-12-06: **20 of 50 steps done** (P1.9 finished). Everything is pushed; every worktree is clean. Check
+CI for the P1.9 commit. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
 
-1. **Finish P1.9 (part 2), owner + agent, ~10 min.** Verified on the installed app (silent install of
-   `AgentOS_0.1.0_x64-setup.exe` into `E:\agentos-installtest\AgentOS`): backend starts and answers `/health`, window
-   opens, closing the window keeps the app in the tray with the backend running, tray tooltip "AgentOS", tray menu
-   shows "Show AgentOS / Backend: ready / Launch at login / Quit". **Left:** (a) the owner clicks tray → Quit once;
-   check that `desktop.exe` and `agentosd.exe` from `E:\agentos-installtest` are both gone
-   (`Get-Process | ? Path -like 'E:\agentos-installtest\*'`). If the test copy is no longer running, reinstall it
-   (`AgentOS_0.1.0_x64-setup.exe /S /D=E:\agentos-installtest\AgentOS`, built in
-   `E:\agentos-wt\P1.9\apps\desktop\src-tauri\target\release\bundle\nsis\`) and launch it first. (b) Uninstall:
-   `E:\agentos-installtest\AgentOS\uninstall.exe /S`; user data in `~\.agentos` must stay. (c) Record results in
-   SPEC-P1.9 "Local results", tick its last acceptance box, STEPS ✅, Done-log row, remove the claim. Do **not**
-   automate the tray menu (GOTCHAS: it moves the owner's mouse and is flaky). No installer CI job: the owner asked
-   to save CI minutes.
+1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
+   GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
 2. **Next steps, in order** (each in its own worktree, claim first):
    - **P2.4** AI Usage extension and **P2.5** Health extension (parallel): first built-ins in `extensions/`; they also
      decide how the installer bundles `extensions/` and `uv` (the P2.3 host loads `default_builtin_dir()`).
@@ -76,6 +65,7 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-06 | P1.9 | 53be0c3 + PART2 | NSIS installer 65.53 MiB with the one-dir sidecar; installed app: `/health` 200 (39.6 s first start, loaded machine), close-to-tray, tray menu; tray → Quit deadlock fixed (tray label update queued on the main thread), then Quit stops both processes in < 3 s; silent uninstall keeps `~\.agentos`; no installer CI job (owner) |
 | 2026-12-05 | P2.3 | f0fa905 | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |
 | 2026-12-05 | P4.2 | 21b4962 | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |
 | 2026-12-05 | P4.1c | 77b78bd | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
