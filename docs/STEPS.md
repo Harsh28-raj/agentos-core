@@ -89,7 +89,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P6.2 | Overlay window + minimized orb | P6.1 | `apps/desktop/src/features/overlay/` | | | ⬜ |
 | P6.3 | Command palette + fast commands without AI (open app, math); in-app Ctrl+K first, P6.1 adds the global hotkey | P1.4 | `apps/desktop/src/features/palette/`, `backend/app/fast/` | ∥ | | ✅ 4ca2e8a |
 | P6.4 | App Usage: foreground-window collector (5 s, title hashed) + extension + panel | P1.8, P2.3 | `backend/app/collectors/app_usage.py`, `extensions/app-usage/` | ∥ | | ✅ 4ca2e8a |
-| P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `extensions/morning-brief/` | | | ⬜ |
+| P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `core/morning_brief.py` + `features/brief/` (core, not an extension: it reads core services) | | ✔ | ✅ |
 
 ## Phase 7: Release v1.0
 

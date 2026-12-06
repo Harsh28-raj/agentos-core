@@ -161,6 +161,13 @@ Auth required; 404 in server mode (SPEC-P5.3). Scoped to the signed-in user (ano
 `GET /notifications?unread=true` → `{notifications: [{id, kind, title, body, priority: high|normal, link,
 created_at, read}]}` (newest first, ≤ 50); `POST /notifications/{id}/read` and `POST /notifications/read-all` → 204.
 
+## Morning Brief (desktop only) — `/brief`
+- `GET /brief` → `{date, generated_at, complete, sections: {calendar, mail, usage, health, watches}}`; each section is
+  `{status: ok, ...data}` or `{status: pending | not_connected | unavailable}`. From cache; a cold card answers within
+  2 s with slow sections `pending` (they finish in the background: ask again). 503 when background jobs are off.
+- `GET /brief/summary` → SSE `{type: text, text}` frames, then `{type: done}`, or one `{type: error, message}` (no
+  details). Written only from the card's ok sections; cached per card (SPEC-P6.5).
+
 ## Extension host API (desktop only, extensions only) — `/ext-host/*`
 Not for the app: callers are running extensions with the `X-Extension-Token` the core issued them (D-48,
 SPEC-P5.4b); unknown token 401, undeclared permission 403, server mode 404. Acts for the local user.

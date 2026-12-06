@@ -3,7 +3,7 @@
 Update this file in the same commit as every step. Plan: [STEPS.md](STEPS.md) · rules: [RULEBOOK.md](RULEBOOK.md) ·
 lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.md).
 
-**Updated:** 2026-12-06 · **Integration branch:** `build/desktop-v1` (based on `feat/create-agent`, which is
+**Updated:** 2026-12-07 · **Integration branch:** `build/desktop-v1` (based on `feat/create-agent`, which is
 `origin/main` + the unpushed `create_agent` migration a0a4f4a) · **Phase:** 0 → 1
 
 ## Now
@@ -16,40 +16,37 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **40 of 54 steps done** (P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+State on 2026-12-07: **46 of 54 steps done** (P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: Mail suite in the main worktree `e:\agentos-core`**, next P6.5 (Morning Brief).
-   **P5.2a (f68982d), P5.2b (709f402) and P5.3 are done** (P5.3's hash goes in the next commit). P5.2a: `find_codes`,
-   `core/mail_digest.py`, `/mail/digest`, desktop-only `/mail/codes`, `/ext-host/gmail/digest`, `mail` built-in,
-   desktop Mail panel with the OTP card. A parallel chat (Chat B) works on P3.3 / P3.5 / P3.4 / P7.2b / P7.1 in its
-   own worktree: don't touch `app/extensions/registry*`, sandbox code in `app/platform/windows.py`,
-   `apps/desktop/src/features/extensions/`, `apps/desktop/src-tauri/`.
-   - P5.2b: `core/mail_triage.py` (model decides Important / FYI for uncategorised mail + summary, cached 15 min),
-     `core/ttl_cache.py`, `llm.ask_json`, `/mail/triage`, `/ext-host/gmail/triage`, `mail_summary` tool, panel
-     Summary; eval 97.5 % (`python -m evals.mail.run`).
+0. **START HERE: the Mail suite is finished** (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 in the commit
+   after it). Next for the main worktree, in order: **P0.6** (refresh non-LLM backend deps; P1.8 is pushed, so
+   `requirements.txt` is free), then **P6.1** radial menu (needs a by-hand look from the owner: never pop windows or
+   automate the tray on the owner's machine). Chat B finished its chain (P3.3, P3.5, P3.4, P7.2b, P7.1); no claims are open. A parallel chat
+   (Chat B) works in its own worktree: don't touch `app/extensions/registry*`, sandbox code in
+   `app/platform/windows.py`, `apps/desktop/src/features/extensions/`, `apps/desktop/src-tauri/`.
+   - P6.5 Morning Brief: `core/morning_brief.py` (`MorningBrief.card`: sources in threads, 2 s budget, slow ones
+     `pending` and finished in the background, ok sections cached per user and day, errors not cached; `summary`
+     streams `llm.stream_text` over the ok sections only, cached per card fingerprint), `core/brief_sources.py`
+     (calendar, mail, usage, health, watches adapters), `core/brief_jobs.py` (`brief-warm` 15 min),
+     `GET /brief` + `GET /brief/summary` (SSE text / done / error), desktop Brief panel (opens first on the day's
+     first app open, `features/brief/firstOfDay.ts`).
    - P5.3: Watches = core (`watches.py`, `watch_store.py`, `notification_store.py`, `watch_gmail.py`,
      `watch_service.py`, job `watch-poll` 5 min, migration 0005) + `/watches`, `/notifications` + `watches`
      built-in (chat tools; writes only inside an approved call, D-52) + desktop Watches panel and toasts.
-   - **P6.5 next:** Morning Brief (cached card < 3 s, LLM summary streams after; mail triage, calendar agenda,
-     health report, usage, pending Watches). Reuse `TtlCache`, `NotificationStore`, `lib/navigation`.
+   - P5.2b: `core/mail_triage.py`, `core/ttl_cache.py`, `llm.ask_json`, `/mail/triage`; eval 97.5 %.
    - Tests: run only the changed / related files (owner rule), never the full suite. Never commit
      `backend/evals/results/after.json` / `after.md`. A complete Python 3.11 env: `..\agentos-wt\P2.3\backend\.venv`.
-   - **Done today and pushed:** P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b (4ca2e8a), P1.2b (21f150a, parallel
-     session), P5.4a Calendar panel + `/calendar/agenda` (4c8e707), P5.4b extension host API D-48 + `calendar` built-in
-     (cc3345f).
    - Owner actions: create a Google Cloud "Desktop app" OAuth client (`google_client_id` in `config.toml`, secret in
-     Settings → "Google client secret"), restart, Connect once, then open Calendar (and Mail once P5.2a lands); install
+     Settings → "Google client secret"), restart, Connect once, then open Brief / Mail / Watches / Calendar; install
      Ollama + `ollama pull nomic-embed-text`, then `python -m evals.search.run --ollama --out evals/results/search.md`;
      check Screen time / Search Open / Calendar / `agentosd doctor` in a rebuilt installer.
-   - After Mail: P7.2b uninstaller hook, P0.6, P6.1 radial (needs a by-hand look: no windows popped automatically).
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
    **P2.4 is done**: `extensions/ai-usage` is the first built-in; built-ins run on the core runtime (D-46: no `uv` in
@@ -112,7 +109,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 
 ## Ready to start now (deps met)
 
-P5.2 Mail · P5.4 Calendar · P7.2b uninstaller hook · P0.6 non-LLM
+P0.6 non-LLM
 dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 ## Blocked
@@ -139,10 +136,11 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P7.1 | (next commit) | Auto-update (D-51): `tauri-plugin-updater` =2.14.1 registered only with a key (`updater::is_configured`), `src-tauri/src/updater.rs` (check, install with HTTPS check + backend stopped first, background 60 s / 6 h → `update://available`), commands `update_check` / `update_install`, `tauri.updater.conf.json` (release-only, `requireSignedVersion`, passive), Settings → Updates; owner key + release steps in DESKTOP.md "Releases and updates"; Rust + vitest + `test_release_config.py` |
+| 2026-12-07 | P6.5 | (next commit) | Morning Brief: `core/morning_brief.py` (card within a 2 s budget, slow sources `pending` then filled in the background, per-user/day cache, errors retried; summary streamed with `llm.stream_text` from ok sections only, cached per card), `core/brief_sources.py` (calendar, mail (redacted), usage, health, watches), job `brief-warm` (15 min), `GET /brief`, `GET /brief/summary` (SSE, plain error frame), api-client `brief`, desktop Brief panel (first panel on the day's first open) |
+| 2026-12-07 | P7.1 | 27413a1 | Auto-update (D-51): `tauri-plugin-updater` =2.14.1 registered only with a key (`updater::is_configured`), `src-tauri/src/updater.rs` (check, install with HTTPS check + backend stopped first, background 60 s / 6 h → `update://available`), commands `update_check` / `update_install`, `tauri.updater.conf.json` (release-only, `requireSignedVersion`, passive), Settings → Updates; owner key + release steps in DESKTOP.md "Releases and updates"; Rust + vitest + `test_release_config.py` |
 | 2026-12-07 | P7.2b | 15f9132 | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |
 | 2026-12-07 | P3.4 | 42398ee | Windows code sandbox (D-50): `platform/sandbox.py` + `win_sandbox.py` (AppContainer without capabilities, Job Object 512 MiB / 4 processes / UI limits, timeout + 10 MB disk cap → terminate job, two inherited handles, env from scratch), `Platform.run_sandboxed`, `ai/tools/sandbox_runtime.py` (frozen `agentosd code-run`; checkout: stdlib-only Python copy in the data folder), desktop interpreter sandbox-only (`NO_SANDBOX` elsewhere), `ENABLE_CODE_INTERPRETER` default on for desktop Windows; 10 tests |
-| 2026-12-07 | P5.3 | (next commit) | Watches: migration 0005 (`watches`, `mail_cursors`, `notifications`), `core/watches.py` (thread → domain → company match, reply classifier interview / assignment / rejection / other on redacted text, suggestions thread-only), `watch_store`, `notification_store`, `watch_gmail` (`history.list`), `watch_service` (poll, 7-day follow-up due, draft), job `watch-poll` (5 min), `/watches/*`, `/notifications/*`, host API list + writes only inside an approved gateway call (D-52, `HostTokens.approved_call`), `watches` built-in (4 tools), desktop Watches panel + notification toasts + `lib/navigation` |
+| 2026-12-07 | P5.3 | 6b5322b | Watches: migration 0005 (`watches`, `mail_cursors`, `notifications`), `core/watches.py` (thread → domain → company match, reply classifier interview / assignment / rejection / other on redacted text, suggestions thread-only), `watch_store`, `notification_store`, `watch_gmail` (`history.list`), `watch_service` (poll, 7-day follow-up due, draft), job `watch-poll` (5 min), `/watches/*`, `/notifications/*`, host API list + writes only inside an approved gateway call (D-50, `HostTokens.approved_call`), `watches` built-in (4 tools), desktop Watches panel + notification toasts + `lib/navigation` |
 | 2026-12-06 | P5.2b | 709f402 | Mail triage: `core/mail_triage.py` (one JSON-mode call per digest: Important / FYI only for uncategorised, unstarred mail, `source: model`; 2-5 sentence summary capped + re-redacted; failure → label digest, `triaged: false`; 15 min cache), `core/ttl_cache.py`, `mail_digest` `is_uncategorised` + `source` + 60 s cache, `llm.get_json_llm/ask_json`, `GET /mail/triage`, `GET /ext-host/gmail/triage`, `mail_summary` tool, desktop Summary + "AI" mark; eval `evals/mail` 97.5 % (40 cases) in the README |
 | 2026-12-06 | P5.2a | f68982d | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
 | 2026-12-06 | P3.5 | e5302e8 | Extensions page install flow: api-client `registry/install/update/uninstall` + `PermissionView` / `RegistryEntry` / `InstallApproval`; desktop `Available` section, `InstallPrompt` (plain-language permissions, full trust needs a tick, sends exactly what it showed), shared `PermissionList` (high risk also in text), Uninstall with confirm for user extensions; 6 new panel tests + 1 client test |

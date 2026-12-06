@@ -12,6 +12,7 @@ from app.db.postgres import engine, init_db
 from app.db.sqlite_tuning import optimize_async
 from app.routers.app_usage import router as app_usage_router
 from app.routers.auth import router as auth_router
+from app.routers.brief import router as brief_router
 from app.routers.calendar import router as calendar_router
 from app.routers.chat import router as chat_router
 from app.routers.ext_host import router as ext_host_router
@@ -47,6 +48,7 @@ async def lifespan(app: FastAPI):
                 app.state.checkpointer_kind = kind
                 app.state.background = background  # scheduler + collectors, or None when disabled
                 app.state.health = _health(background)  # health report sources (SPEC-P2.5), or None
+                app.state.brief = _brief(background, app.state.health)  # Morning Brief (SPEC-P6.5), or None
                 app.state.app_usage = _app_usage(background)  # screen time (SPEC-P6.4), or None
                 app.state.content_search = content_search  # SPEC-P4.3 (desktop + scheduler), or None
                 app.state.file_search = file_search  # SPEC-P4.5 (desktop + scheduler), or None
@@ -100,6 +102,18 @@ def _health(background):
     from app.core.health_sources import HealthSources
     from app.platform import current
     return HealthSources(background.collectors.store, current())
+
+
+def _brief(background, health):
+    """Desktop + scheduler only: the brief, with its warm job added to the running scheduler (it needs the health
+    sources, which exist only once the collectors are open)."""
+    if background is None or not config.DESKTOP:
+        return None
+    from app.core.brief_jobs import brief_warm_job, build_brief
+    brief = build_brief(health.report if health is not None else lambda: None)
+    job = brief_warm_job(brief)
+    background.scheduler.register(job.name, job.job, job.interval_s, job.jitter_s)
+    return brief
 
 
 def _app_jobs(content_search=None, file_search=None):
@@ -192,6 +206,7 @@ app.include_router(ext_host_router)
 app.include_router(mail_router)
 app.include_router(watches_router)
 app.include_router(notifications_router)
+app.include_router(brief_router)
 app.include_router(fast_router)
 app.include_router(google_desktop_router)
 

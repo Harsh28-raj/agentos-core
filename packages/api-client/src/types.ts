@@ -474,6 +474,26 @@ export interface AppNotification {
   read: boolean
 }
 
+export type BriefStatus = 'ok' | 'pending' | 'not_connected' | 'unavailable'
+type Section<T> = ({ status: 'ok' } & T) | { status: Exclude<BriefStatus, 'ok'> }
+
+/** `GET /brief` (SPEC-P6.5): the day at a glance; a `pending` section is still loading (ask again shortly). */
+export interface MorningBrief {
+  date: string
+  generated_at: string
+  complete: boolean
+  sections: {
+    calendar: Section<{ events: { title: string; start: string; end: string; all_day: boolean }[]; next_free: { start: string; end: string; minutes: number } | null }>
+    mail: Section<{ total: number; counts: Partial<Record<MailClass, number>>; important: { sender: string; subject: string }[] }>
+    usage: Section<{ today_usd: number; today_requests: number; week_usd: number; budget_status: 'ok' | 'warning' | 'over' | null }>
+    health: Section<{ level: string; warnings: { severity: 'warning' | 'critical'; title: string }[] }>
+    watches: Section<{ followup_due: { id: number; label: string }[]; replies: { id: number; label: string; category: ReplyCategory; sender: string }[] }>
+  }
+}
+
+/** One frame of `GET /brief/summary`. */
+export type BriefSummaryEvent = { type: 'text'; text: string } | { type: 'done' } | { type: 'error'; message: string }
+
 /** A login code for the OTP card (desktop UI only, never sent to the model). */
 export interface MailCode {
   message_id: string

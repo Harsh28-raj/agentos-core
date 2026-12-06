@@ -21,6 +21,8 @@ import type {
   MailDigest,
   MailTriage,
   AppNotification,
+  BriefSummaryEvent,
+  MorningBrief,
   NewWatch,
   Watch,
   WatchSuggestion,
@@ -154,6 +156,19 @@ export function createWatchesService(http: Http) {
     suggestions: () => http.get<{ connected: boolean; suggestions: WatchSuggestion[] }>('/watches/suggestions'),
     dismiss: async (threadId: string) => {
       await http.send('POST', '/watches/suggestions/dismiss', { thread_id: threadId })
+    },
+  }
+}
+
+/** Morning Brief (SPEC-P6.5, desktop only): the card, then its summary as a stream. */
+export function createBriefService(http: Http) {
+  return {
+    card: () => http.get<MorningBrief>('/brief'),
+    /** GET /brief/summary and call `onEvent` for every frame (text chunks, then done or error). */
+    async summary(onEvent: (event: BriefSummaryEvent) => void): Promise<void> {
+      const response = await http.send('GET', '/brief/summary')
+      if (!response.body) throw new Error('The server sent no stream')
+      await readSse<BriefSummaryEvent>(response.body, onEvent)
     },
   }
 }

@@ -2,6 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import { BRAND } from 'shared/brand'
 
+import { isFirstOpenToday, startPanelId } from '../features/brief/firstOfDay'
 import { NotificationToasts } from '../features/notifications/NotificationToasts'
 import { CommandPalette } from '../features/palette/CommandPalette'
 import { NavigationContext } from '../lib/navigation/navigationValue'
@@ -17,7 +18,8 @@ interface AppProps {
  *  Motion respects the OS reduced-motion setting (`reducedMotion="user"`). */
 export function App({ panels = PANELS }: AppProps) {
   useDarkTheme()
-  const [activeId, setActiveId] = useState(panels[0]?.id)
+  // The Brief first on the day's first open (SPEC-P6.5); read once, on mount.
+  const [activeId, setActiveId] = useState(() => startPanelId(panels.map((p) => p.id), isFirstOpenToday()))
   const active = panels.find((panel) => panel.id === activeId) ?? panels[0]
 
   return (

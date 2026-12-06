@@ -59,6 +59,18 @@ describe('createApiClient', () => {
     expect(calls[0]?.init?.method).toBe('POST')
   })
 
+  it('reads the brief card and streams its summary', async () => {
+    const frames = ['data: {"type":"text","text":"Hi"}\n\n', 'data: {"type":"done"}\n\n']
+    const stream = new Response(streamOf(...frames), { status: 200 })
+    const { calls, fetchImpl } = fakeFetch([json(200, { complete: true }), stream])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    expect(await client.brief.card()).toEqual({ complete: true })
+    const seen: unknown[] = []
+    await client.brief.summary((e) => seen.push(e))
+    expect(calls.map((c) => c.url)).toEqual(['http://h/api/v1/brief', 'http://h/api/v1/brief/summary'])
+    expect(seen).toEqual([{ type: 'text', text: 'Hi' }, { type: 'done' }])
+  })
+
   it('manages watches and notifications', async () => {
     const empty = () => new Response(null, { status: 204 })
     const { calls, fetchImpl } = fakeFetch([

@@ -1,5 +1,6 @@
 """Single place that builds chat models and the per-turn prompt context."""
 import json
+from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -38,6 +39,16 @@ def get_json_llm() -> Runnable:
     fmt = {"type": "json_object"}
     bound = primary.bind(response_format=fmt)
     return bound.with_fallbacks([f.bind(response_format=fmt) for f in fallbacks]) if fallbacks else bound
+
+
+def stream_text(system: str, user: str) -> Iterator[str]:
+    """One plain-text call outside the agents, streamed (Morning Brief, SPEC-P6.5): the primary model with the same
+    fallbacks as the workers (a fallback only helps before the first chunk). Blocking iterator."""
+    primary, fallbacks = chat_models()
+    model = primary.with_fallbacks(fallbacks) if fallbacks else primary
+    for chunk in model.stream([SystemMessage(content=system), HumanMessage(content=user)]):
+        if chunk.content:
+            yield str(chunk.content)
 
 
 def get_router_llm() -> Runnable:
