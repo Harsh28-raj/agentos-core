@@ -142,6 +142,8 @@ SCHEDULER_ENABLED = _bool("SCHEDULER_ENABLED", DESKTOP)
 # Extensions (MCP servers under the built-in folder and ~/.<name>/extensions/) run only in desktop mode: one user's
 # local tools must never run for another user on a server, so server mode ignores this setting (SPEC-P2.3).
 EXTENSIONS_ENABLED = DESKTOP and _bool("EXTENSIONS_ENABLED", True)
+# The port this backend listens on; `agentos serve` sets it from --port. Extensions call the host API there (SPEC-P5.4b).
+PORT = int(os.getenv("PORT", "10000"))
 
 # --- Content search (SPEC-P4.3) ---
 # Local embeddings come from Ollama (not bundled); without it content search is keyword-only.

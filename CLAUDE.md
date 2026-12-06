@@ -19,7 +19,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 - Desktop app (`apps/desktop/`, Tauri 2, pnpm workspace): `pnpm install` then `pnpm --filter desktop check` · dev: `pnpm --filter desktop tauri dev` (see `docs/DESKTOP.md`)
 
 ## Rules that must not be broken
-1. User identity comes only from `Depends(get_current_user)` (the JWT in server mode, the local token in desktop mode); scope every query/key/path by `user.id`.
+1. User identity comes only from `Depends(get_current_user)` (the JWT in server mode, the local token in desktop mode); scope every query/key/path by `user.id`. Only exception: the desktop extension host API (`deps.get_extension_caller`, D-48), which also checks `require(ext, permission)`.
 2. Never call `update_state` on a paused thread and never delete stored messages; resume approvals with `Command(resume=...)`.
 3. Side-effecting tools must call `interrupt()` with a full preview before acting (`docs/HITL.md`).
 4. New env vars go in `app/core/config.py`, `backend/.env.example` and `docs/CONFIGURATION.md`.

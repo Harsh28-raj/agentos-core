@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "Today and tomorrow on your Google Calendar, and when you are free. Read-only, through the core.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "calendar_ext", "root": "server" },
+  "permissions": ["calendar"],
+  "read_only_tools": ["calendar_agenda"]
+}

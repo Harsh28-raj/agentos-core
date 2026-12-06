@@ -1,8 +1,11 @@
 """FastAPI dependencies shared by the routers."""
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import jwt
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
@@ -10,6 +13,9 @@ from app.core import config, desktop
 from app.core.security import decode_token
 from app.db.models import User
 from app.db.postgres import AsyncSessionLocal
+
+if TYPE_CHECKING:
+    from app.extensions.loader import LoadedExtension
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,11 @@ async def _desktop_user(token: str, db: AsyncSession) -> CurrentUser:
     """Desktop mode: the local token (OS keychain) identifies the one local user. JWTs are not accepted."""
     if not desktop.token_matches(token):
         raise _unauthorized("Invalid local token")
+    return await _local_user(db)
+
+
+async def _local_user(db: AsyncSession) -> CurrentUser:
+    """The one desktop user, created on first use."""
     user = (await db.execute(select(User).where(User.email == desktop.LOCAL_USER_EMAIL))).scalars().first()
     if user is None:
         import secrets
@@ -66,3 +77,23 @@ async def _desktop_user(token: str, db: AsyncSession) -> CurrentUser:
         await db.commit()
         await db.refresh(user)
     return CurrentUser(id=str(user.id), email=user.email)
+
+
+@dataclass(frozen=True, slots=True)
+class ExtensionCaller:
+    """A running extension calling the core host API, acting for the local desktop user (D-48)."""
+
+    extension: LoadedExtension
+    user: CurrentUser
+
+
+async def get_extension_caller(request: Request, db: AsyncSession = Depends(get_db)) -> ExtensionCaller:
+    """The only identity path besides `get_current_user` (D-48, desktop only): `X-Extension-Token` → the extension
+    the core issued it to → the local user. Permissions are checked per endpoint with `require()`."""
+    from app.extensions.host_api import TOKEN_HEADER
+
+    tokens = getattr(request.app.state, "host_tokens", None)
+    ext = tokens.resolve(request.headers.get(TOKEN_HEADER)) if tokens is not None else None
+    if ext is None:
+        raise _unauthorized("Invalid extension token")
+    return ExtensionCaller(ext, await _local_user(db))

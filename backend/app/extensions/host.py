@@ -19,6 +19,7 @@ from app.platform import current
 from .core_runtime import CoreRuntime
 from .envs import EnvManager
 from .gateway import Gateway
+from .host_api import HostAccess
 from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, Problem, current_core_version, discover
 from .manifest import PythonServer
 from .permissions import KeychainSecrets, KeychainUnavailable
@@ -185,14 +186,16 @@ class ExtensionHost:
 async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Supervisor | None = None,
                               core_context: Callable[[], str] | None = None,
                               disabled: Iterable[str] = (),
-                              secrets: KeychainSecrets | None = None) -> AsyncIterator[ExtensionHost]:
+                              secrets: KeychainSecrets | None = None,
+                              host_access: HostAccess | None = None) -> AsyncIterator[ExtensionHost]:
     """`core_context` builds the JSON that core-runtime built-ins receive (D-46); blocking, so run in a thread.
-    `disabled`: ids the user turned off (SPEC-P2.6); they never start."""
+    `disabled`: ids the user turned off (SPEC-P2.6); they never start. `host_access`: tokens + URL for the core
+    host API (SPEC-P5.4b)."""
     discovery = await asyncio.to_thread(discover, roots, core_version=current_core_version())
     if supervisor is None:
         core = await _core_launch(core_context, discovery)
         secrets = secrets or KeychainSecrets(current())
-        supervisor = Supervisor(EnvManager(), secrets, options=SupervisorOptions(core=core))
+        supervisor = Supervisor(EnvManager(), secrets, options=SupervisorOptions(core=core, host=host_access))
     host = ExtensionHost(discovery, supervisor, disabled=disabled, secrets=secrets)
     logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
                 len(discovery.problems))

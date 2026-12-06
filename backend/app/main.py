@@ -14,6 +14,7 @@ from app.routers.app_usage import router as app_usage_router
 from app.routers.auth import router as auth_router
 from app.routers.calendar import router as calendar_router
 from app.routers.chat import router as chat_router
+from app.routers.ext_host import router as ext_host_router
 from app.routers.extensions import router as extensions_router
 from app.routers.fast import router as fast_router
 from app.routers.google_desktop import router as google_desktop_router
@@ -39,7 +40,7 @@ async def lifespan(app: FastAPI):
             app_jobs = _app_jobs(content_search, file_search)
             jobs = (background_jobs(extra_jobs=app_jobs, app_usage=_app_usage_collector())
                     if config.SCHEDULER_ENABLED else nullcontext())
-            async with open_checkpointer() as (saver, kind), jobs as background, _extensions() as extensions:
+            async with open_checkpointer() as (saver, kind), jobs as background, _extensions(app) as extensions:
                 app.state.checkpointer_kind = kind
                 app.state.background = background  # scheduler + collectors, or None when disabled
                 app.state.health = _health(background)  # health report sources (SPEC-P2.5), or None
@@ -106,7 +107,7 @@ def _app_jobs(content_search=None, file_search=None):
     return (usage_refresh_job(), *(s.job() for s in (content_search, file_search) if s is not None))
 
 
-def _extensions():
+def _extensions(app: FastAPI):
     """Extensions start in the background and stop on shutdown (SPEC-P2.3). Desktop mode only."""
     if not config.EXTENSIONS_ENABLED:
         return nullcontext()
@@ -114,9 +115,13 @@ def _extensions():
     from app.core.extension_context import build_context
     from app.extensions import default_roots
     from app.extensions.host import default_builtin_dir, open_extension_host
+    from app.extensions.host_api import HostAccess, HostTokens
     from app.platform import current
     disabled = settings_store.app_setting(current().config_file(), "disabled_extensions")  # SPEC-P2.6
-    return open_extension_host(default_roots(default_builtin_dir()), core_context=build_context, disabled=disabled)
+    app.state.host_tokens = HostTokens()  # extension → core host API (SPEC-P5.4b, D-48)
+    host_access = HostAccess(app.state.host_tokens, lambda: f"http://127.0.0.1:{config.PORT}")
+    return open_extension_host(default_roots(default_builtin_dir()), core_context=build_context, disabled=disabled,
+                               host_access=host_access)
 
 
 def _build_graph(saver, extensions=None):
@@ -178,6 +183,7 @@ app.include_router(extensions_router)
 app.include_router(search_router)
 app.include_router(app_usage_router)
 app.include_router(calendar_router)
+app.include_router(ext_host_router)
 app.include_router(fast_router)
 app.include_router(google_desktop_router)
 

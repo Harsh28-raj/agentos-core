@@ -24,6 +24,11 @@
   dashboard posts the code to `/integrations/google/complete`, which stores tokens only when the JWT user equals
   `state.uid`. (Storing in the callback let an attacker send a victim their own consent link and receive the victim's
   Google access.) The code travels in the URL fragment, which is not sent to servers or in `Referer`.
+- **Extension host API** (D-48, SPEC-P5.4b): the only identity path besides `get_current_user`. A running extension
+  that declares `gmail` / `calendar` / `notifications` gets a random per-start token (env only, in memory in the
+  core, compared by SHA-256, revoked on stop/crash); `/api/v1/ext-host/*` maps it to that extension and the local
+  user and checks `require(ext, permission)` per endpoint. Read-only so far; desktop only; Google tokens and the
+  local token never reach extensions.
 - **Desktop OAuth** (SPEC-P5.1b): installed-app flow with PKCE (S256) and a loopback redirect to
   `127.0.0.1:<port>`. The state is 32 random bytes, kept in memory, single use, 10 minutes, at most 5 pending, bound
   to the user who called `start`; the callback needs no token because only that state proves the flow. The backend

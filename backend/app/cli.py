@@ -33,6 +33,8 @@ def version() -> str:
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
 
+    os.environ["PORT"] = str(args.port)  # before the app loads: config.PORT is the host API's port (SPEC-P5.4b)
+
     if args.exit_with_parent and args.reload:
         print("error: --exit-with-parent can't be combined with --reload", file=sys.stderr)
         return 2

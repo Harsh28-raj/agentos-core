@@ -47,7 +47,7 @@ Template: `backend/.env.example`.
 | `UPLOAD_DIR` | `backend/uploads`; desktop mode: `<data dir>/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |
-| `PORT` | `10000` | | Only when running `python -m app.main` |
+| `PORT` | `10000` | | The backend's port. `agentos serve --port N` sets it; extensions reach the core host API at `http://127.0.0.1:<PORT>` (SPEC-P5.4b) |
 
 Generate secrets:
 ```bash

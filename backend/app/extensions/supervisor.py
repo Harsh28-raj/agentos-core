@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from .envs import EnvError
+from .host_api import HostAccess, host_env
 from .loader import LoadedExtension
 from .runner import CoreLaunch, LaunchSpec, McpRunner, NotRunning, StartError, ToolInfo, ToolResult, build_launch
 
@@ -126,6 +127,7 @@ class SupervisorOptions:
     max_parallel_starts: int = MAX_PARALLEL_STARTS
     clock: Clock = field(default_factory=SystemClock)
     core: CoreLaunch | None = None  # how core-runtime built-ins start (D-46); None = they fail to start
+    host: HostAccess | None = None  # host API tokens for mediated permissions (SPEC-P5.4b); None = no host access
 
 
 class Supervisor:
@@ -222,7 +224,8 @@ class Supervisor:
                 python = await self._envs.ensure(ext)
                 secrets = self._secrets(ext)
                 slot.missing_secrets = tuple(s.name for s in ext.manifest.secrets if s.name not in secrets)
-                runner = slot.runner = self._runner_factory(build_launch(ext, python, secrets, self._options.core))
+                launch = build_launch(ext, python, secrets, self._options.core, host_env(self._options.host, ext))
+                runner = slot.runner = self._runner_factory(launch)
                 slot.tools = await runner.start()
         except EnvError as e:
             self._fail(slot, str(e))
@@ -243,6 +246,7 @@ class Supervisor:
             slot.restart_task.cancel()
             slot.restart_task = None
         runner, slot.runner = slot.runner, None  # detach first, so the watcher doesn't count this as a crash
+        self._revoke_host_access(slot)
         slot.state, slot.tools, slot.last_error = ExtensionState.STOPPED, (), None
         slot.crashes.clear()
         if runner:
@@ -281,8 +285,12 @@ class Supervisor:
         slot.state, slot.last_error = ExtensionState.FAILED, reason
         logger.error("Extension %s failed: %s", slot.ext.id, reason)
 
-    @staticmethod
-    def _detach(slot: _Slot) -> None:
+    def _revoke_host_access(self, slot: _Slot) -> None:
+        if self._options.host is not None:
+            self._options.host.tokens.revoke(slot.ext.id)  # a stopped or crashed process keeps no host access
+
+    def _detach(self, slot: _Slot) -> None:
+        self._revoke_host_access(slot)
         if slot.runner:
             slot.stderr_tail = slot.runner.stderr_tail()
         slot.runner, slot.tools = None, ()

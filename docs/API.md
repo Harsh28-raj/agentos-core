@@ -127,6 +127,11 @@ free slots of at least 30 min between 09:00 and 18:00, from now for today; all-d
 Not connected (or the token can't be refreshed): `{connected: false, day, events: [], free: []}`. A Google error:
 502 with a fixed message (details only in the log). `day` other than today/tomorrow: 422.
 
+## Extension host API (desktop only, extensions only) — `/ext-host/*`
+Not for the app: callers are running extensions with the `X-Extension-Token` the core issued them (D-48,
+SPEC-P5.4b); unknown token 401, undeclared permission 403, server mode 404. Acts for the local user.
+- `GET /ext-host/calendar/agenda?day=today|tomorrow` (permission `calendar`) → same JSON as `/calendar/agenda`.
+
 ## App usage (desktop mode only) — `GET /app-usage/summary?period=day|week`
 Auth required; 404 in server mode (SPEC-P6.4). Returns `{available: true, period, timezone, period_start, period_end,
 screen_time_s, apps: [{app, seconds, share, sessions}], days: [{date, seconds}]}`: today, or the last 7 days, in the

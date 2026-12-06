@@ -77,8 +77,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P5.1b | Desktop Google sign-in: installed-app OAuth (PKCE, loopback callback), Settings → Google Connect / Disconnect | P5.1 | `backend/app/core/google_desktop_auth.py`, `backend/app/routers/google_desktop.py`, `apps/desktop/src/features/settings/GoogleSection.tsx` | | | ✅ 4ca2e8a |
 | P5.2 | Mail extension: OTP card (non-LLM endpoint, auto-hide), past-day summary, classification | P5.1b, P5.4b | `extensions/mail/`, `apps/desktop/src/features/mail/` | ∥ with P5.4 | | ⬜ |
 | P5.3 | Watches: table, create via chat / suggested, `history.list` polling job, classify, notify, 7-day follow-up draft via HITL | P5.2 | `extensions/watches/` | | ✔ | ⬜ |
-| P5.4a | Calendar agenda in the core: today / tomorrow, free slots; `GET /calendar/agenda`; desktop Calendar panel | P5.1b | `backend/app/core/calendar_agenda.py`, `backend/app/routers/calendar.py`, `apps/desktop/src/features/calendar/` | | | ✅ HASH |
-| P5.4b | Extension → core host API with `require(ext, permission)` (Gmail, Calendar); `calendar` built-in extension over it | P5.4a | `backend/app/extensions/`, `extensions/calendar/` | | | ⬜ |
+| P5.4a | Calendar agenda in the core: today / tomorrow, free slots; `GET /calendar/agenda`; desktop Calendar panel | P5.1b | `backend/app/core/calendar_agenda.py`, `backend/app/routers/calendar.py`, `apps/desktop/src/features/calendar/` | | | ✅ 2eccb0e |
+| P5.4b | Extension → core host API with `require(ext, permission)` (Gmail, Calendar); `calendar` built-in extension over it | P5.4a | `backend/app/extensions/`, `extensions/calendar/` | | | ✅ HASH |
 
 ## Phase 6: Interface + daily use
 

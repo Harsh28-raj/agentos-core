@@ -415,3 +415,14 @@ key (`agentos ext-keygen`), keeps the private key offline and adds the public ke
 next app release (no revocation list in v1).
 **Why:** signing id, version and publisher with the hash stops a valid signature from being replayed for another
 extension or version; keys from the registry would let whoever controls the registry sign anything. SPEC-P3.2.
+
+## D-48 Extensions reach Gmail / Calendar only through a core host API with a per-extension token (2026-12-06)
+Owner's choice. The core gives each running extension that declares a core-mediated permission (`gmail`,
+`calendar`, `notifications`) its own random token (`<ENV_PREFIX>_EXTENSION_HOST_TOKEN`, new on every start, kept only
+in memory) and the local base URL. The extension calls `/api/v1/ext-host/...` with `X-Extension-Token`; the core maps
+the token to the extension, runs `require(ext, permission)`, and acts as the one local desktop user. Desktop mode
+only. This is the one documented exception to CLAUDE.md rule 1: the identity comes from `deps.get_extension_caller`
+(token → extension → local user), never from the request body. Extensions never see Google tokens or the local token.
+**Why:** permissions are enforced where the core mediates (FINAL_PLAN §5, SPEC-P3.1), and Google credentials stay in
+one process. Alternatives rejected: built-ins reading the keychain directly (no enforcement), keeping Mail/Calendar in
+the core (FINAL_PLAN wants them as extensions). SPEC-P5.4b.

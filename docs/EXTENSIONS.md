@@ -150,6 +150,7 @@ model marked as data, truncated to 8,000 characters.
 |---|---|---|---|
 | `search` | core | `search_files(query, limit, ext)`, `search_content(query, limit)` (read-only) | Same JSON as `GET /api/v1/search/files` and `/content`; reads `search.db` and `content.db` (paths and the Ollama address in the context: `search_db`, `content_db`, `ollama_base_url`, `embedding_model`). Panel: `features/search/` |
 | `app-usage` | core | `app_usage_summary(period)` (read-only) | Same JSON as `GET /api/v1/app-usage/summary`: screen time, top apps, per-day totals (SPEC-P6.4); reads `collectors.db` and `timezone` from the context. Panel: `features/app-usage/` |
+| `calendar` | core | `calendar_agenda(day)` (read-only) | Today / tomorrow events and free slots; asks the core host API (`/api/v1/ext-host/calendar/agenda`, permission `calendar`, D-48), never sees Google tokens (SPEC-P5.4b). Panel: `features/calendar/` |
 | `health` | core | `health_report()` (read-only) | Same JSON as `GET /api/v1/health/report`: status, metrics, top processes, findings (SPEC-P2.5); reads `collectors.db` (path in the context: `collectors_db`). Panel: `features/health/` |
 | `ai-usage` | core | `usage_summary(period, by)`, `usage_waste(period)` (read-only) | Same JSON as `GET /api/v1/usage/summary` and `/waste`; reads the `ai_usage` table the core refreshes every 10 min (`usage-refresh` job). Desktop panel: `apps/desktop/src/features/usage/` |
 
@@ -181,6 +182,15 @@ agentos ext-keygen publisher.pem          # creates the private key (never overw
 agentos ext-sign ai-usage-1.0.0.zip --key publisher.pem --id ai-usage --version 1.0.0 --publisher agentos
                                           # prints {id, version, publisher, sha256, signature} for index.json
 ```
+
+## Core host API (P5.4b, [spec](specs/SPEC-P5.4b-extension-host-api.md), D-48)
+Extensions reach Gmail / Calendar only through the core. `app/extensions/host_api.py`: an extension that declares a
+mediated permission (`gmail`, `calendar`, `notifications`) gets `<ENV_PREFIX>_EXTENSION_HOST_URL`
+(`http://127.0.0.1:<PORT>`) and its own `<ENV_PREFIX>_EXTENSION_HOST_TOKEN` (random, new on every start, in memory
+only, revoked on stop/crash; `HostTokens`). It sends the token as `X-Extension-Token` to `/api/v1/ext-host/...`;
+`deps.get_extension_caller` maps it to the extension and the local user, and each endpoint runs
+`require(ext, permission)` (403 if undeclared). Extensions without a mediated permission get no token. Endpoints:
+`GET /calendar/agenda?day=` (P5.4b); Gmail ones come with P5.2.
 
 ## Coming next
 
