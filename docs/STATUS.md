@@ -16,7 +16,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P5.2a → P5.2b (mail digest + OTP card, then LLM classification) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
+| P5.2a (uncommitted in the main worktree, see Hand-off 0) | Claude main session (ended) | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
@@ -26,20 +26,33 @@ P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **Batch committed** (P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b) in one commit; hashes filled in by the next one (4ca2e8a).
-   Check CI: `gh run list --branch build/desktop-v1 --limit 3`; fix any red first.
-   - **P5.1b is done**: Settings → Google (Connect opens the browser, polls status 2 s / up to 10 min, Disconnect),
-     `POST /integrations/google/desktop/start` + loopback `callback`, PKCE, tokens in the keychain.
-   - Never commit `backend/evals/results/after.json` / `after.md` (P0.2 state).
-   - Owner actions from this batch: create a Google Cloud "Desktop app" OAuth client (`google_client_id` in
-     `config.toml`, secret in Settings → "Google client secret"), restart, Connect once by hand; install Ollama +
-     `ollama pull nomic-embed-text`, then `python -m evals.search.run --ollama --out evals/results/search.md`; check
-     Screen time / Search Open / `agentosd doctor` in a rebuilt installer.
-   - **P5.4a is done**: Calendar panel + `/calendar/agenda`. **P5.4b is done**: extension host API (D-48) +
-     `calendar` built-in. Both are local commits, pushed with the next batch.
-   - Next steps: **P5.4b** extension → core host API (`require(ext, permission)`) + `calendar` extension, then
-     **P5.2 Mail** over the same API; P7.2b uninstaller hook, P0.6,
-     P6.1 radial (needs a by-hand look: no windows popped automatically).
+0. **START HERE: P5.2a Mail is half done and UNCOMMITTED in `e:\agentos-core`** (everything up to P5.4b is pushed;
+   CI: `gh run list --branch build/desktop-v1 --limit 3`). Spec: `docs/specs/SPEC-P5.2a-mail-digest-otp.md`.
+   - **Written (not yet run):** `app/ai/redaction.py` `find_codes()` (shares `redact_codes`' matching via
+     `_near_keyword`), `app/core/mail_digest.py` (`parse_message`, `classify` from Gmail labels, `MailDigest.digest`
+     redacted / `.codes` for the OTP card, `gmail_fetch`), `app/routers/mail.py` (`/mail/digest`, desktop-only
+     `/mail/codes` with no-store), host API `GET /ext-host/gmail/digest` (permission `gmail`) in `routers/ext_host.py`,
+     `main.py` wiring, `extensions/mail` (`mail_digest(hours)` over `app/extensions/host_client.py`), api-client
+     `mail.digest()` / `mail.codes()` + types + test. Tests: `tests/test_mail_digest.py`, new cases at the end of
+     `tests/test_redaction.py`, `mail_ext` added to the config-import guard in `tests/test_health.py`.
+   - **Left:** run `pytest tests/test_mail_digest.py tests/test_redaction.py tests/test_extension_host_api.py
+     "tests/test_health.py::test_core_runtime_servers_never_load_the_app_config"` and fix; `ruff check .`; desktop
+     `features/mail/` Mail panel (OTP card on top: poll `mail.codes()` every 15 s while open, Copy button, hide each
+     code at `expires_at`; then counts + Important / FYI / Promo lists; "connect Google" when not connected) + test,
+     register in `app/panels.ts`; `pnpm --filter desktop check` + `api-client check`; docs: API.md (`/mail/*`,
+     `/ext-host/gmail/digest`), BACKEND.md (`mail_digest.py`, `mail.py`, `find_codes`), EXTENSIONS.md (`mail` built-in
+     row + host endpoint), SECURITY.md (OTP card line), DESKTOP.md (`features/mail/`); spec results; STEPS P5.2a ✅ +
+     STATUS Done-log; commit `P5.2a: ...`. Then **P5.2b** (LLM Important vs FYI + summary).
+   - Tests: run only the changed / related files (owner rule), never the full suite. Never commit
+     `backend/evals/results/after.json` / `after.md`.
+   - **Done today and pushed:** P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b (4ca2e8a), P1.2b (21f150a, parallel
+     session), P5.4a Calendar panel + `/calendar/agenda` (4c8e707), P5.4b extension host API D-48 + `calendar` built-in
+     (cc3345f).
+   - Owner actions: create a Google Cloud "Desktop app" OAuth client (`google_client_id` in `config.toml`, secret in
+     Settings → "Google client secret"), restart, Connect once, then open Calendar (and Mail once P5.2a lands); install
+     Ollama + `ollama pull nomic-embed-text`, then `python -m evals.search.run --ollama --out evals/results/search.md`;
+     check Screen time / Search Open / Calendar / `agentosd doctor` in a rebuilt installer.
+   - After Mail: P7.2b uninstaller hook, P0.6, P6.1 radial (needs a by-hand look: no windows popped automatically).
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
    **P2.4 is done**: `extensions/ai-usage` is the first built-in; built-ins run on the core runtime (D-46: no `uv` in
@@ -102,8 +115,8 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-06 | P5.4b | HASH | Extension → core host API (D-48): `extensions/host_api.py` (per-start tokens, only for mediated permissions, revoked on stop/crash), `host_client.py`, `deps.get_extension_caller`, `routers/ext_host.py` (`/ext-host/calendar/agenda` after `require`), `config.PORT` set by `serve`, `calendar` built-in |
-| 2026-12-06 | P5.4a | 2eccb0e | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
+| 2026-12-06 | P5.4b | cc3345f | Extension → core host API (D-48): `extensions/host_api.py` (per-start tokens, only for mediated permissions, revoked on stop/crash), `host_client.py`, `deps.get_extension_caller`, `routers/ext_host.py` (`/ext-host/calendar/agenda` after `require`), `config.PORT` set by `serve`, `calendar` built-in |
+| 2026-12-06 | P5.4a | 4c8e707 | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
 | 2026-12-06 | P1.2b | 21f150a | Web `frontend/` on the pnpm workspace: `src/lib/api.ts` (one `createApiClient`, 401 → `agentos:logout` except sign-in), ChatPanel = chat-ui `useChatSession` + components (web-only suggestions / quota banner), `shared` brand/tokens/ui + Tailwind `@source`, strict + TS 7 typecheck + vitest (8 tests), `package-lock.json` gone, CI on pnpm, `vercel.json` pinned install, Docker from repo root; Vercel install + build rehearsed in a clean clone |
 | 2026-12-06 | P5.1b | 4ca2e8a | Desktop Google sign-in: `core/google_desktop_auth.py` (`DesktopSignIn`: 32-byte single-use state, PKCE S256, 10 min, 5 pending), `routers/google_desktop.py` (`/desktop/start` opens only Google's URL via `Platform.open_url`, loopback `/desktop/callback` saves to the keychain, fixed pages), `google` provider (`google_client_secret`), desktop-aware `/status`, api-client `googleDesktopStart`, desktop `GoogleSection` |
 | 2026-12-06 | P6.3 | 4ca2e8a | Command palette + fast commands: `app/fast/` (safe `ast` math, Start Menu `AppCatalog`, `parse`), `core/fast_commands.py`, `routers/fast.py` (`/fast/parse`, `/fast/open-app` by id), `Platform.start_menu_shortcuts` (Windows), api-client `fast`, desktop `features/palette/` (Ctrl+K) + `lib/chatDraft.ts`; P6.1 dependency dropped (in-app palette first) |
