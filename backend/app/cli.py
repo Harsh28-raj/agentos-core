@@ -195,6 +195,16 @@ def _ext_run(args: argparse.Namespace) -> int:
     return 0
 
 
+def _code_run(args: argparse.Namespace) -> int:
+    """Runs one approved script inside the code sandbox (SPEC-P3.4). The frozen sidecar has no `python`, so the
+    sandbox starts `agentosd code-run <script>`; nothing of the app is imported."""
+    import runpy
+
+    sys.argv = [args.script]
+    runpy.run_path(args.script, run_name="__main__")
+    return 0
+
+
 def _ext_keygen(args: argparse.Namespace) -> int:
     """Creates a publisher key pair (SPEC-P3.2). The private key stays with the publisher, never in the repo."""
     from app.extensions.signing import generate_keypair, write_private_key
@@ -271,6 +281,9 @@ def build_parser() -> argparse.ArgumentParser:
     ext_run = sub.add_parser("ext-run", help="internal: run a built-in extension's MCP server")
     ext_run.add_argument("module", help="the server module, e.g. ai_usage_ext")
     ext_run.set_defaults(func=_ext_run)
+    code_run = sub.add_parser("code-run", help="internal: run one approved script inside the code sandbox")
+    code_run.add_argument("script", help="the script file")
+    code_run.set_defaults(func=_code_run)
 
     keygen = sub.add_parser("ext-keygen", help="publishers: create an extension signing key pair")
     keygen.add_argument("private_key", help="file to create for the private key (never overwritten)")

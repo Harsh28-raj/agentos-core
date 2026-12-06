@@ -23,7 +23,7 @@ Template: `backend/.env.example`.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client (server). Desktop: a Google Cloud "Desktop app" client: `google_client_id` in `config.toml`, the secret in the keychain (`agentos keys set google` or Settings → "Google client secret", entry `google_client_secret`); no redirect URI needed (loopback, SPEC-P5.1b) |
 | `GOOGLE_REDIRECT_URI` | — | for Google | `https://<backend>/api/v1/integrations/google/callback` (must match Google console) |
 | `DEFAULT_TIMEZONE` | `UTC` | | IANA zone for "today/tomorrow", calendar events and free/busy (e.g. `Asia/Kolkata`). An invalid name logs a warning and falls back to `UTC` everywhere |
-| `ENABLE_CODE_INTERPRETER` | `false` | | Let the coder agent run Python on the server. Read [SECURITY.md](SECURITY.md) first |
+| `ENABLE_CODE_INTERPRETER` | `true` in desktop mode on Windows, else `false` | | Let the coder agent run Python. Desktop: only inside the code sandbox (SPEC-P3.4), never without it. Server: a plain subprocess, read [SECURITY.md](SECURITY.md) first |
 | `CODE_TIMEOUT_SECONDS` | `15` | | Wall/CPU limit for interpreter runs |
 | `CONTEXT_WINDOW_MESSAGES` | `12` | | History messages sent to models (window always starts at a user message) |
 | `MAX_AGENT_HOPS` | `3` | | Max worker runs per user message |

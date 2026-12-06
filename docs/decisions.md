@@ -435,3 +435,14 @@ set and may be full trust only if that was accepted; it may ask for less. The re
 version, or the user reviews it again. An update goes through the same prompt.
 **Why:** the signature covers the file, not the index, so a tampered or stale index could show fewer permissions than
 the extension declares. Checking the signed manifest against what the user saw makes the prompt binding. SPEC-P3.3.
+
+## D-50 Desktop code runs in an AppContainer + Job Object, never unsandboxed (2026-12-07)
+**Decision:** on desktop, approved code runs only through `Platform.run_sandboxed`. Windows: an AppContainer with no
+capabilities (no network, loopback included; only the run's folder is writable; the interpreter folder is readable via
+`ALL APPLICATION PACKAGES`), a Job Object (kill on close, 512 MiB per process, 4 processes, UI limits), a timeout that
+terminates the whole job, an environment built from scratch and exactly two inherited handles. A checkout runs code on
+a stdlib-only copy of its Python in the data folder, so the developer's install is never re-permissioned. Other OSes:
+`Unsupported`, and the tool refuses. `ENABLE_CODE_INTERPRETER` defaults to on only for desktop on Windows.
+**Why:** the approval of the exact code is the first control but a person's own computer holds their files, tokens and
+keychain; the OS sandbox is the second. Alternatives rejected: Windows Sandbox / Hyper-V (not on Home editions, slow
+start), a restricted token alone (still has network), containers (Docker is not on users' machines). SPEC-P3.4.

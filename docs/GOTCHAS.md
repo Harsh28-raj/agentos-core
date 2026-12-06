@@ -226,5 +226,17 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   default here: `C:\Python314` is read-only) are invisible to them. Real extensions use their own venv; the SDK
   round-trip test skips when the SDK is only in the user site. A project venv (`py -3.11 -m venv .venv`) avoids it.
 - **A dependency that has no wheel / breaks on Python 3.14 → use Python 3.11** (`py -3.11`, installed; RULEBOOK §6).
+- **Git Bash turns `icacls` switches into paths** (`/grant` → `C:/Program Files/Git/grant`, also `/remove:g`). Use
+  `MSYS_NO_PATHCONV=1 icacls ...` or call icacls from Python / PowerShell.
+- **An inheritable ACE on a folder walks every file below it**: granting `ALL APPLICATION PACKAGES` on a full dev
+  Python took ~4 min (87k files) and changed the user's install. Grant only small folders you own (the code sandbox
+  uses a stdlib-only copy, SPEC-P3.4).
+- **AppContainer `CreateProcess` with a custom environment fails with error 203** unless it has `USERPROFILE`,
+  `LOCALAPPDATA`, `APPDATA`, `HOMEDRIVE`, `HOMEPATH`, `USERNAME`.
+- **Loopback from an AppContainer without capabilities fails as a timeout, not `WSAEACCES` (10013)**: tests must
+  accept both and use a short timeout.
+- **`os.scandir` sizes are stale on NTFS for files still being written**: poll with `os.stat` (the disk cap).
+- **Opening a handle number the child did not inherit aborts Python** (`os.fdopen` / `msvcrt.open_osfhandle` on a
+  bad handle). In tests, probe with `GetFinalPathNameByHandleW` instead.
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.

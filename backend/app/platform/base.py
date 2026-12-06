@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.core import brand
+from app.platform.sandbox import SandboxResult, SandboxRun
 
 KEYCHAIN_SERVICE = brand.KEYCHAIN_SERVICE
 
@@ -139,3 +140,9 @@ class Platform:
     def reveal_path(self, path: str) -> None | Unsupported:
         """Shows the file selected in the OS file manager."""
         return Unsupported("showing files in their folder", self.name)
+
+    # --- Code sandbox (SPEC-P3.4) ------------------------------------------------------------------------------
+    def run_sandboxed(self, run: SandboxRun) -> SandboxResult | Unsupported:
+        """Runs untrusted code with no network and no access outside `run.workdir`. Raises `SandboxError` when a
+        supported sandbox fails to start."""
+        return Unsupported("code sandbox", self.name)

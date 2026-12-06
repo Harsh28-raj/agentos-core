@@ -91,7 +91,16 @@ a manipulated agent can still *propose* a harmful email; the human approval is t
 
 ## Code interpreter (`ENABLE_CODE_INTERPRETER`)
 
-**Off by default.** When enabled, every run first pauses for human approval of the exact code (an email or web
+**Desktop app on Windows (SPEC-P3.4, D-50): on by default and sandboxed.** Every run still pauses for approval of
+the exact code. Approved code then runs in an AppContainer with no capabilities (no network, loopback included; it
+can write only its own temp folder and read only folders that grant `ALL APPLICATION PACKAGES`, such as system
+folders and the interpreter), inside a Job Object (kill on close, 512 MiB per process, 4 processes, no clipboard or
+other UI access), with a timeout that ends the whole process tree, a 10 MB disk cap, an environment built from
+scratch (no keys or tokens) and only its stdout / stderr handles. A development checkout runs it on a stdlib-only
+copy of Python in the data folder. Not contained: CPU use within the timeout, and reading world-readable system
+files. On desktop without a sandbox (macOS, Linux for now) the code never runs; the tool says why.
+
+**Server mode: off by default.** When enabled, every run first pauses for human approval of the exact code (an email or web
 page could otherwise inject code). Approved code runs as a subprocess of the API server with:
 `python -I` (isolated mode), an environment containing only `PATH/HOME/LANG` (no API keys; `SYSTEMROOT` on Windows),
 a throw-away working directory, and on POSIX `RLIMIT_CPU` = timeout, 512 MB address space, 10 MB max file size,
@@ -130,7 +139,7 @@ other extensions are rejected (tested). Uploads are limited to `MAX_UPLOAD_MB` a
 | JWT stored in `localStorage` | Readable by any XSS on the frontend origin | httpOnly cookie + CSRF protection |
 | No token revocation / refresh | Logout is client-side only; tokens live 7 days | short-lived access + refresh tokens, deny-list |
 | No email verification / password reset | Anyone can register any address | verification email flow |
-| Code interpreter is not isolated | See above | external sandbox |
+| Code interpreter is not isolated (server mode; desktop Windows is sandboxed) | See above | external sandbox |
 | `CORS_ORIGINS` defaults to `*` | Fine with bearer tokens, but tighten in production | set the Vercel origin |
 
 ## Checklist for new code

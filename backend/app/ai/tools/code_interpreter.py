@@ -13,12 +13,16 @@ ENABLE_CODE_INTERPRETER=true. When enabled:
   - stdout/stderr go to files capped by the file-size limit, never to unbounded pipes.
 That reduces the blast radius but it is NOT a real sandbox (no network or filesystem
 isolation) - see docs/SECURITY.md.
+
+DESKTOP MODE (SPEC-P3.4): code runs only through `Platform.run_sandboxed` (Windows: AppContainer with no network and
+no access to the user's files, Job Object limits, timeout). Where no sandbox exists it does not run at all.
 """
 import os
 import signal
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from langchain_core.tools import tool
 from langgraph.types import interrupt
@@ -109,11 +113,45 @@ def _exit_note(returncode: int | None) -> str:
     return f"Error: Code exited with status {returncode}."
 
 
+RUNTIME_DIRNAME = "sandbox-runtime"  # under the data folder: the stdlib-only Python a checkout runs code on
+NO_SANDBOX = ("Running code needs the code sandbox, which this computer's OS does not have yet. "
+              "Explain the solution or compute it step by step instead.")
+
+
+def _run_sandboxed(code: str) -> str:
+    from app.ai.tools.sandbox_runtime import sandbox_command
+    from app.platform import Unsupported, current
+    from app.platform.sandbox import SandboxError, SandboxRun
+
+    with tempfile.TemporaryDirectory(prefix="agentos_code_") as workdir:
+        work = Path(workdir)
+        script, out_path, err_path = work / "main.py", work / ".stdout", work / ".stderr"
+        script.write_text(code, encoding="utf-8")
+        out_path.touch()
+        err_path.touch()
+        argv, readable = sandbox_command(script, current().data_dir() / RUNTIME_DIRNAME)
+        run = SandboxRun(argv, work, out_path, err_path, float(config.CODE_TIMEOUT_SECONDS), readable,
+                         memory_limit_bytes=MEMORY_LIMIT_BYTES, disk_limit_bytes=FILE_LIMIT_BYTES)
+        try:
+            result = current().run_sandboxed(run)
+        except SandboxError as e:
+            return f"Error: the code sandbox could not start ({e})."
+        if isinstance(result, Unsupported):
+            return NO_SANDBOX
+        if result.timed_out:
+            return f"Error: Code execution timed out after {config.CODE_TIMEOUT_SECONDS} seconds."
+        if result.disk_limit_hit:
+            return "Error: Code was stopped for writing too much output or file data (file size limit)."
+        return _format(_read(str(out_path)), _read(str(err_path)), result.returncode)
+
+
 def run_python(code: str) -> str:
     """Executes already-approved code. Callers must have obtained human approval."""
     if not config.ENABLE_CODE_INTERPRETER:
         return ("The code interpreter is disabled on this server (ENABLE_CODE_INTERPRETER is off). "
                 "Explain the solution or compute it step by step instead.")
+    if config.DESKTOP:  # never unsandboxed on a person's own computer (SPEC-P3.4)
+        return _run_sandboxed(code)
     with tempfile.TemporaryDirectory(prefix="agentos_code_") as workdir:
         script = os.path.join(workdir, "main.py")
         out_path, err_path = os.path.join(workdir, ".stdout"), os.path.join(workdir, ".stderr")
@@ -133,13 +171,16 @@ def run_python(code: str) -> str:
             stdout, stderr = _read(out_path), _read(err_path)
         except Exception as e:
             return f"Error executing code: {e}"
+    return _format(stdout, stderr, proc.returncode)
 
+
+def _format(stdout: str, stderr: str, returncode: int | None) -> str:
     output = ""
     if stdout:
         output += f"Output:\n{stdout}\n"
     if stderr:
         output += f"Error:\n{stderr}\n"
-    note = _exit_note(proc.returncode)
+    note = _exit_note(returncode)
     if note and not stderr:  # a traceback already explains a normal error exit
         output += note
     output = output or "Code executed successfully with no output."
@@ -156,7 +197,8 @@ def python_code_interpreter(code: str) -> str:
     if len(code) > MAX_CODE_CHARS:
         return f"Error: code is longer than {MAX_CODE_CHARS} characters."
     approved, edits = resolve_approval(interrupt({
-        "message": "Awaiting approval to run Python code on the server",
+        "message": ("Awaiting approval to run Python code in the sandbox" if config.DESKTOP
+                    else "Awaiting approval to run Python code on the server"),
         "tool": "python_code_interpreter",
         "action": "run_code",
         "code": code,

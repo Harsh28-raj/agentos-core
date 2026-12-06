@@ -11,6 +11,7 @@ from pathlib import Path
 
 from app.core import brand
 from app.platform.base import ForegroundWindow, Platform, Unsupported
+from app.platform.sandbox import SandboxResult, SandboxRun
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,11 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 class WindowsPlatform(Platform):
     name = "windows"
+
+    def run_sandboxed(self, run: SandboxRun) -> SandboxResult:
+        from app.platform import win_sandbox  # ctypes setup only when code actually runs
+
+        return win_sandbox.run(run)
 
     def foreground_window(self) -> ForegroundWindow | None:
         import ctypes

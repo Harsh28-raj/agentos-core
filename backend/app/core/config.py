@@ -1,6 +1,7 @@
 """Central configuration. Every environment variable the backend reads is defined here."""
 import logging
 import os
+import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -105,7 +106,8 @@ RECURSION_LIMIT = _int("RECURSION_LIMIT", 25)
 
 # The code interpreter runs model-written Python on this server. It is OFF unless
 # explicitly enabled, because it is not a real sandbox (see docs/SECURITY.md).
-ENABLE_CODE_INTERPRETER = _bool("ENABLE_CODE_INTERPRETER", False)
+# Desktop on Windows: on by default, runs only in the code sandbox (SPEC-P3.4). Servers: off by default, not a sandbox.
+ENABLE_CODE_INTERPRETER = _bool("ENABLE_CODE_INTERPRETER", DESKTOP and sys.platform == "win32")
 CODE_TIMEOUT_SECONDS = _int("CODE_TIMEOUT_SECONDS", 15)
 
 # --- Observability ---

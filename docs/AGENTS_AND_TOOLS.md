@@ -33,7 +33,7 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 | Worker | Node type | Tools | Notes |
 |---|---|---|---|
 | `research_agent` | direct subgraph | `get_current_weather`, `calculator_tool`, `web_search`, `remember_fact`⏸, `recall_fact` | Also handles greetings/general chat |
-| `coder_agent` | direct subgraph | `python_code_interpreter`⏸ | Tool replies "disabled" unless `ENABLE_CODE_INTERPRETER=true` |
+| `coder_agent` | direct subgraph | `python_code_interpreter`⏸ | Tool replies "disabled" unless `ENABLE_CODE_INTERPRETER=true` (default on for desktop Windows, sandboxed, SPEC-P3.4) |
 | `vision_agent` | direct subgraph | `analyze_image(file_name)` | Works on images uploaded via `/upload` |
 | `gmail_agent` | **direct subgraph** | `search_emails`, `read_email_content`, `draft_email`, `send_email`⏸ | Draft first, send only when asked |
 | `calendar_agent` | **direct subgraph** | `check_calendar_availability`, `create_calendar_event`⏸ | Uses `DEFAULT_TIMEZONE` |
@@ -54,7 +54,7 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 | `calculator_tool(expression)` | none | — | "Error: …" (exponent > 1000, |result| > 1e100, complex results rejected) |
 | `remember_fact(fact)` ⏸ | writes pgvector, **scoped to user** (approval stops injected text being persisted) | Postgres + pgvector | "Failed to …" / "cancelled by the user" |
 | `recall_fact(query)` | reads pgvector, **scoped to user**; each result capped at 1500 chars | Postgres + pgvector | "Failed to …" |
-| `python_code_interpreter(code)` ⏸ | runs the approved code on the server | `ENABLE_CODE_INTERPRETER=true` | timeout / stderr / "cancelled by the user" |
+| `python_code_interpreter(code)` ⏸ | runs the approved code on the server, or in the code sandbox on desktop | `ENABLE_CODE_INTERPRETER=true` | timeout / stderr / "cancelled by the user" |
 | `analyze_image(file_name, prompt)` | none | uploaded image, vision model | "Error: …" |
 | `search_emails(query, max_results≤20)` | none | Google connected | "Gmail API Error: …"; one-time codes in subject/snippet → `[REDACTED_CODE]` |
 | `read_email_content(message_id)` | none | Google connected | body capped at 8000 chars, marked untrusted; one-time codes in subject/body → `[REDACTED_CODE]` |
