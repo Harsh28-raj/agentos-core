@@ -18,6 +18,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P1.5-desktop-controls.md](SPEC-P1.5-desktop-controls.md) | P1.5 | adopted |
 | [SPEC-P1.6-settings.md](SPEC-P1.6-settings.md) | P1.6 | done |
 | [SPEC-P1.7-desktop-chat.md](SPEC-P1.7-desktop-chat.md) | P1.7 | done |
+| [SPEC-P1.9-windows-installer.md](SPEC-P1.9-windows-installer.md) | P1.9 | draft |
 | [SPEC-P1.10-visual-identity.md](SPEC-P1.10-visual-identity.md) | P1.10 | done |
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
 | [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |

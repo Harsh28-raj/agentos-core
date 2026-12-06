@@ -56,6 +56,14 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 
 ## Packaging the backend sidecar (`agentosd`)
 
+For an NSIS installer, build the sidecar as below, then run
+`pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json` from the repository
+root. The resulting installer is under `apps/desktop/src-tauri/target/release/bundle/nsis/`.
+
+Installer smoke checklist: install for the current user; launch and confirm the backend becomes ready; check chat,
+uploads and settings; close to the tray, restore and quit; relaunch and check settings persist. Uninstall and verify
+program files are removed while the user data directory is retained. Do not use valuable data for a smoke test.
+
 The release build ships the backend frozen with PyInstaller as a **one-dir** build (SPEC-P1.4, D-44): the folder
 `agentosd/` (`agentosd.exe` + `_internal/`) is installed next to the shell, and `bundled_sidecar()` finds
 `<shell folder>/agentosd/agentosd.exe`. Debug builds keep running the repo's backend.

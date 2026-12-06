@@ -163,7 +163,10 @@ its scripts, installers or package managers; never import it). License: Apache-2
 
 ## 4. Not in §9 but used by planned steps (verify in that step)
 
-- **NSIS** (Tauri's Windows installer backend, downloaded by `tauri build`): license not verified here; check in P1.9.
+- **NSIS 3.13** (Tauri's Windows installer backend, downloaded by `tauri build`): [upstream license](https://nsis.sourceforge.io/License)
+  says the main code uses zlib/libpng; its LZMA module uses Common Public License 1.0 with a linking exception.
+  Tauri's generated installer uses LZMA. Neither license is on RULEBOOK §6's explicit allow-list; owner license review
+  is needed before release. Do not infer approval from the exception.
 - **P4.2 Office parsing:** the `lxml==6.2.1` wheel's `LICENSES.txt` reports bundled iconv (LGPL-2.1), so neither
   it nor its dependent `python-docx` / `python-pptx` may be added under RULEBOOK §6. `openpyxl==3.1.5` is MIT but
   its `et-xmlfile==2.0.0` dependency includes Python-standard-library code under the Python license

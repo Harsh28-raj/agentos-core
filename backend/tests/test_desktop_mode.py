@@ -52,6 +52,7 @@ def test_apply_prepares_storage_and_secrets(tmp_path, memory_keyring):
 
     desktop.apply(env, platform)
     assert env["DATABASE_URL"] == f"sqlite:///{(tmp_path / '.agentos' / 'data' / 'agentos.db').as_posix()}"
+    assert Path(env["UPLOAD_DIR"]) == tmp_path / ".agentos" / "data" / "uploads"
     assert env["GROQ_MODEL"] == "from-toml" and env["CORS_ORIGINS"] == "http://env-wins"  # environment wins
     assert env["GROQ_API_KEY"] == "gsk_from_keychain"
     assert env["JWT_SECRET_KEY"] and env["ENCRYPTION_KEY"]  # generated on first start ...
@@ -61,6 +62,12 @@ def test_apply_prepares_storage_and_secrets(tmp_path, memory_keyring):
     desktop.apply(again, platform)
     assert again["JWT_SECRET_KEY"] == env["JWT_SECRET_KEY"] and again["ENCRYPTION_KEY"] == env["ENCRYPTION_KEY"]
     assert memory_keyring.store == stored  # ... and reused, not regenerated
+
+
+def test_apply_preserves_explicit_upload_directory(tmp_path, memory_keyring):
+    env = {"UPLOAD_DIR": str(tmp_path / "custom")}
+    desktop.apply(env, TmpPlatform(tmp_path / ".agentos"))
+    assert env["UPLOAD_DIR"] == str(tmp_path / "custom")
 
 
 def test_apply_refuses_to_start_without_a_keychain(tmp_path):

@@ -73,6 +73,8 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
                 .cloned()
                 .expect("desktop shell bundles a default icon"),
         )
+        // Hover text, and the name screen readers and UI automation find the icon by.
+        .tooltip(app.package_info().name.clone())
         .menu(&menu)
         .on_menu_event(
             move |app, event| match TrayAction::from_menu_id(event.id().as_ref()) {

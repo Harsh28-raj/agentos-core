@@ -86,6 +86,7 @@ def apply(environ: MutableMapping[str, str] | None = None, platform=None) -> Non
     for name, value in values.items():
         environ.setdefault(name, value)
     environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / f'{brand.NAME}.db').as_posix()}")
+    environ.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
 
     for env_name, secret_name in KEYCHAIN_SECRETS.items():
         if not environ.get(env_name):

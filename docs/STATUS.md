@@ -16,6 +16,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
+| P1.9 | Claude (part 1 pushed; tray quit check left) | `E:\agentos-wt\P1.9` | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
@@ -30,11 +31,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
    built-ins in `extensions/` (they also decide how the installer bundles `extensions/` and `uv`), P2.6 the page.
 4. **After P1.7/P1.5:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.9 installer (P1.4 sidecar is done: build it with `backend/scripts/build_sidecar.py`, bundle with
    `tauri build --config src-tauri/tauri.sidecar.conf.json`, DESKTOP.md).
-5. **P1.4 follow-ups (outside P1.4's owned paths):** (a) desktop mode leaves `UPLOAD_DIR` at its server default
-   (`<code>/uploads`), which in the frozen app is inside `agentosd/_internal/` (read-only under Program Files):
-   `app/core/desktop.apply()` should default it to `<data root>/uploads` (SPEC-000) before P1.9. (b) `pyproject.toml`
-   package-data lists `pricing.json` under `app.core`, but the file is `app/usage/pricing.json`: a non-editable
-   `pip install` misses it. (c) Owner call: move the CI test matrix from 3.13 to 3.11 (D-43).
+5. **P1.4 follow-ups:** (a) uploads and (b) `pricing.json` packaging are fixed in P1.9 part 1. (c) Owner call: move the
+   CI test matrix from 3.13 to 3.11 (D-43).
 6. The P0.2 eval still waits for Groq quota.
 
 ## Ready to start now (deps met)
@@ -56,6 +54,8 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
   reader is used instead. Confirm, or allow one of them, if richer Word/PowerPoint extraction is wanted.
 - Licenses (P0.4, [REFERENCES.md](REFERENCES.md) red flags 4–5): confirm PyInstaller (GPL-2.0+ with Bootloader
   Exception, build tool only) and pywin32 (BSD-3-style file, "PSF" on PyPI) as allowed; log as a decision.
+- NSIS 3.13 uses zlib/libpng and an LZMA module under CPL 1.0 with a linking exception; neither appears on the
+  explicit dependency allow-list. Review before shipping the P1.9 installer (REFERENCES.md).
 
 ## Done log
 
