@@ -177,7 +177,7 @@ def test_mail_ext_asks_the_host_for_the_digest(monkeypatch):
 
     repo = Path(__file__).resolve().parents[2]
     manifest = ExtensionManifest.model_validate(json.loads((repo / "extensions/mail/manifest.json").read_text("utf-8")))
-    assert list(manifest.permissions) == ["gmail"] and list(manifest.read_only_tools) == ["mail_digest"]
+    assert list(manifest.permissions) == ["gmail"] and list(manifest.read_only_tools) == ["mail_digest", "mail_summary"]
     monkeypatch.syspath_prepend(str(repo / "extensions" / "mail" / "server"))
     server = importlib.import_module("mail_ext.server")
     seen = []

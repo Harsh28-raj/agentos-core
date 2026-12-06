@@ -151,7 +151,7 @@ model marked as data, truncated to 8,000 characters.
 | `search` | core | `search_files(query, limit, ext)`, `search_content(query, limit)` (read-only) | Same JSON as `GET /api/v1/search/files` and `/content`; reads `search.db` and `content.db` (paths and the Ollama address in the context: `search_db`, `content_db`, `ollama_base_url`, `embedding_model`). Panel: `features/search/` |
 | `app-usage` | core | `app_usage_summary(period)` (read-only) | Same JSON as `GET /api/v1/app-usage/summary`: screen time, top apps, per-day totals (SPEC-P6.4); reads `collectors.db` and `timezone` from the context. Panel: `features/app-usage/` |
 | `calendar` | core | `calendar_agenda(day)` (read-only) | Today / tomorrow events and free slots; asks the core host API (`/api/v1/ext-host/calendar/agenda`, permission `calendar`, D-48), never sees Google tokens (SPEC-P5.4b). Panel: `features/calendar/` |
-| `mail` | core | `mail_digest(hours)` (read-only) | The past day's Gmail by class, login codes `[REDACTED_CODE]`; asks the core host API (`/api/v1/ext-host/gmail/digest`, permission `gmail`, D-48) (SPEC-P5.2a). Panel: `features/mail/` with the OTP card |
+| `mail` | core | `mail_digest(hours)`, `mail_summary(hours)` (read-only) | The past day's Gmail by class, login codes `[REDACTED_CODE]`; `mail_summary` adds the model's Important / FYI for uncategorised mail and a written summary; asks the core host API (`/api/v1/ext-host/gmail/digest` and `/gmail/triage`, permission `gmail`, D-48) (SPEC-P5.2a, P5.2b). Panel: `features/mail/` with the OTP card |
 | `health` | core | `health_report()` (read-only) | Same JSON as `GET /api/v1/health/report`: status, metrics, top processes, findings (SPEC-P2.5); reads `collectors.db` (path in the context: `collectors_db`). Panel: `features/health/` |
 | `ai-usage` | core | `usage_summary(period, by)`, `usage_waste(period)` (read-only) | Same JSON as `GET /api/v1/usage/summary` and `/waste`; reads the `ai_usage` table the core refreshes every 10 min (`usage-refresh` job). Desktop panel: `apps/desktop/src/features/usage/` |
 
@@ -192,7 +192,7 @@ only, revoked on stop/crash; `HostTokens`). It sends the token as `X-Extension-T
 `deps.get_extension_caller` maps it to the extension and the local user, and each endpoint runs
 `require(ext, permission)` (403 if undeclared). Extensions without a mediated permission get no token. Endpoints:
 `GET /calendar/agenda?day=` (P5.4b, `calendar`), `GET /gmail/digest?hours=` (P5.2a, `gmail`; codes redacted, no
-codes endpoint).
+codes endpoint), `GET /gmail/triage?hours=` (P5.2b, `gmail`).
 
 ## Coming next
 

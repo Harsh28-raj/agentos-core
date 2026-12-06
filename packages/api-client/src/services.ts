@@ -18,6 +18,7 @@ import type {
   LoginResponse,
   MailCode,
   MailDigest,
+  MailTriage,
   LogEntry,
   Metrics,
   Provider,
@@ -128,10 +129,12 @@ export function createCalendarService(http: Http) {
   }
 }
 
-/** Mail (SPEC-P5.2a): the redacted past-day digest and, on desktop, the OTP card's codes. */
+/** Mail: the redacted past-day digest (SPEC-P5.2a), the model's triage + summary (SPEC-P5.2b) and, on desktop, the
+ *  OTP card's codes. */
 export function createMailService(http: Http) {
   return {
     digest: (hours = 24) => http.get<MailDigest>(`/mail/digest?hours=${hours}`),
+    triage: (hours = 24) => http.get<MailTriage>(`/mail/triage?hours=${hours}`),
     codes: () => http.get<{ connected: boolean; codes: MailCode[] }>('/mail/codes'),
   }
 }

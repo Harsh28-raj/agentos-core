@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.core.calendar_agenda import CalendarAgenda, Day
 from app.core.deps import ExtensionCaller, get_extension_caller
 from app.core.mail_digest import MailDigest
+from app.core.mail_triage import MailTriage
 from app.extensions.manifest import Permission
 from app.extensions.permissions import PermissionDenied, require
 from app.routers import calendar, mail
@@ -42,3 +43,12 @@ async def gmail_digest(hours: int = Query(24, ge=1, le=72), caller: ExtensionCal
     """The redacted digest only: login codes are never offered to extensions (SPEC-P5.2a)."""
     _allow(caller, Permission.GMAIL)
     return await mail.digest_for(service, caller.user.id, hours)
+
+
+@router.get("/gmail/triage")
+async def gmail_triage(hours: int = Query(24, ge=1, le=72), caller: ExtensionCaller = Depends(get_extension_caller),
+                       service: MailDigest = Depends(mail.get_mail),
+                       triage: MailTriage = Depends(mail.get_triage)) -> dict[str, Any]:
+    """The redacted digest with the model's Important / FYI and the summary (SPEC-P5.2b)."""
+    _allow(caller, Permission.GMAIL)
+    return await mail.triage_for(service, triage, caller.user.id, hours)

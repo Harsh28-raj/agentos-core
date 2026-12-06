@@ -275,6 +275,11 @@ poisoned document. Latest full run ([report](backend/evals/results/latest.md)):
 Run it: `cd backend && python -m evals.run_evals` (needs `GROQ_API_KEY`). Measured on the Groq free tier, where
 rate limits moved most answers to the fallback models.
 
+**Mail triage** (Important vs FYI for mail Gmail did not categorise, [report](backend/evals/results/mail.md)):
+**97.5 %** accuracy on 40 labelled messages (Important precision 95.2 %, recall 100 %; the prompt-injection
+newsletter classed correctly), `qwen/qwen3.8-27b`, same result on two runs. Run it:
+`cd backend && python -m evals.mail.run`.
+
 ## Quick start with Docker
 
 ```bash

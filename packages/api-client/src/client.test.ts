@@ -66,12 +66,17 @@ describe('createApiClient', () => {
     expect(calls[0]?.url).toBe('http://h/api/v1/calendar/agenda?day=tomorrow')
   })
 
-  it('asks for the mail digest and the OTP codes', async () => {
-    const { calls, fetchImpl } = fakeFetch([json(200, { connected: true }), json(200, { connected: true, codes: [] })])
+  it('asks for the mail digest, the OTP codes and the triage', async () => {
+    const { calls, fetchImpl } = fakeFetch([json(200, { connected: true }), json(200, { connected: true, codes: [] }), json(200, { connected: true })])
     const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
     await client.mail.digest(12)
     await client.mail.codes()
-    expect(calls.map((c) => c.url)).toEqual(['http://h/api/v1/mail/digest?hours=12', 'http://h/api/v1/mail/codes'])
+    await client.mail.triage(24)
+    expect(calls.map((c) => c.url)).toEqual([
+      'http://h/api/v1/mail/digest?hours=12',
+      'http://h/api/v1/mail/codes',
+      'http://h/api/v1/mail/triage?hours=24',
+    ])
   })
 
   it('turns FastAPI errors into ApiError with the server message', async () => {

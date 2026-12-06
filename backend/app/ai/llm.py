@@ -1,5 +1,7 @@
 """Single place that builds chat models and the per-turn prompt context."""
+import json
 from datetime import datetime
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest
@@ -30,12 +32,24 @@ def chat_models() -> tuple[ChatGroq, list[ChatGroq]]:
     return get_llm(max_retries=retries), [get_llm(model=m, max_retries=retries) for m in names]
 
 
-def get_router_llm() -> Runnable:
-    """Supervisor model in JSON mode, with the same fallback chain as the workers."""
+def get_json_llm() -> Runnable:
+    """The model in JSON mode, with the same fallback chain as the workers."""
     primary, fallbacks = chat_models()
     fmt = {"type": "json_object"}
     bound = primary.bind(response_format=fmt)
     return bound.with_fallbacks([f.bind(response_format=fmt) for f in fallbacks]) if fallbacks else bound
+
+
+def get_router_llm() -> Runnable:
+    """Supervisor model: JSON mode with fallbacks."""
+    return get_json_llm()
+
+
+def ask_json(system: str, user: str) -> Any:
+    """One JSON-mode call outside the agents (mail triage, SPEC-P5.2b): the parsed reply. Raises on model errors or
+    invalid JSON; callers decide what a failure means. Blocking: run it in a thread from async code."""
+    reply = get_json_llm().invoke([SystemMessage(content=system), HumanMessage(content=user)])
+    return json.loads(str(reply.content))
 
 
 def get_worker_llm():

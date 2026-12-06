@@ -16,24 +16,27 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P5.2b → P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
+| P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **38 of 54 steps done** (P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+State on 2026-12-06: **39 of 54 steps done** (P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: Mail suite in the main worktree `e:\agentos-core`**, in order P5.2b → P5.3 → P6.5 (one commit each,
-   push once per 2-3 steps). **P5.2a is done** (commit `P5.2a: …`, hash recorded in the next commit): `find_codes`,
+0. **START HERE: Mail suite in the main worktree `e:\agentos-core`**, in order P5.3 → P6.5 (one commit each,
+   push once per 2-3 steps). **P5.2a (f68982d) and P5.2b are done** (P5.2b's hash goes in the next commit). P5.2a: `find_codes`,
    `core/mail_digest.py`, `/mail/digest`, desktop-only `/mail/codes`, `/ext-host/gmail/digest`, `mail` built-in,
    desktop Mail panel with the OTP card. A parallel chat (Chat B) works on P3.3 / P3.5 / P3.4 / P7.2b / P7.1 in its
    own worktree: don't touch `app/extensions/registry*`, sandbox code in `app/platform/windows.py`,
    `apps/desktop/src/features/extensions/`, `apps/desktop/src-tauri/`.
-   - **P5.2b next:** LLM Important vs FYI for mail with no Gmail category, written past-day summary, accuracy number
-     for the README; OTPs never reach the LLM (`redact_codes` before any prompt). Spec first.
+   - P5.2b: `core/mail_triage.py` (model decides Important / FYI for uncategorised mail + summary, cached 15 min),
+     `core/ttl_cache.py`, `llm.ask_json`, `/mail/triage`, `/ext-host/gmail/triage`, `mail_summary` tool, panel
+     Summary; eval 97.5 % (`python -m evals.mail.run`).
+   - **P5.3 next:** Watches (table + Alembic migration, chat / suggested, `history.list` job, classify, notify,
+     7-day follow-up draft through `interrupt()`). Spec first. Reuse `ask_json` + `TtlCache`.
    - Tests: run only the changed / related files (owner rule), never the full suite. Never commit
      `backend/evals/results/after.json` / `after.md`. A complete Python 3.11 env: `..\agentos-wt\P2.3\backend\.venv`.
    - **Done today and pushed:** P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b (4ca2e8a), P1.2b (21f150a, parallel
@@ -106,7 +109,8 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-06 | P5.2a | (next commit) | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
+| 2026-12-06 | P5.2b | (next commit) | Mail triage: `core/mail_triage.py` (one JSON-mode call per digest: Important / FYI only for uncategorised, unstarred mail, `source: model`; 2-5 sentence summary capped + re-redacted; failure → label digest, `triaged: false`; 15 min cache), `core/ttl_cache.py`, `mail_digest` `is_uncategorised` + `source` + 60 s cache, `llm.get_json_llm/ask_json`, `GET /mail/triage`, `GET /ext-host/gmail/triage`, `mail_summary` tool, desktop Summary + "AI" mark; eval `evals/mail` 97.5 % (40 cases) in the README |
+| 2026-12-06 | P5.2a | f68982d | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
 | 2026-12-06 | P5.4b | cc3345f | Extension → core host API (D-48): `extensions/host_api.py` (per-start tokens, only for mediated permissions, revoked on stop/crash), `host_client.py`, `deps.get_extension_caller`, `routers/ext_host.py` (`/ext-host/calendar/agenda` after `require`), `config.PORT` set by `serve`, `calendar` built-in |
 | 2026-12-06 | P5.4a | 4c8e707 | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
 | 2026-12-06 | P1.2b | 21f150a | Web `frontend/` on the pnpm workspace: `src/lib/api.ts` (one `createApiClient`, 401 → `agentos:logout` except sign-in), ChatPanel = chat-ui `useChatSession` + components (web-only suggestions / quota banner), `shared` brand/tokens/ui + Tailwind `@source`, strict + TS 7 typecheck + vitest (8 tests), `package-lock.json` gone, CI on pnpm, `vercel.json` pinned install, Docker from repo root; Vercel install + build rehearsed in a clean clone |

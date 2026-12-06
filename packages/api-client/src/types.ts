@@ -363,6 +363,8 @@ export interface MailItem {
   snippet: string
   received: string
   class: Exclude<MailClass, 'spam'>
+  /** Where the class came from: a Gmail label, the label rule for uncategorised mail, or the model (SPEC-P5.2b). */
+  source: 'labels' | 'fallback' | 'model'
 }
 
 /** `GET /mail/digest`: the last `hours` of mail by class. */
@@ -372,6 +374,13 @@ export interface MailDigest {
   total: number
   counts: Partial<Record<MailClass, number>>
   messages: MailItem[]
+}
+
+/** `GET /mail/triage`: the digest with Important / FYI decided by the model, and a written summary.
+ *  `triaged: false` = no model answered (label classes, no summary). */
+export interface MailTriage extends MailDigest {
+  triaged: boolean
+  summary: string | null
 }
 
 /** A login code for the OTP card (desktop UI only, never sent to the model). */

@@ -12,8 +12,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from app.ai.redaction import find_codes, has_code_keyword, redact_codes
+from app.core.ttl_cache import TtlCache
 
 MailClass = Literal["important", "fyi", "promo", "spam"]
+# Where an item's class came from (SPEC-P5.2b): a Gmail label, the P5.2a rule for uncategorised mail, or the model.
+Source = Literal["labels", "fallback", "model"]
 Fetch = Callable[[str, str, int], list[dict[str, Any]]]
 
 CLASSES: tuple[MailClass, ...] = ("important", "fyi", "promo", "spam")
@@ -21,6 +24,11 @@ DIGEST_LIMIT = 50
 CODES_LIMIT = 3
 CODE_SHOWN_FOR = timedelta(minutes=10)
 NO_SUBJECT = "(no subject)"
+DIGEST_CACHE_S = 60.0  # /digest then /triage (and a quick reopen) read Gmail once
+DIGEST_CACHE_ITEMS = 16
+# Gmail categories decide on their own (FINAL_PLAN §6.4); STARRED is the user's own signal.
+DECIDING_LABELS = frozenset({"SPAM", "STARRED", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES",
+                             "CATEGORY_FORUMS"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,19 +67,34 @@ def classify(labels: Iterable[str]) -> MailClass:
     return "fyi"
 
 
+def is_uncategorised(labels: Iterable[str]) -> bool:
+    """Primary-tab mail that no Gmail label decides: the model picks Important vs FYI for it (SPEC-P5.2b)."""
+    return not DECIDING_LABELS.intersection(labels)
+
+
 def _after(moment: datetime) -> str:
     return f"after:{int(moment.timestamp())}"
 
 
 class MailDigest:
-    def __init__(self, fetch: Fetch, clock: Callable[[], datetime] = lambda: datetime.now(UTC)):
+    def __init__(self, fetch: Fetch, clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+                 cache: TtlCache[dict[str, Any]] | None = None):
         self._fetch, self._clock = fetch, clock
+        self._cache = cache or TtlCache(DIGEST_CACHE_S, DIGEST_CACHE_ITEMS)
 
     def _recent(self, user_id: str, since: datetime, limit: int) -> list[MailMessage]:
         messages = (parse_message(m) for m in self._fetch(user_id, _after(since), limit))
         return sorted((m for m in messages if m.received >= since), key=lambda m: m.received, reverse=True)
 
     def digest(self, user_id: str, hours: int = 24) -> dict[str, Any]:
+        """The redacted digest; the same (user, hours) within a minute comes from the cache."""
+        cached = self._cache.get((user_id, hours))
+        if cached is None:
+            cached = self._build(user_id, hours)
+            self._cache.put((user_id, hours), cached)
+        return cached
+
+    def _build(self, user_id: str, hours: int) -> dict[str, Any]:
         messages = self._recent(user_id, self._clock() - timedelta(hours=hours), DIGEST_LIMIT)
         counts = dict.fromkeys(CLASSES, 0)
         listed = []
@@ -79,7 +102,7 @@ class MailDigest:
             kind = classify(message.labels)
             counts[kind] += 1
             if kind != "spam":
-                listed.append(_safe_view(message, kind))
+                listed.append(_safe_view(message, kind, "fallback" if is_uncategorised(message.labels) else "labels"))
         return {"hours": hours, "total": len(messages), "counts": counts, "messages": listed}
 
     def codes(self, user_id: str, minutes: int = 15) -> list[dict[str, Any]]:
@@ -98,11 +121,11 @@ class MailDigest:
         return found
 
 
-def _safe_view(message: MailMessage, kind: MailClass) -> dict[str, Any]:
+def _safe_view(message: MailMessage, kind: MailClass, source: Source) -> dict[str, Any]:
     """What may leave the core: codes redacted in subject and snippet (the subject is the snippet's context)."""
     return {"id": message.id, "sender": message.sender, "subject": redact_codes(message.subject),
             "snippet": redact_codes(message.snippet, context=message.subject),
-            "received": message.received.isoformat(), "class": kind}
+            "received": message.received.isoformat(), "class": kind, "source": source}
 
 
 def gmail_fetch(user_id: str, query: str, limit: int) -> list[dict[str, Any]]:

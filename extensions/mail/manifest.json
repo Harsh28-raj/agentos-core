@@ -4,9 +4,9 @@
   "name": "Mail",
   "version": "1.0.0",
   "publisher": "agentos",
-  "description": "The past day's Gmail by class (important, FYI, promotions). Login codes are never shown to the assistant. Read-only, through the core.",
+  "description": "The past day's Gmail by class (important, FYI, promotions) and a written summary. Login codes are never shown to the assistant. Read-only, through the core.",
   "core": { "min": "0.1.0" },
   "server": { "type": "python", "runtime": "core", "module": "mail_ext", "root": "server" },
   "permissions": ["gmail"],
-  "read_only_tools": ["mail_digest"]
+  "read_only_tools": ["mail_digest", "mail_summary"]
 }

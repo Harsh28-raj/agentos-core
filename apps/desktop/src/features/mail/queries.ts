@@ -9,6 +9,7 @@ export const CODES_POLL_MS = 15_000
 
 export const mailKeys = {
   digest: (hours: number) => ['mail', 'digest', hours] as const,
+  triage: (hours: number) => ['mail', 'triage', hours] as const,
   codes: () => ['mail', 'codes'] as const,
 }
 
@@ -17,6 +18,18 @@ export function useMailDigest(hours = 24) {
   return useQuery({
     queryKey: mailKeys.digest(hours),
     queryFn: () => requireClient(client).mail.digest(hours),
+    enabled: Boolean(client),
+    refetchInterval: DIGEST_REFRESH_MS,
+    staleTime: DIGEST_REFRESH_MS,
+  })
+}
+
+/** The model's Important / FYI and summary (SPEC-P5.2b): slower (one model call, cached 15 min in the core). */
+export function useMailTriage(hours = 24) {
+  const { client } = useApi()
+  return useQuery({
+    queryKey: mailKeys.triage(hours),
+    queryFn: () => requireClient(client).mail.triage(hours),
     enabled: Boolean(client),
     refetchInterval: DIGEST_REFRESH_MS,
     staleTime: DIGEST_REFRESH_MS,

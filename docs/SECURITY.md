@@ -32,7 +32,9 @@
 - **Login codes (OTP card, SPEC-P5.2a)**: codes leave the core only through `GET /mail/codes` (desktop only,
   `no-store`, not logged, not an agent tool, no host-API endpoint) to the signed-in desktop user; the panel drops them
   from memory when closed (`gcTime 0`) and hides each 10 min after it arrived. Everything model-facing (`/mail/digest`,
-  `mail_digest` tool, extension output) runs through `redact_codes`.
+  `mail_digest` tool, extension output) runs through `redact_codes`. Mail triage (SPEC-P5.2b) builds its prompt
+  only from that redacted digest, tells the model that message text is untrusted data, and re-redacts the summary;
+  the eval includes a prompt-injection newsletter (classed correctly).
 - **Desktop OAuth** (SPEC-P5.1b): installed-app flow with PKCE (S256) and a loopback redirect to
   `127.0.0.1:<port>`. The state is 32 random bytes, kept in memory, single use, 10 minutes, at most 5 pending, bound
   to the user who called `start`; the callback needs no token because only that state proves the flow. The backend
