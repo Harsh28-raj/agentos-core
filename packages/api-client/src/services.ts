@@ -14,6 +14,7 @@ import type {
   GoogleStatus,
   HealthReport,
   HistoryResponse,
+  InstallApproval,
   KeyResult,
   LoginResponse,
   MailCode,
@@ -22,6 +23,7 @@ import type {
   LogEntry,
   Metrics,
   Provider,
+  RegistryOverview,
   SearchResults,
   SearchStatus,
   SettingsView,
@@ -150,7 +152,7 @@ export function createFastService(http: Http) {
   }
 }
 
-/** The Extensions page (SPEC-P2.6). */
+/** The Extensions page (SPEC-P2.6) and registry installs (SPEC-P3.3). */
 export function createExtensionsService(http: Http) {
   const path = (id: string) => `/extensions/${encodeURIComponent(id)}`
   return {
@@ -162,6 +164,13 @@ export function createExtensionsService(http: Http) {
       http.put<ExtensionView>(`${path(id)}/secrets/${encodeURIComponent(name)}`, { value }),
     deleteSecret: (id: string, name: string) =>
       http.delete<ExtensionView>(`${path(id)}/secrets/${encodeURIComponent(name)}`),
+    registry: (refresh = false) => http.get<RegistryOverview>(`/extensions/registry${refresh ? '?refresh=true' : ''}`),
+    install: (id: string, approval: InstallApproval) => http.post<ExtensionView>('/extensions/install', { id, ...approval }),
+    update: (id: string, approval: InstallApproval) => http.post<ExtensionView>(`${path(id)}/update`, approval),
+    /** 204: no body. */
+    uninstall: async (id: string): Promise<void> => {
+      await http.send('DELETE', path(id))
+    },
   }
 }
 

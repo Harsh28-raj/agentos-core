@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import type { ApiClient, ExtensionsOverview, ExtensionView } from 'api-client'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ApiClient, ExtensionsOverview, ExtensionView, RegistryEntry, RegistryOverview } from 'api-client'
 import { vi } from 'vitest'
 
 import { renderWithApi } from '../../test/api'
@@ -15,7 +15,16 @@ function ext(overrides: Partial<ExtensionView> = {}): ExtensionView {
   }
 }
 
-function fake(overview: Partial<ExtensionsOverview> = {}) {
+function offer(overrides: Partial<RegistryEntry> = {}): RegistryEntry {
+  return {
+    id: 'notes-plus', name: 'Notes Plus', version: '1.0.0', publisher: 'AgentOS', description: 'Better notes', size: 1000,
+    permissions: [{ id: 'files.read', label: 'Read files', description: 'Can read files on this computer.', risk: 'medium' }],
+    full_trust: false, installed_version: null, builtin: false, update_available: false,
+    ...overrides,
+  }
+}
+
+function fake(overview: Partial<ExtensionsOverview> = {}, registry: Partial<RegistryOverview> = {}) {
   const extensions = {
     list: vi.fn(async (): Promise<ExtensionsOverview> => ({
       available: true, reason: null, problems: [],
@@ -28,6 +37,10 @@ function fake(overview: Partial<ExtensionsOverview> = {}) {
     setSecret: vi.fn(async (id: string) => ext({ id })),
     deleteSecret: vi.fn(async (id: string) => ext({ id })),
     logs: vi.fn(async () => ({ lines: ['Traceback (most recent call last):', 'ValueError: boom'] })),
+    registry: vi.fn(async (): Promise<RegistryOverview> => ({ available: true, reason: null, entries: [], ...registry })),
+    install: vi.fn(async (id: string) => ext({ id, builtin: false })),
+    update: vi.fn(async (id: string) => ext({ id, builtin: false })),
+    uninstall: vi.fn(async () => undefined),
   }
   return { client: { extensions } as unknown as ApiClient, extensions }
 }
@@ -87,11 +100,86 @@ describe('ExtensionsPanel', () => {
     })
     renderWithApi(<ExtensionsPanel />, client)
     const list = await screen.findByRole('list', { name: 'Notes permissions' })
-    expect(list).toHaveTextContent('Full trust: Can do anything you can.')
+    expect(list).toHaveTextContent('Full trust (high risk): Can do anything you can.')
     expect(list).toHaveTextContent('Internet: Can connect to the internet.')
     expect(screen.getByText('· needed')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Notes API_TOKEN'), { target: { value: 'tok-123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(extensions.setSecret).toHaveBeenCalledWith('notes', 'API_TOKEN', 'tok-123'))
+  })
+
+  it('offers registry extensions that are new or have an update, never built-ins', async () => {
+    renderWithApi(<ExtensionsPanel />, fake({}, { entries: [
+      offer(),
+      offer({ id: 'notes', name: 'Notes', installed_version: '0.9.0', update_available: true, version: '1.0.0' }),
+      offer({ id: 'health', name: 'Health', installed_version: '0.1.0', builtin: true }),
+      offer({ id: 'todo', name: 'Todo', installed_version: '1.0.0' }),
+    ] }).client)
+    const available = await screen.findByRole('region', { name: 'Available' })
+    expect(await within(available).findByRole('article', { name: 'Notes Plus' })).toBeInTheDocument()
+    expect(within(available).getByRole('article', { name: 'Notes' })).toHaveTextContent('Update')
+    expect(within(available).queryByRole('article', { name: 'Health' })).toBeNull()
+    expect(within(available).queryByRole('article', { name: 'Todo' })).toBeNull()
+  })
+
+  it('installs only after the permission prompt, with exactly what it showed', async () => {
+    const { client, extensions } = fake({}, { entries: [offer()] })
+    renderWithApi(<ExtensionsPanel />, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Install' }))
+    const prompt = screen.getByRole('form', { name: 'Install Notes Plus' })
+    expect(within(prompt).getByRole('list', { name: 'Notes Plus asks for' })).toHaveTextContent('Read files')
+    expect(extensions.install).not.toHaveBeenCalled()
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Install' }))
+    await waitFor(() => expect(extensions.install).toHaveBeenCalledWith(
+      'notes-plus', { version: '1.0.0', permissions: ['files.read'], full_trust: false }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Install Notes Plus' })).toBeNull())
+  })
+
+  it('needs an explicit tick for full trust, and shows why an install failed', async () => {
+    const { client, extensions } = fake({}, { entries: [offer({
+      full_trust: true,
+      permissions: [{ id: 'full_trust', label: 'Full trust', description: 'Can do anything.', risk: 'high' },
+                    { id: 'shell', label: 'Run programs', description: 'Can run any program as you.', risk: 'high' }],
+    })] })
+    extensions.install.mockRejectedValueOnce(new Error('Notes-plus could not be verified: checksum does not match.'))
+    renderWithApi(<ExtensionsPanel />, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Install' }))
+    const prompt = screen.getByRole('form', { name: 'Install Notes Plus' })
+    const confirm = within(prompt).getByRole('button', { name: 'Install' })
+    expect(confirm).toBeDisabled()
+    fireEvent.click(within(prompt).getByRole('checkbox'))
+    fireEvent.click(confirm)
+    await waitFor(() => expect(extensions.install).toHaveBeenCalledWith(
+      'notes-plus', { version: '1.0.0', permissions: ['shell'], full_trust: true }))
+    expect(await within(prompt).findByRole('alert')).toHaveTextContent('could not be verified')
+  })
+
+  it('updates an installed extension through the same prompt', async () => {
+    const { client, extensions } = fake({}, { entries: [
+      offer({ installed_version: '0.9.0', update_available: true }),
+    ] })
+    renderWithApi(<ExtensionsPanel />, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }))
+    expect(screen.getByText('Update Notes Plus from v0.9.0 to v1.0.0?')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('form', { name: 'Update Notes Plus' })).getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(extensions.update).toHaveBeenCalledWith(
+      'notes-plus', { version: '1.0.0', permissions: ['files.read'], full_trust: false }))
+  })
+
+  it('uninstalls a user extension after a confirm; built-ins have no uninstall', async () => {
+    const { client, extensions } = fake()
+    renderWithApi(<ExtensionsPanel />, client)
+    const health = await screen.findByRole('region', { name: 'Health' })
+    expect(within(health).queryByRole('button', { name: 'Uninstall' })).toBeNull()
+    const notes = screen.getByRole('region', { name: 'Notes' })
+    fireEvent.click(within(notes).getByRole('button', { name: 'Uninstall' }))
+    expect(extensions.uninstall).not.toHaveBeenCalled()
+    fireEvent.click(within(notes).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(extensions.uninstall).toHaveBeenCalledWith('notes'))
+  })
+
+  it('says when the registry cannot be read', async () => {
+    renderWithApi(<ExtensionsPanel />, fake({}, { available: false, reason: 'The extension registry is unavailable.' }).client)
+    expect(await screen.findByText('The extension registry is unavailable.')).toBeInTheDocument()
   })
 })

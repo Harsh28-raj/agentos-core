@@ -3,6 +3,8 @@ import { useState } from 'react'
 
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
+import { Available } from './Available'
+import { PermissionList } from './PermissionList'
 import {
   useDeleteExtensionSecret,
   useExtensionLogs,
@@ -10,6 +12,7 @@ import {
   useRestartExtension,
   useSetExtensionEnabled,
   useSetExtensionSecret,
+  useUninstallExtension,
 } from './queries'
 
 const STATE_TEXT: Record<ExtensionState, string> = {
@@ -22,7 +25,8 @@ const STATE_TEXT: Record<ExtensionState, string> = {
 
 const NEEDS_RESTART: ReadonlySet<ExtensionState> = new Set(['failed', 'crashed'])
 
-/** Installed extensions (SPEC-P2.6): state, tools, calls; turn on/off, restart, read the log. */
+/** Installed extensions (SPEC-P2.6): state, tools, calls; turn on/off, restart, read the log, uninstall; plus what
+ *  the registry offers, installed after a permission prompt (SPEC-P3.3 / P3.5). */
 export function ExtensionsPanel() {
   const { data, error, isPending } = useExtensions()
   return (
@@ -42,6 +46,7 @@ function Overview({ overview }: { overview: ExtensionsOverview }) {
       <p className={ui.hint}>Extensions start the first time the assistant needs them.</p>
       {overview.extensions.length === 0 && <p className={ui.hint}>No extensions are installed.</p>}
       {overview.extensions.map((ext) => <ExtensionCard key={ext.id} ext={ext} />)}
+      <Available />
       {overview.problems.length > 0 && (
         <Section title="Could not be loaded">
           <ul className="flex flex-col gap-1 text-sm">
@@ -86,7 +91,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
         {ext.tools.length > 0 && <span className="text-fg-muted"> · tools: {ext.tools.join(', ')}</span>}
       </p>
       {ext.last_error && <p className={ui.error}>{ext.last_error}</p>}
-      <Permissions ext={ext} />
+      <PermissionList label={`${ext.name} permissions`} permissions={ext.permissions} />
       {ext.secrets.length > 0 && <Secrets ext={ext} />}
       <Calls usage={ext.usage} />
 
@@ -101,6 +106,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
                 onClick={() => setShowLog((v) => !v)}>
           {showLog ? 'Hide log' : 'Show log'}
         </button>
+        {!ext.builtin && <Uninstall ext={ext} />}
         {failure && <span className={ui.error}>{failure.message}</span>}
       </div>
       {showLog && <Log id={ext.id} />}
@@ -132,17 +138,30 @@ function Log({ id }: { id: string }) {
   )
 }
 
-function Permissions({ ext }: { ext: ExtensionView }) {
-  if (ext.permissions.length === 0) return <p className={ui.hint}>Needs no special permissions.</p>
+/** Two clicks on purpose: uninstalling deletes the folder and the extension's saved secrets (SPEC-P3.3). */
+function Uninstall({ ext }: { ext: ExtensionView }) {
+  const uninstall = useUninstallExtension()
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming) {
+    return (
+      <button type="button" className={cx(ui.button, ui.danger)} onClick={() => setConfirming(true)}>
+        Uninstall
+      </button>
+    )
+  }
   return (
-    <ul className="flex flex-col gap-1" aria-label={`${ext.name} permissions`}>
-      {ext.permissions.map((p) => (
-        <li key={p.id} className="text-sm">
-          <span className={cx('font-medium', p.risk === 'high' && 'text-danger')}>{p.label}</span>
-          <span className="text-fg-muted">: {p.description}</span>
-        </li>
-      ))}
-    </ul>
+    <span className="flex items-center gap-2" role="group" aria-label={`Uninstall ${ext.name}`}>
+      <span className="text-sm">Remove {ext.name} and its saved secrets?</span>
+      <button type="button" className={cx(ui.button, ui.danger)} disabled={uninstall.isPending}
+              onClick={() => uninstall.mutate(ext.id)}>
+        {uninstall.isPending ? 'Removing…' : 'Remove'}
+      </button>
+      <button type="button" className={cx(ui.button, ui.secondary)} disabled={uninstall.isPending}
+              onClick={() => setConfirming(false)}>
+        Keep
+      </button>
+      {uninstall.error && <span className={ui.error} role="alert">{uninstall.error.message}</span>}
+    </span>
   )
 }
 

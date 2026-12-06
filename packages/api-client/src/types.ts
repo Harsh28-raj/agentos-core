@@ -243,6 +243,14 @@ export interface SearchStatus {
 
 export type ExtensionState = 'stopped' | 'starting' | 'running' | 'crashed' | 'failed'
 
+/** A permission in plain language (SPEC-P3.1); `full_trust` comes first when it applies. */
+export interface PermissionView {
+  id: string
+  label: string
+  description: string
+  risk: 'low' | 'medium' | 'high'
+}
+
 /** One extension on the Extensions page (SPEC-P2.6): manifest facts, live state and call counts. */
 export interface ExtensionView {
   id: string
@@ -259,7 +267,7 @@ export interface ExtensionView {
   missing_secrets: string[]
   /** True for `shell` or an executable server: the app cannot contain it (SPEC-P3.1). */
   full_trust: boolean
-  permissions: { id: string; label: string; description: string; risk: 'low' | 'medium' | 'high' }[]
+  permissions: PermissionView[]
   /** Declared secrets; `set` says whether the keychain has a value. Values are never sent. */
   secrets: { name: string; description: string; set: boolean }[]
   usage: {
@@ -279,6 +287,35 @@ export interface ExtensionsOverview {
   reason: string | null
   extensions: ExtensionView[]
   problems: { id: string; folder: string; reason: string }[]
+}
+
+/** One release the registry offers (SPEC-P3.3), described for the install prompt. */
+export interface RegistryEntry {
+  id: string
+  name: string
+  version: string
+  publisher: string
+  description: string
+  size: number
+  permissions: PermissionView[]
+  full_trust: boolean
+  installed_version: string | null
+  builtin: boolean
+  update_available: boolean
+}
+
+/** GET /extensions/registry: `available` is false (with a reason) when the registry can't be read. */
+export interface RegistryOverview {
+  available: boolean
+  reason: string | null
+  entries: RegistryEntry[]
+}
+
+/** Exactly what the install prompt showed and the user accepted; the core refuses a release asking for more. */
+export interface InstallApproval {
+  version: string
+  permissions: string[]
+  full_trust: boolean
 }
 
 export interface ToolInfo {

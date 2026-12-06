@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { InstallApproval, RegistryEntry } from 'api-client'
 
 import { requireClient } from '../../lib/api/requireClient'
 import { useApi } from '../../lib/api/useApi'
@@ -10,6 +11,7 @@ export const extensionKeys = {
   all: ['extensions'] as const,
   list: ['extensions', 'list'] as const,
   logs: (id: string) => ['extensions', 'logs', id] as const,
+  registry: ['extensions', 'registry'] as const,
 }
 
 /** Installed extensions and load problems; disabled until the backend is ready. */
@@ -33,6 +35,25 @@ export function useExtensionLogs(id: string, open: boolean) {
   })
 }
 
+/** What the registry offers (SPEC-P3.3); the core caches it 10 min, so no polling here. */
+export function useRegistry() {
+  const { client } = useApi()
+  return useQuery({
+    queryKey: extensionKeys.registry,
+    queryFn: () => requireClient(client).extensions.registry(),
+    enabled: Boolean(client),
+  })
+}
+
+/** The approval for `entry` is exactly what the prompt showed: its version, permissions and full-trust flag. */
+export function approvalFor(entry: RegistryEntry): InstallApproval {
+  return {
+    version: entry.version,
+    permissions: entry.permissions.map((p) => p.id).filter((id) => id !== 'full_trust'),
+    full_trust: entry.full_trust,
+  }
+}
+
 function useExtensionMutation<A>(run: (client: ReturnType<typeof requireClient>, arg: A) => Promise<unknown>) {
   const { client } = useApi()
   const queries = useQueryClient()
@@ -53,3 +74,10 @@ export const useSetExtensionSecret = () =>
 
 export const useDeleteExtensionSecret = () =>
   useExtensionMutation<{ id: string; name: string }>((c, { id, name }) => c.extensions.deleteSecret(id, name))
+
+/** Installs a new extension, or updates an installed one, with the approval the prompt showed. */
+export const useInstallExtension = () =>
+  useExtensionMutation<RegistryEntry>((c, entry) =>
+    entry.installed_version ? c.extensions.update(entry.id, approvalFor(entry)) : c.extensions.install(entry.id, approvalFor(entry)))
+
+export const useUninstallExtension = () => useExtensionMutation<string>((c, id) => c.extensions.uninstall(id))

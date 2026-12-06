@@ -52,9 +52,9 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 |---|---|---|---|---|---|---|
 | P3.1 | Permissions: declared, shown, enforced on core-mediated APIs; secrets only as declared | P2.6 | `backend/app/extensions/permissions.py` | | | ✅ e0012ed |
 | P3.2 | Signing: ed25519 publisher signature + sha256, public key shipped with the app | P2.6 | `backend/app/extensions/signing.py` | ∥ | | ✅ 4b92c45 |
-| P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | ✅ (hash in the next commit) |
+| P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | ✅ 7ae5519 |
 | P3.4 | Windows code sandbox (Job Objects, low privilege, no network, timeout) → re-enable coder agent on desktop | P1.9 | `backend/app/platform/windows.py`, `backend/app/ai/tools/code_interpreter.py` | ∥ | | 🔵 |
-| P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | 🔵 |
+| P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | ✅ (hash in the next commit) |
 
 ## Phase 4: Search
 

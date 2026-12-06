@@ -150,3 +150,24 @@ describe('fast service', () => {
     expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ id: 'abc123' })
   })
 })
+
+describe('extensions service', () => {
+  it('reads the registry, installs with the approval, updates and uninstalls (204)', async () => {
+    const view = { id: 'notes' }
+    const { calls, fetchImpl } = fakeFetch([
+      json(200, { available: true, reason: null, entries: [] }), json(201, view), json(200, view),
+      new Response(null, { status: 204 }),
+    ])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => 't', fetch: fetchImpl })
+    const approval = { version: '1.0.0', permissions: ['files.read'], full_trust: false }
+    await client.extensions.registry(true)
+    await expect(client.extensions.install('notes', approval)).resolves.toEqual(view)
+    await client.extensions.update('notes', { ...approval, version: '1.1.0' })
+    await expect(client.extensions.uninstall('notes')).resolves.toBeUndefined()
+    expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
+      'GET http://h/extensions/registry?refresh=true', 'POST http://h/extensions/install',
+      'POST http://h/extensions/notes/update', 'DELETE http://h/extensions/notes',
+    ])
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ id: 'notes', ...approval })
+  })
+})
