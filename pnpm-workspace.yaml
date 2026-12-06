@@ -1,7 +1,7 @@
-# frontend/ joins in P1.2 (after a Vercel build check); until then it stays a standalone npm project.
 packages:
   - apps/*
   - packages/*
+  - frontend
 minimumReleaseAgeExclude:
   - globals@17.15.0
   - lucide-react@1.85.0

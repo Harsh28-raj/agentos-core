@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { User } from '../types/auth'
-import { authService } from '../services/authService'
-import { ApiError, AUTH_LOGOUT_EVENT, TOKEN_KEY } from '../services/apiClient'
+import { ApiError, type User } from 'api-client'
+import { api, AUTH_LOGOUT_EVENT, TOKEN_KEY } from '../lib/api'
 import { AuthContext } from './authContextValue'
 
 // Backend cold starts (e.g. Render free tier) can take close to a minute
@@ -32,7 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError('')
       for (let i = 0; ; i++) {
         try {
-          const me = await authService.getMe()
+          const me = await api.auth.getMe()
           if (!cancelled) setUser(me)
           break
         } catch (err) {

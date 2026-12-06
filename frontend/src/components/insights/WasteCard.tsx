@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Lightbulb, Loader2, PartyPopper } from 'lucide-react'
-import { chatService } from '../../services/chatService'
-import type { UsagePeriod, WasteSummary } from '../../types'
+import { api } from '../../lib/api'
+import type { UsagePeriod, WasteSummary } from 'api-client'
 import { fmtUsd } from './format'
 
 const MAX_SHOWN = 5
@@ -15,7 +15,7 @@ export default function WasteCard({ period }: { period: UsagePeriod }) {
 
   useEffect(() => {
     let cancelled = false
-    chatService
+    api.system
       .usageWaste(period)
       .then((d) => !cancelled && (setData(d), setError('')))
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load savings tips'))

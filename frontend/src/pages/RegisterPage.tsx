@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import { authService } from '../services/authService'
-import { btn } from '../components/common/ui'
+import { api } from '../lib/api'
+import { btn } from 'shared/ui'
 import { Field, FormAlert, PasswordField } from './AuthFields'
 
 const MIN_PASSWORD_LENGTH = 8
@@ -20,7 +20,7 @@ export default function RegisterPage() {
     setError('')
     setIsSubmitting(true)
     try {
-      await authService.register(email, password)
+      await api.auth.register(email, password)
       navigate('/login', { state: { registered: true } })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed. Please try again.')

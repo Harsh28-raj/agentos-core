@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { LogOut, Moon, Sun } from 'lucide-react'
 import { Logo } from '../components/common/Logo'
-import { btn } from '../components/common/ui'
+import { btn } from 'shared/ui'
 import { SystemStatusBar } from '../components/system/SystemStatusBar'
 import { useAuth } from '../hooks/useAuth'
 import { useTheme } from '../theme/useTheme'

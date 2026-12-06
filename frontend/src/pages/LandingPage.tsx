@@ -20,9 +20,9 @@ import {
   X,
 } from 'lucide-react'
 import { Logo } from '../components/common/Logo'
-import { btn } from '../components/common/ui'
+import { btn } from 'shared/ui'
 import { useTheme } from '../theme/useTheme'
-import { BRAND } from '../brand'
+import { BRAND } from 'shared/brand'
 
 const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
   { icon: <Network size={20} />, title: 'Agents that coordinate', text: 'A supervisor routes each request to the right specialist and chains them for multi-step tasks.' },

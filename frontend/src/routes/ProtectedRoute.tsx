@@ -1,8 +1,8 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { Loader2, RefreshCw, ServerCrash } from 'lucide-react'
-import { btn } from '../components/common/ui'
+import { btn } from 'shared/ui'
 import { useAuth } from '../hooks/useAuth'
-import { BRAND } from '../brand'
+import { BRAND } from 'shared/brand'
 
 export function ProtectedRoute() {
   const { user, isLoading, error, retry, logout } = useAuth()

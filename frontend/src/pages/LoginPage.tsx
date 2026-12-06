@@ -3,10 +3,10 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
-import { authService } from '../services/authService'
-import { btn } from '../components/common/ui'
+import { api } from '../lib/api'
+import { btn } from 'shared/ui'
 import { Field, FormAlert, PasswordField } from './AuthFields'
-import { BRAND } from '../brand'
+import { BRAND } from 'shared/brand'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -21,7 +21,7 @@ export default function LoginPage() {
     setError('')
     setIsSubmitting(true)
     try {
-      const res = await authService.login(email, password)
+      const res = await api.auth.login(email, password)
       // AuthLayout redirects to the dashboard as soon as the user is set
       login(res.user, res.access_token)
     } catch (err) {

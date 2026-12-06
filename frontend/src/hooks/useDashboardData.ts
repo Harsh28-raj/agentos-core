@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { chatService } from '../services/chatService'
-import type { LogEntry, SystemStatus, ThreadSummary, Usage } from '../types'
+import { api } from '../lib/api'
+import type { LogEntry, SystemStatus, ThreadSummary, Usage } from 'api-client'
 
 /** Audit log of one thread, re-fetched whenever `refreshKey` changes. */
 export function useThreadLogs(threadId: string, refreshKey: number) {
@@ -11,7 +11,7 @@ export function useThreadLogs(threadId: string, refreshKey: number) {
     let cancelled = false
     // Tool rows are written in the background right after a turn, so give them a moment
     const timer = setTimeout(() => {
-      chatService
+      api.chat
         .logs(threadId)
         .then((res) => !cancelled && (setLogs(res.logs), setError('')))
         .catch((err) => !cancelled && setError(err instanceof Error ? err.message : 'Could not load logs'))
@@ -30,7 +30,7 @@ export function useUsage(refreshKey: number) {
   const [usage, setUsage] = useState<Usage | null>(null)
   useEffect(() => {
     let cancelled = false
-    chatService
+    api.system
       .usage()
       .then((u) => !cancelled && setUsage(u))
       .catch(() => undefined)
@@ -48,7 +48,7 @@ export function useThreads(refreshKey: number) {
 
   useEffect(() => {
     let cancelled = false
-    chatService
+    api.chat
       .threads()
       .then((res) => !cancelled && setThreads(res.threads))
       .catch(() => undefined) // the list is a convenience; chat keeps working without it
@@ -67,8 +67,8 @@ export function useSystemStatus(refreshKey = 0) {
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
-    chatService
-      .systemStatus()
+    api.system
+      .status()
       .then((res) => (setStatus(res), setError('')))
       .catch((err) => setError(err instanceof Error ? err.message : 'Backend unreachable'))
   }, [])

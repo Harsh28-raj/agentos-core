@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import type { User } from '../types/auth'
+import type { User } from 'api-client'
 
 export interface AuthContextType {
   user: User | null

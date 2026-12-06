@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { focusRing } from '../common/ui'
+import { focusRing } from 'shared/ui'
 import { niceMax } from './format'
 
 export interface Column {
@@ -26,6 +26,7 @@ interface Props {
  *  One series, so no legend: the card title names it. Colour: the validated `chart-1` token (light + dark). */
 export default function ColumnChart({ columns, ariaLabel, formatTick, emptyText, table }: Props) {
   const [hover, setHover] = useState<number | null>(null)
+  const tip = hover === null ? undefined : columns[hover]?.tooltip
   const [showTable, setShowTable] = useState(false)
   // Draw at the container's real width so 11 px labels stay 11 px on a phone (a fixed viewBox shrinks them)
   const box = useRef<HTMLDivElement>(null)
@@ -104,7 +105,7 @@ export default function ColumnChart({ columns, ariaLabel, formatTick, emptyText,
         <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} className="stroke-line-strong" strokeWidth="1" />
       </svg>
 
-      {hover !== null && (
+      {hover !== null && tip && (
         <div
           className={`pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg ${
             hover > columns.length * 0.7 ? '-translate-x-full' : hover < columns.length * 0.3 ? '' : '-translate-x-1/2'
@@ -112,7 +113,7 @@ export default function ColumnChart({ columns, ariaLabel, formatTick, emptyText,
           style={{ left: `${((pad.l + band * hover + band / 2) / W) * 100}%` }}
           role="status"
         >
-          {columns[hover].tooltip.map((line, j) => (
+          {tip.map((line, j) => (
             <p key={j} className={j === 0 ? 'font-semibold text-fg' : 'text-fg-muted'}>
               {line}
             </p>

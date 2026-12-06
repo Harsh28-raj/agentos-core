@@ -1,7 +1,7 @@
 import { Activity } from 'lucide-react'
 import { Card } from '../common/Card'
 import { StatusBadge } from '../common/StatusBadge'
-import type { LogEntry } from '../../types'
+import type { LogEntry } from 'api-client'
 
 interface ToolRun {
   id: string

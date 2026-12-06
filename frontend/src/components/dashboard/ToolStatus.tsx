@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { BrainCircuit, Calculator, CalendarDays, Code2, CloudSun, Eye, Globe, Loader2, Mail, Plug, Wrench } from 'lucide-react'
 import { Card } from '../common/Card'
 import { StatusBadge } from '../common/StatusBadge'
-import { btn } from '../common/ui'
+import { btn } from 'shared/ui'
 import { useSystemStatus } from '../../hooks/useDashboardData'
-import { chatService } from '../../services/chatService'
+import { api } from '../../lib/api'
 
 const TOOL_ICONS: Record<string, ReactNode> = {
   'Web Search': <Globe size={16} />,
@@ -47,7 +47,7 @@ export function ToolStatus() {
     let cancelled = false
     if (code && state && !pendingCompletion) {
       // The server stores the Google tokens only for the account that started the sign-in
-      pendingCompletion = chatService
+      pendingCompletion = api.integrations
         .googleComplete(code, state)
         .then(() => 'Google account connected.')
         .catch((err) => (err instanceof Error ? err.message : 'Google connection failed. Please try again.'))
@@ -59,7 +59,7 @@ export function ToolStatus() {
         if (!cancelled) setNotice(message)
       }
       try {
-        const next = await chatService.googleStatus()
+        const next = await api.integrations.googleStatus()
         if (!cancelled) setGoogle(next)
       } catch {
         if (!cancelled) setGoogle(null)
@@ -74,7 +74,7 @@ export function ToolStatus() {
   const connect = async () => {
     setBusy(true)
     try {
-      window.location.href = (await chatService.googleAuthorize()).url
+      window.location.href = (await api.integrations.googleAuthorize()).url
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Could not start Google sign-in')
       setBusy(false)
@@ -84,7 +84,7 @@ export function ToolStatus() {
   const disconnect = async () => {
     setBusy(true)
     try {
-      const res = await chatService.googleDisconnect()
+      const res = await api.integrations.googleDisconnect()
       setGoogle({ configured: google?.configured ?? true, connected: res.connected })
       setNotice('Google account disconnected.')
       reload()

@@ -192,6 +192,14 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Tailwind v4 drops colours written with the v3 `<alpha-value>` placeholder** (invalid CSS, no error). Define
   tokens as plain colours and use `bg-accent/12`.
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
+- **Tailwind only generates classes it finds in scanned files.** A class used only inside a workspace package
+  (`packages/chat-ui`, `packages/shared`) needs an `@source "../../packages/<pkg>/src"` in the app's CSS, or the
+  shared component renders unstyled with no error (web `frontend/src/index.css`, P1.2b).
+- **Vercel builds `frontend/` as its root directory** but the workspace lockfile is at the repo root, and the Vercel
+  image's own pnpm is older than `packageManager`. `frontend/vercel.json` pins the install
+  (`npx --yes pnpm@12.25.1 install --frozen-lockfile --filter "frontend..."`); keep it in step with `packageManager`.
+- **A type predicate (`x is T`) narrows the `false` branch too**: `outOfQuota(usage) ? … : usage.field` made `usage`
+  `never` in the else branch. Use a plain boolean when the else branch still reads the value.
 
 ## Windows dev machine
 - **Windows paths in PYTHONPATH tests break on POSIX**: `C:/repo` split on `os.pathsep` (`:` there) becomes two

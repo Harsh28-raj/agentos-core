@@ -51,18 +51,16 @@ jobs:
   frontend:
     name: Frontend lint, typecheck, build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4  # version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run check
+          node-version: "24"
+          cache: pnpm
+      # Only the web app and the workspace packages it uses (same install as the Vercel build)
+      - run: pnpm install --frozen-lockfile --filter "frontend..."
+      - run: pnpm --filter frontend check
 
   desktop:
     name: Desktop lint, typecheck (TS 7), tests, build

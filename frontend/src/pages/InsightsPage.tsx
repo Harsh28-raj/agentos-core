@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Activity, AlertTriangle, Clock, Coins, ExternalLink, Gauge, Loader2, ShieldCheck, Shuffle, Wrench } from 'lucide-react'
-import { focusRing } from '../components/common/ui'
+import { focusRing } from 'shared/ui'
 import ColumnChart from '../components/insights/ColumnChart'
 import { compact } from '../components/insights/format'
 import UsageSection from '../components/insights/UsageSection'
-import { chatService } from '../services/chatService'
-import type { Metrics } from '../types'
-import { BRAND } from '../brand'
+import { api } from '../lib/api'
+import type { Metrics } from 'api-client'
+import { BRAND } from 'shared/brand'
 
 const fmtMs = (ms: number | null | undefined) => (ms == null ? '—' : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`)
 const fmtNum = (n: number | undefined) => (n ?? 0).toLocaleString()
@@ -21,7 +21,7 @@ export default function InsightsPage() {
 
   useEffect(() => {
     let cancelled = false
-    chatService
+    api.system
       .metrics(days)
       .then((m) => !cancelled && (setData(m), setError('')))
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load insights'))
@@ -129,7 +129,7 @@ export default function InsightsPage() {
                         <span className="font-mono text-fg-muted">{tool.count}</span>
                       </div>
                       <div className="mt-1 h-2 rounded-full bg-subtle" aria-hidden="true">
-                        <div className="h-2 rounded-full bg-chart-1" style={{ width: `${(tool.count / data.top_tools[0].count) * 100}%` }} />
+                        <div className="h-2 rounded-full bg-chart-1" style={{ width: `${(tool.count / (data.top_tools[0]?.count ?? tool.count)) * 100}%` }} />
                       </div>
                     </li>
                   ))}

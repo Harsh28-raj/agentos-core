@@ -1,0 +1,10 @@
+# Used when building frontend/Dockerfile with the repo root as context: send only what the web build needs.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!.npmrc
+!packages/
+!frontend/
+**/node_modules
+**/dist

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { InputHTMLAttributes, ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react'
-import { focusRing, input, label as labelClass } from '../components/common/ui'
+import { focusRing, input, label as labelClass } from 'shared/ui'
 
 export function Field({ id, label, hint, ...props }: { id: string; label: string; hint?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   return (

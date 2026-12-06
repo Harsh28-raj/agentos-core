@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BRAND } from '../../brand'
+import { BRAND } from 'shared/brand'
 
 /** Product mark: a terminal prompt in an accent tile. */
 export function Logo({ to = '/', className = '' }: { to?: string; className?: string }) {

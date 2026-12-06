@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CircleCheck, Info, Loader2, OctagonAlert, PiggyBank, Receipt, TrendingUp, TriangleAlert, Wallet } from 'lucide-react'
-import { focusRing } from '../common/ui'
-import { chatService } from '../../services/chatService'
-import type { UsageGroup, UsagePeriod, UsageSummary } from '../../types'
+import { focusRing } from 'shared/ui'
+import { api } from '../../lib/api'
+import type { UsageGroup, UsagePeriod, UsageSummary } from 'api-client'
 import ColumnChart from './ColumnChart'
 import WasteCard from './WasteCard'
 import { fmtUsd } from './format'
-import { BRAND } from '../../brand'
+import { BRAND } from 'shared/brand'
 
 const PERIODS: { id: UsagePeriod; label: string }[] = [
   { id: 'day', label: 'Today' },
@@ -36,14 +36,14 @@ export default function UsageSection() {
   useEffect(() => {
     let cancelled = false
     const requests: Promise<UsageSummary | null>[] = [
-      chatService.usageSummary(period, by),
-      period === 'day' ? Promise.resolve(null) : chatService.usageSummary(period, 'day'),
+      api.system.usageSummary(period, by),
+      period === 'day' ? Promise.resolve(null) : api.system.usageSummary(period, 'day'),
     ]
     Promise.all(requests)
       .then(([s, d]) => {
         if (cancelled) return
-        setSummary(s)
-        setDaily(d)
+        setSummary(s ?? null)
+        setDaily(d ?? null)
         setError('')
       })
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : 'Could not load AI usage'))

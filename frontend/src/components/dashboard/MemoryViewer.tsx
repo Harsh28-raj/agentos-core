@@ -1,6 +1,6 @@
 import { History } from 'lucide-react'
 import { Card } from '../common/Card'
-import type { LogEntry } from '../../types'
+import type { LogEntry } from 'api-client'
 
 function describe(log: LogEntry): string {
   if (log.action_taken) {

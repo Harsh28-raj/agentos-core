@@ -1,20 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { PanelLeft, X } from 'lucide-react'
 import { ChatPanel } from '../components/dashboard/ChatPanel'
-import { ThreadSidebar } from '../components/dashboard/ThreadSidebar'
+import { newThreadId, ThreadSidebar } from 'chat-ui'
 import { ToolStatus } from '../components/dashboard/ToolStatus'
 import { TaskBoard } from '../components/dashboard/TaskBoard'
 import { MemoryViewer } from '../components/dashboard/MemoryViewer'
-import { btn } from '../components/common/ui'
+import { btn } from 'shared/ui'
 import { useAuth } from '../hooks/useAuth'
 import { useThreadLogs, useThreads, useUsage } from '../hooks/useDashboardData'
-import { chatService } from '../services/chatService'
+import { api } from '../lib/api'
 
 const threadStorageKey = (userId: string) => `agentos_thread_${userId}`
-
-function newThreadId() {
-  return `t_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -42,7 +38,7 @@ export default function DashboardPage() {
   const renameThread = useCallback(
     async (id: string, title: string) => {
       try {
-        const res = await chatService.renameThread(id, title)
+        const res = await api.chat.renameThread(id, title)
         setThreads((list) => list.map((t) => (t.thread_id === id ? { ...t, title: res.title } : t)))
       } catch (err) {
         window.alert(err instanceof Error ? err.message : 'Could not rename the conversation')
@@ -56,7 +52,7 @@ export default function DashboardPage() {
       const name = threads.find((t) => t.thread_id === id)?.title ?? 'this conversation'
       if (!window.confirm(`Delete "${name}"? This cannot be undone.`)) return
       try {
-        await chatService.clear(id)
+        await api.chat.clear(id)
         setThreads((list) => list.filter((t) => t.thread_id !== id))
         if (id === threadId) startNewThread()
         refresh()
@@ -99,6 +95,8 @@ export default function DashboardPage() {
 
         <div className="flex h-[78vh] min-h-[480px] min-w-0 flex-1 flex-col lg:h-full lg:min-h-0">
           <ChatPanel
+            key={threadId} // a new conversation starts empty instead of showing the old one while it loads
+            chat={api.chat}
             threadId={threadId}
             onNewThread={startNewThread}
             onActivity={refresh}
