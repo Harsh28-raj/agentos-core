@@ -91,7 +91,19 @@ def execute(wipe: WipePlan, platform: Platform) -> WipeReport:
             report.failed.append(f"{shown}: {len(errors)} item(s) left in {target} ({errors[0]})")
         else:
             report.removed.append(str(shown))
+    _remove_code_sandbox(platform, report)
     return report
+
+
+def _remove_code_sandbox(platform: Platform, report: WipeReport) -> None:
+    """The code sandbox's OS profile (Windows AppContainer, SPEC-P7.2b); nothing to do where there is no sandbox."""
+    try:
+        removed = platform.remove_code_sandbox()
+    except OSError as e:
+        report.failed.append(f"code sandbox profile: {e}")
+        return
+    if removed is True:
+        report.removed.append("code sandbox profile")
 
 
 def _move_aside(home: Path) -> Path:

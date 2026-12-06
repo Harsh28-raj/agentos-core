@@ -10,7 +10,8 @@ is running, so a wipe is never half done, and it asks before deleting.
 
 ## Non-goals
 - The uninstaller's "also delete my data" option calling `wipe`: **P7.2b** (an NSIS `installerHooks` file; it needs an
-  installer build and a by-hand uninstall, so it is checked separately with the owner).
+  installer build and a by-hand uninstall, so it is checked separately with the owner). Done:
+  [SPEC-P7.2b](SPEC-P7.2b-uninstall-wipe.md), which also deletes the code sandbox profile.
 - Data outside the app's folders (Claude Code logs it reads, files the user indexed): never touched.
 - Keychain entries of extensions that are no longer installed (the keychain can't be listed portably); see Results.
 

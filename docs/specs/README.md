@@ -30,6 +30,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P3.3-extension-registry.md](SPEC-P3.3-extension-registry.md) | P3.3 | done |
 | [SPEC-P3.5-extensions-install-ui.md](SPEC-P3.5-extensions-install-ui.md) | P3.5 | done |
 | [SPEC-P3.4-windows-code-sandbox.md](SPEC-P3.4-windows-code-sandbox.md) | P3.4 | done |
+| [SPEC-P7.2b-uninstall-wipe.md](SPEC-P7.2b-uninstall-wipe.md) | P7.2b | done (by-hand check: owner) |
 | [SPEC-P4.1-filename-index.md](SPEC-P4.1-filename-index.md) | P4.1 | done |
 
 ## Template

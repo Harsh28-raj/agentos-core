@@ -82,9 +82,21 @@ never two on the same worktree. **Tests: run only the changed / related test fil
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
 4. **P3.4 is done** (Windows code sandbox, D-50). Owner notes: (a) while prototyping, the sandbox once granted
    `ALL APPLICATION PACKAGES` read on the owner's Python311 install; that was fully reverted (87,655 files) and the
-   code now uses its own stdlib-only copy. (b) `agentos wipe` does not delete the AppContainer profile yet
-   (`DeleteAppContainerProfile` for `<name>.code-sandbox`): a small P7.2 follow-up. (c) Try the coder agent once in a
-   rebuilt installer (frozen path `agentosd code-run`).
+   code now uses its own stdlib-only copy. (b) Try the coder agent once in a rebuilt installer (frozen path
+   `agentosd code-run`).
+   **P7.2b is done in code** (uninstall "Delete the application data" → `agentosd wipe --yes`, also deletes the
+   code sandbox profile). **Owner: check it by hand** (nothing of value in the test data; the app pops windows):
+   1. From the repo root: build the sidecar (`cd backend` then `.venv-sidecar\Scripts\python scripts/build_sidecar.py`,
+      see DESKTOP.md), then `pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json`.
+   2. Run `apps/desktop/src-tauri/target/release/bundle/nsis/AgentOS_0.1.0_x64-setup.exe`, start the app, send one
+      chat message, set any API key in Settings, ask the coder agent to run `print(6*7)` and approve it.
+   3. Quit from the tray. Settings → Apps → AgentOS → Uninstall, leave "Delete the application data" **unticked**.
+      Expect: `%USERPROFILE%\.agentos` still there; `cmdkey /list | findstr agentos` still lists entries.
+   4. Install again, start the app and leave it **running**. Uninstall with the box **ticked**. Expect: it asks to
+      close AgentOS first; the details list shows "Deleting AgentOS data (agentosd wipe)..." and `removed:` lines.
+      Then: no `%USERPROFILE%\.agentos`, no `%LOCALAPPDATA%\dev.agentos.desktop` / `%APPDATA%\dev.agentos.desktop`,
+      `cmdkey /list | findstr agentos` empty, no `%LOCALAPPDATA%\Packages\agentos.code-sandbox`.
+   5. Report the result here (and any line the details list showed as "could not").
    **P3.3 is done** (registry install / update / uninstall API). Still open: the installer does not ship `uv.exe`
    (`envs.default_uv()` looks next to `agentosd`, then PATH; without it a Python extension install answers 503), the
    `<name>-extensions` registry repo does not exist yet, and nothing verifies until the owner adds the real publisher
@@ -117,7 +129,8 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P3.4 | (next commit) | Windows code sandbox (D-50): `platform/sandbox.py` + `win_sandbox.py` (AppContainer without capabilities, Job Object 512 MiB / 4 processes / UI limits, timeout + 10 MB disk cap → terminate job, two inherited handles, env from scratch), `Platform.run_sandboxed`, `ai/tools/sandbox_runtime.py` (frozen `agentosd code-run`; checkout: stdlib-only Python copy in the data folder), desktop interpreter sandbox-only (`NO_SANDBOX` elsewhere), `ENABLE_CODE_INTERPRETER` default on for desktop Windows; 10 tests |
+| 2026-12-07 | P7.2b | (next commit) | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |
+| 2026-12-07 | P3.4 | 42398ee | Windows code sandbox (D-50): `platform/sandbox.py` + `win_sandbox.py` (AppContainer without capabilities, Job Object 512 MiB / 4 processes / UI limits, timeout + 10 MB disk cap → terminate job, two inherited handles, env from scratch), `Platform.run_sandboxed`, `ai/tools/sandbox_runtime.py` (frozen `agentosd code-run`; checkout: stdlib-only Python copy in the data folder), desktop interpreter sandbox-only (`NO_SANDBOX` elsewhere), `ENABLE_CODE_INTERPRETER` default on for desktop Windows; 10 tests |
 | 2026-12-06 | P5.2b | (next commit) | Mail triage: `core/mail_triage.py` (one JSON-mode call per digest: Important / FYI only for uncategorised, unstarred mail, `source: model`; 2-5 sentence summary capped + re-redacted; failure → label digest, `triaged: false`; 15 min cache), `core/ttl_cache.py`, `mail_digest` `is_uncategorised` + `source` + 60 s cache, `llm.get_json_llm/ask_json`, `GET /mail/triage`, `GET /ext-host/gmail/triage`, `mail_summary` tool, desktop Summary + "AI" mark; eval `evals/mail` 97.5 % (40 cases) in the README |
 | 2026-12-06 | P5.2a | f68982d | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
 | 2026-12-06 | P3.5 | e5302e8 | Extensions page install flow: api-client `registry/install/update/uninstall` + `PermissionView` / `RegistryEntry` / `InstallApproval`; desktop `Available` section, `InstallPrompt` (plain-language permissions, full trust needs a tick, sends exactly what it showed), shared `PermissionList` (high risk also in text), Uninstall with confirm for user extensions; 6 new panel tests + 1 client test |

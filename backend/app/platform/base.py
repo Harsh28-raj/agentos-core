@@ -146,3 +146,8 @@ class Platform:
         """Runs untrusted code with no network and no access outside `run.workdir`. Raises `SandboxError` when a
         supported sandbox fails to start."""
         return Unsupported("code sandbox", self.name)
+
+    def remove_code_sandbox(self) -> bool | Unsupported:
+        """Deletes the OS state the code sandbox created (for `wipe`, SPEC-P7.2b). True = deleted, False = none.
+        Raises `OSError` when it exists but can't be deleted."""
+        return Unsupported("code sandbox", self.name)

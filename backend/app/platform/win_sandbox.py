@@ -123,6 +123,10 @@ def _dlls():  # noqa: ANN202 - (kernel32, userenv, advapi32) with argtypes set
     userenv.CreateAppContainerProfile.restype = ctypes.c_long
     userenv.DeriveAppContainerSidFromAppContainerName.argtypes = (wintypes.LPCWSTR, ctypes.POINTER(vp))
     userenv.DeriveAppContainerSidFromAppContainerName.restype = ctypes.c_long
+    userenv.DeleteAppContainerProfile.argtypes = (wintypes.LPCWSTR,)
+    userenv.DeleteAppContainerProfile.restype = ctypes.c_long
+    userenv.GetAppContainerFolderPath.argtypes = (wintypes.LPCWSTR, ctypes.POINTER(wintypes.LPWSTR))
+    userenv.GetAppContainerFolderPath.restype = ctypes.c_long
     adv.ConvertSidToStringSidW.argtypes = (vp, ctypes.POINTER(wintypes.LPWSTR))
     adv.ConvertSidToStringSidW.restype = b
     adv.FreeSid.argtypes = (vp,)
@@ -150,15 +154,48 @@ def run(spec: SandboxRun) -> SandboxResult:
         return _wait(k32, process, job, spec)
 
 
-def _container_sid(userenv, adv) -> int:  # noqa: ANN001 - ctypes DLLs
+def _container_sid(userenv, adv, name: str = PROFILE_NAME) -> int:  # noqa: ANN001 - ctypes DLLs
+    """The profile's SID (caller frees it with `FreeSid`); creates the profile the first time."""
     sid = ctypes.c_void_p()
-    hr = userenv.CreateAppContainerProfile(PROFILE_NAME, PROFILE_NAME, "Runs code the user approved", None, 0,
-                                           ctypes.byref(sid))
+    hr = userenv.CreateAppContainerProfile(name, name, "Runs code the user approved", None, 0, ctypes.byref(sid))
     if hr & 0xFFFF_FFFF == _ALREADY_EXISTS:
-        hr = userenv.DeriveAppContainerSidFromAppContainerName(PROFILE_NAME, ctypes.byref(sid))
+        hr = userenv.DeriveAppContainerSidFromAppContainerName(name, ctypes.byref(sid))
     if hr != 0 or not sid.value:
         raise SandboxError(f"could not create the sandbox profile (0x{hr & 0xFFFF_FFFF:08X})")
     return sid.value
+
+
+def create_profile(name: str = PROFILE_NAME) -> None:
+    """Creates the AppContainer profile if it is missing (`run` does this itself)."""
+    _, userenv, adv = _dlls()
+    adv.FreeSid(_container_sid(userenv, adv, name))
+
+
+def delete_profile(name: str = PROFILE_NAME) -> bool:
+    """Deletes the AppContainer profile (its folder under `%LOCALAPPDATA%\\Packages` and registry mapping), for
+    `wipe` (SPEC-P7.2b). True = deleted, False = there was none. `DeleteAppContainerProfile` answers S_OK either way,
+    so existence is checked first with `GetAppContainerFolderPath`. Raises `OSError` on failure."""
+    _, userenv, adv = _dlls()
+    if not _profile_exists(userenv, adv, name):
+        return False
+    hr = userenv.DeleteAppContainerProfile(name)
+    if hr != 0:
+        raise OSError(f"DeleteAppContainerProfile failed (0x{hr & 0xFFFF_FFFF:08X})")
+    return True
+
+
+def _profile_exists(userenv, adv, name: str) -> bool:  # noqa: ANN001
+    sid = ctypes.c_void_p()
+    if userenv.DeriveAppContainerSidFromAppContainerName(name, ctypes.byref(sid)) != 0 or not sid.value:
+        return False
+    try:
+        path = wintypes.LPWSTR()
+        if userenv.GetAppContainerFolderPath(_sid_string(adv, sid.value), ctypes.byref(path)) != 0:
+            return False
+        ctypes.windll.ole32.CoTaskMemFree(path)
+        return True
+    finally:
+        adv.FreeSid(sid.value)
 
 
 def _sid_string(adv, sid: int) -> str:  # noqa: ANN001

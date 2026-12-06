@@ -30,6 +30,11 @@ class WindowsPlatform(Platform):
 
         return win_sandbox.run(run)
 
+    def remove_code_sandbox(self) -> bool:
+        from app.platform import win_sandbox
+
+        return win_sandbox.delete_profile()
+
     def foreground_window(self) -> ForegroundWindow | None:
         import ctypes
         from ctypes import wintypes

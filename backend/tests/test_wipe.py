@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -195,3 +197,66 @@ def test_plan_includes_google_entries_per_local_user(tmp_path):
     assert wipe.local_user_ids(tmp_path / "missing.db") == []
     (tmp_path / "bad.db").write_bytes(b"not a database" * 100)
     assert wipe.local_user_ids(tmp_path / "bad.db") == []
+
+
+# --- code sandbox profile + uninstaller hook (SPEC-P7.2b) ---
+
+class SandboxPlatform(TmpPlatform):
+    def __init__(self, root: Path, result) -> None:
+        super().__init__(root)
+        self.result, self.sandbox_calls = result, 0
+
+    def remove_code_sandbox(self):
+        self.sandbox_calls += 1
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+def test_execute_removes_the_code_sandbox_profile(tmp_path):
+    platform = SandboxPlatform(tmp_path, True)
+    populate(platform)
+    report = wipe.execute(wipe.plan(platform), platform)
+    assert platform.sandbox_calls == 1 and "code sandbox profile" in report.removed and report.failed == []
+
+
+@pytest.mark.parametrize("result", [False, Unsupported("code sandbox", "test")])
+def test_execute_without_a_sandbox_profile_reports_nothing(tmp_path, result):
+    platform = SandboxPlatform(tmp_path, result)
+    populate(platform)
+    report = wipe.execute(wipe.plan(platform), platform)
+    assert not any("code sandbox profile" in r for r in report.removed + report.failed)
+
+
+def test_execute_records_a_sandbox_profile_error_and_finishes(tmp_path):
+    platform = SandboxPlatform(tmp_path, OSError("access denied"))
+    populate(platform)
+    report = wipe.execute(wipe.plan(platform), platform)
+    assert any("code sandbox profile" in f and "access denied" in f for f in report.failed)
+    assert not platform.home_dir().exists()
+
+
+def test_base_platform_has_no_code_sandbox_to_remove():
+    assert isinstance(Platform().remove_code_sandbox(), Unsupported)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="AppContainer profiles exist on Windows only")
+def test_windows_deletes_a_sandbox_profile_it_created():
+    from app.platform import win_sandbox
+
+    name = f"{brand.NAME}.wipe-test-{os.getpid()}"
+    win_sandbox.create_profile(name)
+    assert win_sandbox.delete_profile(name) is True
+    assert win_sandbox.delete_profile(name) is False
+
+
+def test_uninstaller_hook_runs_wipe_only_when_asked():
+    tauri = REPO / "apps" / "desktop" / "src-tauri"
+    conf = json.loads((tauri / "tauri.conf.json").read_text(encoding="utf-8"))
+    hooks = tauri / conf["bundle"]["windows"]["nsis"]["installerHooks"]
+    text = hooks.read_text(encoding="utf-8")
+    assert "!macro NSIS_HOOK_PREUNINSTALL" in text
+    assert "$DeleteAppDataCheckboxState = 1" in text and "$UpdateMode <> 1" in text
+    assert "!insertmacro CheckIfAppIsRunning" in text
+    assert text.index("!insertmacro CheckIfAppIsRunning") < text.index("nsExec::ExecToLog")
+    assert r"""nsExec::ExecToLog '"$INSTDIR\agentosd\agentosd.exe" wipe --yes'""" in text

@@ -238,5 +238,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **`os.scandir` sizes are stale on NTFS for files still being written**: poll with `os.stat` (the disk cap).
 - **Opening a handle number the child did not inherit aborts Python** (`os.fdopen` / `msvcrt.open_osfhandle` on a
   bad handle). In tests, probe with `GetFinalPathNameByHandleW` instead.
+- **`DeleteAppContainerProfile` returns S_OK even when the profile does not exist**: check with
+  `GetAppContainerFolderPath` (0x80070002 = no profile) when you need to know.
+- **Tauri's `NSIS_HOOK_PREUNINSTALL` runs before the template's `CheckIfAppIsRunning`**: a hook that needs the app
+  closed must insert that macro itself. Check a hook quickly with Tauri's `makensis -WX` and stubs, no Rust build.
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.

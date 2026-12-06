@@ -69,5 +69,4 @@ unchanged (existing `test_units` / `test_fixes` interpreter tests).
 ## Results
 `tests/test_code_sandbox.py`: 10 tests (8 Windows-only) green on Windows 11 with Python 3.11, together with the
 interpreter tests in `test_units` / `test_fixes` (131 passed, 3 skipped). The first checkout run copies the
-standard library once; later runs reuse it. Not done here: `agentos wipe` does not delete the AppContainer
-profile yet (`DeleteAppContainerProfile`), a small follow-up.
+standard library once; later runs reuse it. `agentos wipe` deletes the AppContainer profile since P7.2b.

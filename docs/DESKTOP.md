@@ -15,7 +15,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `pnpm --filter desktop exec vitest related --run <files>` | Tests for the files you changed only (RULEBOOK §7) |
 | `pnpm --filter desktop test:e2e` | Playwright against the production build (`e2e/`): home + 3D core, no console errors, no-lag budget (render p95, fps cap, no long tasks, pause when hidden, still under reduced motion), keyboard nav. First time: `pnpm --filter desktop exec playwright install chromium` |
 | `agentos doctor [--json]` | Diagnostics without the daemon (SPEC-P7.3): Python, data folder + free space, `config.toml`, keychain, AI keys (names only), databases, migrations, Ollama, extensions, OS features; exit 1 on a failure. In an installed app the bundled sidecar takes the same command (`agentosd doctor`) |
-| `agentos wipe [--dry-run] [--yes]` | Deletes all local data (SPEC-P7.2): `~\.agentos`, the shell's WebView data (`%LOCALAPPDATA%\dev.agentos.desktop`) and every keychain entry the app wrote; shows the plan and asks for the word `wipe`; refuses while the app is running. Uninstalling keeps the data unless this is run |
+| `agentos wipe [--dry-run] [--yes]` | Deletes all local data (SPEC-P7.2): `~\.agentos`, the shell's WebView data (`%LOCALAPPDATA%\dev.agentos.desktop`) and every keychain entry the app wrote; shows the plan and asks for the word `wipe`; refuses while the app is running; also deletes the code sandbox profile (SPEC-P7.2b). Uninstalling keeps the data unless "Delete the application data" is ticked, which runs `agentosd wipe --yes` (`src-tauri/windows/hooks.nsh`) |
 | `cargo clippy --all-targets -- -D warnings` / `cargo test` | Rust checks, in `apps/desktop/src-tauri` (needs `dist/` built first) |
 
 ## File map
@@ -72,7 +72,8 @@ root. The resulting installer is under `apps/desktop/src-tauri/target/release/bu
 
 Installer smoke checklist: install for the current user; launch and confirm the backend becomes ready; check chat,
 uploads and settings; close to the tray, restore and quit; relaunch and check settings persist. Uninstall and verify
-program files are removed while the user data directory is retained. Do not use valuable data for a smoke test.
+program files are removed while the user data directory is retained; uninstall again with "Delete the application
+data" ticked and verify the data is gone (SPEC-P7.2b). Do not use valuable data for a smoke test.
 
 The release build ships the backend frozen with PyInstaller as a **one-dir** build (SPEC-P1.4, D-44): the folder
 `agentosd/` (`agentosd.exe` + `_internal/`) is installed next to the shell, and `bundled_sidecar()` finds
@@ -99,6 +100,7 @@ committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-side
 | `backend/packaging/agentosd.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
 | `backend/packaging/requirements-build.txt` | Runtime pins + PyInstaller (build tool only) |
 | `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd`, merged with `--config` for release builds only |
+| `src-tauri/windows/hooks.nsh` | NSIS `installerHooks` (SPEC-P7.2b): `NSIS_HOOK_PREUNINSTALL` runs `agentosd wipe --yes` when "Delete the application data" is ticked and it is not an update, after `CheckIfAppIsRunning` |
 
 ## Conventions
 - Look: dark-only identity (D-42). Tokens only; HUD accents (`hud-label`, `HudFrame`, 1 px cyan lines) sparingly; one animated hero per view; Motion for transitions (transform/opacity, 120–250 ms), `MotionConfig reducedMotion="user"`.
