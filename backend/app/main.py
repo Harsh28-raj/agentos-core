@@ -16,6 +16,7 @@ from app.routers.extensions import router as extensions_router
 from app.routers.health import router as health_router
 from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
+from app.routers.search import router as search_router
 from app.routers.settings import router as settings_router
 from app.routers.system import router as system_router
 from app.routers.upload import router as upload_router
@@ -30,13 +31,15 @@ logger = logging.getLogger(brand.NAME)
 async def lifespan(app: FastAPI):
     await init_db()
     try:
-        async with _content_search() as content_search:
-            jobs = background_jobs(extra_jobs=_app_jobs(content_search)) if config.SCHEDULER_ENABLED else nullcontext()
+        async with _content_search() as content_search, _file_search() as file_search:
+            app_jobs = _app_jobs(content_search, file_search)
+            jobs = background_jobs(extra_jobs=app_jobs) if config.SCHEDULER_ENABLED else nullcontext()
             async with open_checkpointer() as (saver, kind), jobs as background, _extensions() as extensions:
                 app.state.checkpointer_kind = kind
                 app.state.background = background  # scheduler + collectors, or None when disabled
                 app.state.health = _health(background)  # health report sources (SPEC-P2.5), or None
                 app.state.content_search = content_search  # SPEC-P4.3 (desktop + scheduler), or None
+                app.state.file_search = file_search  # SPEC-P4.5 (desktop + scheduler), or None
                 app.state.extensions = extensions  # ExtensionHost (desktop mode), or None
                 app.state.graph = _build_graph(saver, extensions)
                 yield
@@ -44,12 +47,25 @@ async def lifespan(app: FastAPI):
         await optimize_async(engine)  # refresh SQLite planner statistics; no-op on Postgres
 
 
+def _search_enabled() -> bool:
+    """Search indexes the local disks: desktop mode with background jobs on (SPEC-P4.3, P4.5)."""
+    return config.DESKTOP and config.SCHEDULER_ENABLED
+
+
 def _content_search():
-    """Content index + extractor + embedder (SPEC-P4.3): desktop mode with the scheduler on."""
-    if not (config.DESKTOP and config.SCHEDULER_ENABLED):
+    """Content index + extractor + embedder (SPEC-P4.3)."""
+    if not _search_enabled():
         return nullcontext()
     from app.core.content_search import open_content_search
     return open_content_search()
+
+
+def _file_search():
+    """Filename index of every fixed drive + watcher + first scan (SPEC-P4.5)."""
+    if not _search_enabled():
+        return nullcontext()
+    from app.core.file_search import open_file_search
+    return open_file_search()
 
 
 def _health(background):
@@ -60,12 +76,12 @@ def _health(background):
     return HealthSources(background.collectors.store, current())
 
 
-def _app_jobs(content_search=None):
+def _app_jobs(content_search=None, file_search=None):
     """Scheduler jobs owned by the app (not the collectors package). Desktop only: one local user."""
     if not config.DESKTOP:
         return ()
     from app.core.usage_jobs import usage_refresh_job
-    return (usage_refresh_job(), *((content_search.job(),) if content_search else ()))
+    return (usage_refresh_job(), *(s.job() for s in (content_search, file_search) if s is not None))
 
 
 def _extensions():
@@ -137,6 +153,7 @@ app.include_router(usage_router)
 app.include_router(settings_router)
 app.include_router(health_router)
 app.include_router(extensions_router)
+app.include_router(search_router)
 
 
 @app.get("/health")

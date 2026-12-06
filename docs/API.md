@@ -112,6 +112,17 @@ cpu_percent, rss_bytes}], startup_apps: [str] | null, findings: [{rule, severity
 background collection off: `status: "unknown"` and a `reason`. The Health extension's `health_report` tool returns
 the same JSON.
 
+## Search (desktop mode only) — `/search`
+Auth required; 404 in server mode (SPEC-P4.5). With background jobs off every answer has `available: false` + `reason`.
+- `GET /search/files?q=&limit=50&ext=pdf` (q 1–200 chars, limit ≤ 200) → `{available, reason, results: [{path, name,
+  folder, ext, is_dir, size, modified (epoch s), highlights: [[start, end]]}]}`: names and paths on every fixed drive.
+- `GET /search/content?q=&limit=20` (limit ≤ 50) → `{available, reason, keyword_only, results: [{path, name, folder,
+  snippet, score, matched_by: ["keyword" | "meaning"]}]}`: one hit per document of the chosen folders.
+- `GET /search/status` → `{available, reason, files: {files, folders, scanning, roots: [{path, last_scan_at}]} | null,
+  content: {documents, chunks, vectors, folders, last_indexed_at, embeddings_available} | null}`.
+- `POST /search/open` `{path, action: "open" | "reveal"}` → 204. 400 relative path or a program/script with `open`
+  ("use Show in folder"), 403 deny-listed path, 404 missing, 422 bad action, 501 on an OS without support.
+
 ## Extensions (desktop mode only) — `/extensions`
 Auth required; 404 in server mode (SPEC-P2.6).
 - `GET /extensions` → `{available, reason, extensions: [{id, name, version, publisher, description, builtin, enabled,

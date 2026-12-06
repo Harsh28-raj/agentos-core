@@ -25,15 +25,24 @@ class ContentHit:
     matched_by: tuple[str, ...]  # "keyword", "meaning" or both
 
 
+@dataclass(frozen=True, slots=True)
+class ContentResults:
+    hits: list[ContentHit]
+    keyword_only: bool  # the query could not be embedded (Ollama down or no embedder): words only
+
+
 class HybridSearch:
     def __init__(self, index: ContentIndex, embedder: Embedder | None = None) -> None:
         self._index = index
         self._embedder = embedder
 
     def search(self, query: str, limit: int = 20) -> list[ContentHit]:
+        return self.run(query, limit).hits
+
+    def run(self, query: str, limit: int = 20) -> ContentResults:
         query = query.strip()
         if not query or limit <= 0:
-            return []
+            return ContentResults([], keyword_only=self._embedder is None)
         lists: list[list[ChunkHit]] = [self._index.keyword(query, RECALL)]
         names = [KEYWORD]
         vector = self._embedder.embed_query(query) if self._embedder else None
@@ -53,7 +62,7 @@ class HybridSearch:
                                       tuple(names[i] for i in item.found_by)))
             if len(results) == limit:
                 break
-        return results
+        return ContentResults(results, keyword_only=len(lists) == 1)
 
 
 def _snippet(text: str) -> str:

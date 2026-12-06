@@ -13,3 +13,16 @@ export function formatUsd(value: number): string {
   if (value >= 1000) return `$${Math.round(value).toLocaleString('en-US')}`
   return `$${value.toFixed(2)}`
 }
+
+/** `1536` → `1.5 KB`: file sizes in search results (1024-based, like the OS file manager). */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024
+    unit += 1
+  }
+  return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
+}

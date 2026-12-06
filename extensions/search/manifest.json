@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "search",
+  "name": "Search",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "Find files on this computer: by name or folder on every drive, and by words or meaning inside the folders chosen in Settings.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "search_ext", "root": "server" },
+  "read_only_tools": ["search_files", "search_content"]
+}

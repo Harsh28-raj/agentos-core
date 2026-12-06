@@ -181,6 +181,50 @@ export interface HealthReport {
   reason?: string
 }
 
+/** One filename hit of GET /search/files (SPEC-P4.5). `highlights` are [start, end) spans of `path`. */
+export interface FileResult {
+  path: string
+  name: string
+  folder: string
+  ext: string
+  is_dir: boolean
+  size: number
+  modified: number
+  highlights: [number, number][]
+}
+
+/** One document of GET /search/content: the best passage of a chosen-folder document. */
+export interface ContentResult {
+  path: string
+  name: string
+  folder: string
+  snippet: string
+  score: number
+  matched_by: ('keyword' | 'meaning')[]
+}
+
+export interface SearchResults<T> {
+  available: boolean
+  reason: string | null
+  results: T[]
+  keyword_only?: boolean
+}
+
+/** GET /search/status: what is indexed. `null` parts are off. */
+export interface SearchStatus {
+  available: boolean
+  reason: string | null
+  files: { files: number; folders: number; scanning: boolean; roots: { path: string; last_scan_at: number | null }[] } | null
+  content: {
+    documents: number
+    chunks: number
+    vectors: number
+    folders: string[]
+    last_indexed_at: number | null
+    embeddings_available: boolean | null
+  } | null
+}
+
 export type ExtensionState = 'stopped' | 'starting' | 'running' | 'crashed' | 'failed'
 
 /** One extension on the Extensions page (SPEC-P2.6): manifest facts, live state and call counts. */

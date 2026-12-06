@@ -106,6 +106,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **A Windows path written into TOML with Python `repr` keeps doubled backslashes** (single-quoted TOML strings are
   literal). Write paths with `json.dumps` (a valid TOML basic string) or forward slashes.
 
+- **pytest's temp folders are deny-listed**: they live under `AppData\Local\Temp`, a noise path. Tests of code that
+  checks `DEFAULT_DENYLIST` on whole paths must inject a secrets-only `DenyList` (see `routers/search.get_denylist`).
+
 ## Desktop shell (Tauri / Rust / packaging)
 - **`bundle.resources` / `externalBin` in `tauri.conf.json` break every `cargo build` and `tauri dev`** when the files
   don't exist yet: `tauri-build` copies them in its build script and fails on a missing path. Keep the sidecar in
@@ -191,6 +194,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
 
 ## Windows dev machine
+- **The owner's locale groups digits the Indian way** (`toLocaleString()` → `1,20,000`): never assert a
+  locale-formatted number as a fixed string in UI tests.
+- **An endpoint that answers 204 has no JSON**: call it with `http.send`, not `http.post` (which parses the body).
 - **numpy 2.5 requires Python >= 3.12** (`requirements.txt` pinned 2.5.5 while the project says 3.11+), so the backend
   did not install on 3.11 at all. Pinned numpy 2.4.6, the newest release for 3.11 (D-43). Check `Requires-Python`
   of every new pin against 3.11.

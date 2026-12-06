@@ -12,10 +12,10 @@ from __future__ import annotations
 from .content_index import ContentIndex, ContentSchemaTooNew
 from .embedder import Embedder, OllamaConfig, OllamaEmbedder
 from .fusion import reciprocal_rank_fusion
-from .hybrid import ContentHit, HybridSearch
+from .hybrid import ContentHit, ContentResults, HybridSearch
 from .indexer import ContentIndexer, ContentIndexReport, IndexerOptions
 
 __all__ = [
-    "ContentHit", "ContentIndex", "ContentIndexReport", "ContentIndexer", "ContentSchemaTooNew", "Embedder",
+    "ContentHit", "ContentResults", "ContentIndex", "ContentIndexReport", "ContentIndexer", "ContentSchemaTooNew", "Embedder",
     "HybridSearch", "IndexerOptions", "OllamaConfig", "OllamaEmbedder", "reciprocal_rank_fusion",
 ]

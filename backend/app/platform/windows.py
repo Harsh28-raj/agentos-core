@@ -23,6 +23,13 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 class WindowsPlatform(Platform):
     name = "windows"
 
+    def open_path(self, path: str) -> None:
+        os.startfile(path)  # type: ignore[attr-defined]  # Windows only; the "open" verb of the file's default app
+
+    def reveal_path(self, path: str) -> None:
+        # One argument, no shell: explorer parses "/select,<path>" itself. Explorer's exit code is meaningless.
+        subprocess.Popen(["explorer.exe", f"/select,{os.path.normpath(path)}"], close_fds=True)  # noqa: S603
+
     def startup_apps(self) -> list[str] | Unsupported:
         """Names of the apps that start at sign-in and are not disabled in Task Manager (Run keys + Startup folders)."""
         import winreg

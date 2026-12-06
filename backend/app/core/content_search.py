@@ -1,20 +1,23 @@
 """AgentOS wiring for content search (SPEC-P4.3): `content.db`, the isolated extractor, the Ollama embedder and the
 `content-index` scheduler job over the folders chosen in Settings (`search_folders` in config.toml).
 
-Desktop + scheduler only. The search API, extension and UI come with P4.5 (`ContentSearch.search`).
+Desktop + scheduler only. Searched by `routers/search.py` (SPEC-P4.5).
 """
 from __future__ import annotations
 
 import contextlib
 import logging
+import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import anyio
 
 from app.collectors import ScheduledJob
 from app.core import config, settings_store
+from app.core.search_paths import CONTENT_DB
 from app.platform import Platform, current
 from app.search.denylist import DEFAULT_DENYLIST
 from app.search.extract.cache import ContentCache
@@ -26,6 +29,7 @@ from app.search.rank import (
     ContentIndex,
     ContentIndexer,
     ContentIndexReport,
+    ContentResults,
     HybridSearch,
     OllamaConfig,
     OllamaEmbedder,
@@ -35,7 +39,6 @@ logger = logging.getLogger(__name__)
 
 INDEX_INTERVAL_S = 30 * 60.0  # new and changed documents appear within half an hour; the watcher-driven path is P4.5
 INDEX_JITTER_S = 60.0
-CONTENT_DB = "content.db"
 TEXT_CACHE = Path("cache") / "extracted-text.db"
 
 
@@ -46,6 +49,7 @@ class ContentSearch:
     embedder: OllamaEmbedder
     platform: Platform
     last_report: ContentIndexReport | None = None
+    last_indexed_at: float | None = None  # epoch seconds
 
     def chosen_folders(self) -> list[str]:
         folders = settings_store.values(self.platform.config_file()).get("search_folders", [])
@@ -53,14 +57,24 @@ class ContentSearch:
 
     async def index_now(self) -> ContentIndexReport:
         report = await self.indexer.run(await anyio.to_thread.run_sync(self.chosen_folders))
-        self.last_report = report
+        self.last_report, self.last_indexed_at = report, time.time()
         logger.info("content index: %d seen, %d indexed, %d unchanged, %d failed, %d removed, %d embedded%s",
                     report.seen, report.indexed, report.unchanged, report.failed, report.removed, report.embedded,
                     "" if report.embeddings_available else " (no embeddings: Ollama unavailable)")
         return report
 
     async def search(self, query: str, limit: int = 20) -> list[ContentHit]:
-        return await anyio.to_thread.run_sync(HybridSearch(self.index, self.embedder).search, query, limit)
+        return (await self.run(query, limit)).hits
+
+    async def run(self, query: str, limit: int = 20) -> ContentResults:
+        return await anyio.to_thread.run_sync(HybridSearch(self.index, self.embedder).run, query, limit)
+
+    def status(self) -> dict[str, Any]:
+        """Index counts, chosen folders and how the last run went (blocking: reads content.db and config.toml)."""
+        report = self.last_report
+        return {**self.index.stats(), "folders": self.chosen_folders(),
+                "last_indexed_at": self.last_indexed_at,
+                "embeddings_available": report.embeddings_available if report else None}
 
     def job(self) -> ScheduledJob:
         return ScheduledJob("content-index", _IndexJob(self), INDEX_INTERVAL_S, INDEX_JITTER_S)

@@ -109,3 +109,12 @@ class Platform:
 
     def battery_health(self) -> float | Unsupported:  # v0.4 Windows: full-charge / design capacity
         return Unsupported("battery health", self.name)
+
+    # --- Opening search results (SPEC-P4.5); callers check the path first -------------------------------------
+    def open_path(self, path: str) -> None | Unsupported:
+        """Opens a document with its default app (never called for programs or scripts)."""
+        return Unsupported("opening files", self.name)
+
+    def reveal_path(self, path: str) -> None | Unsupported:
+        """Shows the file selected in the OS file manager."""
+        return Unsupported("showing files in their folder", self.name)

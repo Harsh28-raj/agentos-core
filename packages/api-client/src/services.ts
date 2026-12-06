@@ -3,8 +3,10 @@ import { readSse } from './sse'
 import type {
   ApprovalAction,
   ChatReply,
+  ContentResult,
   ExtensionsOverview,
   ExtensionView,
+  FileResult,
   HealthReport,
   HistoryResponse,
   KeyResult,
@@ -12,6 +14,8 @@ import type {
   LogEntry,
   Metrics,
   Provider,
+  SearchResults,
+  SearchStatus,
   SettingsView,
   SettingValues,
   StreamEvent,
@@ -92,6 +96,21 @@ export function createIntegrationsService(http: Http) {
 }
 
 /** Desktop-only settings (SPEC-P1.6). `null` resets a setting to its default. */
+/** Search (SPEC-P4.5): filenames on every drive, contents of the chosen folders, opening a result. */
+export function createSearchService(http: Http) {
+  const q = (text: string, limit: number) => `q=${encodeURIComponent(text)}&limit=${limit}`
+  return {
+    files: (text: string, limit = 50, ext?: string) =>
+      http.get<SearchResults<FileResult>>(`/search/files?${q(text, limit)}${ext ? `&ext=${encodeURIComponent(ext)}` : ''}`),
+    content: (text: string, limit = 20) => http.get<SearchResults<ContentResult>>(`/search/content?${q(text, limit)}`),
+    status: () => http.get<SearchStatus>('/search/status'),
+    /** 204 without a body: `send`, not the JSON helpers. */
+    open: async (path: string, action: 'open' | 'reveal'): Promise<void> => {
+      await http.send('POST', '/search/open', { path, action })
+    },
+  }
+}
+
 /** The Extensions page (SPEC-P2.6). */
 export function createExtensionsService(http: Http) {
   const path = (id: string) => `/extensions/${encodeURIComponent(id)}`

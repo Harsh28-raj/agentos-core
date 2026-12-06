@@ -43,8 +43,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P2.2 | MCP runner: stdio MCP client, process supervisor (start/stop/restart, crash isolation), one `uv` env per extension | P2.1 | `backend/app/extensions/runner.py`, `supervisor.py`, `envs.py`, tests, `requirements.txt` (mcp) | ∥ | | ✅ |
 | P2.3 | Core gateway for extension tools: `interrupt()` with full preview before any non-read-only call, OTP redaction on all output, per-extension cost recording | P2.2 | `backend/app/extensions/gateway.py` | | | ✅ f0fa905 |
 | P2.4 | AI Usage → first extension (same package, MCP server entry, desktop panel) | P2.3 | `extensions/ai-usage/`, `apps/desktop/src/features/usage/` | ∥ with P2.5 | | ✅ 3d1a678 |
-| P2.5 | Health extension: rules over collector data (disk/RAM > 90 %, CPU hog, startup apps, battery < 80 %) + Windows platform impls + panel | P2.3, P1.8 | `extensions/health/`, `backend/app/platform/windows.py`, `apps/desktop/src/features/health/` | ∥ with P2.4 | | ✅ HASH |
-| P2.6 | Extensions page (list, enable/disable built-ins, status, logs) | P2.2 | `apps/desktop/src/features/extensions/`, `backend/app/routers/extensions.py` | ∥ | | ✅ HASH |
+| P2.5 | Health extension: rules over collector data (disk/RAM > 90 %, CPU hog, startup apps, battery < 80 %) + Windows platform impls + panel | P2.3, P1.8 | `extensions/health/`, `backend/app/platform/windows.py`, `apps/desktop/src/features/health/` | ∥ with P2.4 | | ✅ 7d43e50 |
+| P2.6 | Extensions page (list, enable/disable built-ins, status, logs) | P2.2 | `apps/desktop/src/features/extensions/`, `backend/app/routers/extensions.py` | ∥ | | ✅ 7d43e50 |
 
 ## Phase 3: Extension system
 
@@ -64,9 +64,9 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P4.1b | Live updates (`watchdog`) + scheduled rescan job | P4.1, P1.8 | `backend/app/search/watch.py`, scheduler job | | | ✅ f5ae5c6 |
 | P4.1c | CODING_RULES pass on `app/search` (after P4.1b, same files): `scan(full=)` flag → `full_scan()`, options dataclasses for > 4 params, `slots=True` value objects, units in names (`query_budget_s`) | P4.1b | `backend/app/search/`, its tests, SEARCH.md | | | ✅ 77b78bd |
 | P4.2 | Content extraction + chunking for chosen folders (PDF, DOCX, PPTX, XLSX, TXT, MD, code) in worker processes, content-hash cache | P4.1 | `backend/app/search/extract/` | | | ✅ 21b4962 |
-| P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ✅ HASH |
+| P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ✅ 7d43e50 |
 | P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/search/nlq.py` | | | ⬜ |
-| P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ⬜ |
+| P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ✅ HASH |
 | P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ⬜ |
 
 ## Phase 5: Mail suite

@@ -19,8 +19,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **24 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6 finished today). P2.5 + P4.3 + P2.6 are one local commit,
-**not pushed yet** (pushes are batched to save CI minutes); check `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
+State on 2026-12-06: **25 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6, P4.5 finished today). Local commits 7d43e50 (P2.5 + P4.3 +
+P2.6) and the P4.5 commit are **not pushed yet** (pushes are batched to save CI minutes); check `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
 
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
@@ -30,14 +30,16 @@ State on 2026-12-06: **24 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6 finis
    **P4.3 is done**: `app/search/rank` content index + Ollama embeddings + BM25/RRF hybrid; `content-index` job over
    `search_folders` (`app/core/content_search.py`, `app.state.content_search`). No search API/UI yet (P4.5).
    **P2.6 is done**: Extensions page (list, on/off saved in `config.toml`, restart, log tail, load problems).
+   **P4.5 is done**: filename index wired (all drives, watcher, first scan, rescan job), `/api/v1/search/*`,
+   `search` built-in, Search panel. Check Open / Show in folder once by hand in the installed app.
 2. **Next steps, in order** (each in its own worktree, claim first):
    - **P1.2b** web `frontend/` onto `api-client` + `chat-ui` + `shared/ui` (Vercel preview check).
    - **P0.6** non-LLM dependency refresh (any time, alone: touches `requirements.txt`).
-   - **P4.5** search extension + UI over `ContentSearch.search` and the filename `FileIndex` (P4.1b wiring first).
+   - **P4.4** plain-language filters (needs P0.5) and **P4.6** search eval set (30–50 queries, top-5 ≥ 80 %).
 3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
-4. **Not wired yet (by design):** a search API/UI over the content index (P4.5), extension secrets from the keychain (P3.1),
+4. **Not wired yet (by design):** extension secrets from the keychain (P3.1),
    `uv` for user extensions (P3.3; built-ins don't need it, D-46).
 5. **Owner decided not to reuse Open Vetta** (Apache-2.0, Electron/TS): at most a design reference for P3.1/P3.3.
 
@@ -67,9 +69,10 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-06 | P2.6 | HASH | Extensions page: `disabled_extensions` setting, `ExtensionHost.overview/set_enabled/restart/logs` (`views.ExtensionView`), `routers/extensions.py` (list, PUT enabled, POST restart, GET logs; desktop only), api-client `extensions` service, desktop Extensions panel; verified with the real built-ins. Same commit as P2.5 + P4.3 |
-| 2026-12-06 | P4.3 | HASH | Content search: `app/search/rank` (`content.db` with FTS5 BM25 + embedding cache by text hash + model, Ollama `nomic-embed-text` embedder that degrades to keyword-only, RRF k = 60 ported from OpenJarvis, bounded indexer 500 files / 600 s), `content-index` job every 30 min over `search_folders`, env `OLLAMA_BASE_URL` / `EMBEDDING_MODEL`; hybrid search 152 ms over 20k chunks × 768-d. Same commit as P2.5 (shared `main.py`) |
-| 2026-12-06 | P2.5 | HASH | Health: self-contained `app/health` rules (disk/RAM ≥ 90 %, CPU hog ≥ 25 % for 5 min, > 8 startup apps, battery < 80 %), `HealthSources` glue (30 min of collector data, OS facts cached 10 min, no config import), Windows `startup_apps()` + `battery_health()` (powercfg), `GET /api/v1/health/report`, `health` core-runtime built-in (`health_report`), desktop Health panel |
+| 2026-12-06 | P4.5 | HASH | Search in the app: `app/core/file_search.py` (all fixed drives, watcher, first scan, `search.rescan` job), `routers/search.py` (files, content with `keyword_only`, status, open/reveal that never runs programs or opens deny-listed paths), `Platform.open_path/reveal_path` (Windows), `search` core-runtime built-in (`search_files`, `search_content`), api-client `search` service, desktop Search panel (debounced, Files/Contents) |
+| 2026-12-06 | P2.6 | 7d43e50 | Extensions page: `disabled_extensions` setting, `ExtensionHost.overview/set_enabled/restart/logs` (`views.ExtensionView`), `routers/extensions.py` (list, PUT enabled, POST restart, GET logs; desktop only), api-client `extensions` service, desktop Extensions panel; verified with the real built-ins. Same commit as P2.5 + P4.3 |
+| 2026-12-06 | P4.3 | 7d43e50 | Content search: `app/search/rank` (`content.db` with FTS5 BM25 + embedding cache by text hash + model, Ollama `nomic-embed-text` embedder that degrades to keyword-only, RRF k = 60 ported from OpenJarvis, bounded indexer 500 files / 600 s), `content-index` job every 30 min over `search_folders`, env `OLLAMA_BASE_URL` / `EMBEDDING_MODEL`; hybrid search 152 ms over 20k chunks × 768-d. Same commit as P2.5 (shared `main.py`) |
+| 2026-12-06 | P2.5 | 7d43e50 | Health: self-contained `app/health` rules (disk/RAM ≥ 90 %, CPU hog ≥ 25 % for 5 min, > 8 startup apps, battery < 80 %), `HealthSources` glue (30 min of collector data, OS facts cached 10 min, no config import), Windows `startup_apps()` + `battery_health()` (powercfg), `GET /api/v1/health/report`, `health` core-runtime built-in (`health_report`), desktop Health panel |
 | 2026-12-06 | P2.4 | 3d1a678 | AI Usage = first built-in extension: `runtime: core` built-ins (D-46: core interpreter, `agentosd ext-run` when frozen, non-secret JSON context, no `uv`), MCP tools `usage_summary`/`usage_waste` (read-only, same JSON as the API), `usage-refresh` job (10 min), extensions start on first use (tree idle RAM 281 → 179 MB), bundle ships `extensions/`, desktop AI Usage panel; full suite 675 passed on 3.11 |
 | 2026-12-06 | P1.9 | 53be0c3 + ef23ef6 | NSIS installer 65.53 MiB with the one-dir sidecar; installed app: `/health` 200 (39.6 s first start, loaded machine), close-to-tray, tray menu; tray → Quit deadlock fixed (tray label update queued on the main thread), then Quit stops both processes in < 3 s; silent uninstall keeps `~\.agentos`; no installer CI job (owner) |
 | 2026-12-05 | P2.3 | f0fa905 | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |

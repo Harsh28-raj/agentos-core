@@ -18,6 +18,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `usage_jobs.py` | `usage_refresh_job()`: scheduler job `usage-refresh` (600 s, desktop): `refresh()` for the local user, in a thread (SPEC-P2.4) |
 | `local_user.py` | `local_user_id(session)`: the desktop-mode local user outside requests (CLI, jobs, extension context), created on first use |
 | `extension_context.py` | `build_context()`: the non-secret JSON for core-runtime built-ins (D-46) |
+| `file_search.py` | `FileSearch` / `open_file_search(platform)`: `search.db` over every fixed drive (registered once), `IndexWatcher` live updates, a first scan when empty (cancelled on shutdown), `search.rescan` job (6 h, full weekly); `search()`, `status()` (desktop + scheduler, SPEC-P4.5) |
+| `search_paths.py` | `SEARCH_DB`, `CONTENT_DB`, `search_db_path()`, `content_db_path()`: shared by the core and the extension context |
 | `content_search.py` | `ContentSearch` / `open_content_search(platform)`: `content.db`, `ExtractionPool` (1 worker), `OllamaEmbedder`; `search()`, `index_now()`, scheduler job `content-index` (30 min) over `search_folders` (desktop + scheduler, SPEC-P4.3) |
 | `health_sources.py` | `HealthSources(store, platform).report()`: last 30 min of collector data + OS facts (cached 10 min) → `app.health.build_report`. Never imports config (runs in the Health extension too, SPEC-P2.5) |
 | `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
@@ -147,6 +149,7 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `writer.py` | `BatchWriter`: the single writer thread; bounded queue of ordered ops (upsert, delete path/subtree, dir/root done), commits every N rows or T seconds, failure surfaces in the producers |
 | `query.py` | `search()`: tiers exact name → name prefix → name contains (FTS) → path contains (matching folders' subtrees), bm25 on capped rows only, recency tiebreak, time budget; `SearchResult` with highlights + snippet |
 | `denylist.py` | `DenyList` (names, path globs, file patterns; `extended()`), `DEFAULT_DENYLIST`: FINAL_PLAN §6.3 secrets + system/noise folders |
+| `results.py` | `file_result_dict()`, `content_hit_dict()`: one JSON shape for the API and the `search` extension (SPEC-P4.5) |
 | `extract/` | Content extraction of chosen folders (P4.2), see SEARCH.md |
 | `rank/` | Content index (`content.db`), Ollama embedder, BM25 + cosine + RRF hybrid search, bounded indexer (SPEC-P4.3); stdlib + numpy + httpx |
 | `drives.py` | `discover_roots(list_drives=None)` (Windows fixed drives via `os.listdrives`/`GetLogicalDrives`, else `/`), `normalize_root()` |
@@ -160,6 +163,7 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
 | `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |
+| `search.py` | Search (desktop only, SPEC-P4.5): `GET /api/v1/search/files`, `/content`, `/status`, `POST /search/open` (open / reveal; never programs, never deny-listed paths; `get_denylist` dependency) |
 | `extensions.py` | Extensions page (desktop only, SPEC-P2.6): `GET /api/v1/extensions`, `PUT /extensions/{id}/enabled`, `POST /extensions/{id}/restart`, `GET /extensions/{id}/logs`; on/off saved to `config.toml` before the host acts |
 | `health.py` | `GET /api/v1/health/report` (desktop only, SPEC-P2.5): `app.state.health.report()` in a thread, or `status: unknown` with a reason when collection is off |
 | `usage.py` | `GET /api/v1/usage/summary` (usage report) and `GET /api/v1/usage/waste` (waste insights) for the caller, run in a thread on the sync session |

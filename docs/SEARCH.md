@@ -1,7 +1,7 @@
 # File search
 
 FINAL_PLAN §6.3. Built so far: the filename index, live updates and scheduled rescans (`backend/app/search/`). These
-are not yet wired into the app; content and embeddings come in P4.2–P4.3, and the extension and UI in P4.5.
+are wired into the desktop app with content search (P4.2–P4.3), the `search` extension and the Search panel (P4.5).
 Spec: [specs/SPEC-P4.1-filename-index.md](specs/SPEC-P4.1-filename-index.md).
 
 ## What it does
@@ -150,8 +150,10 @@ App glue: `app/core/content_search.py` (`ContentSearch`: `content.db`, one extra
 Desktop + scheduler only. Measured: hybrid search over 20,000 chunks × 768-d vectors takes 152 ms (brute-force numpy;
 `sqlite-vec` is not needed below ~100k chunks).
 
-## Wiring later
-- **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live
-  changes through the same writer ops. Create one `FileIndex` per process and `close()` it in the lifespan.
-- **P4.5:** the search extension owns `FileIndex(platform.data_dir() / "search.db")`, adds roots from settings (P1.6:
-  "search folders"), runs `query()` in a thread per keystroke (debounced), and reports `Progress` to the UI.
+## In the app (P4.5, [spec](specs/SPEC-P4.5-search-extension-ui.md))
+Desktop mode with background jobs on: `app/core/file_search.py` opens `search.db`, registers every fixed drive once,
+starts the watcher, runs a first scan when the index is empty and registers the `search.rescan` job;
+`app/core/content_search.py` keeps `content.db` (P4.3). `routers/search.py` serves both (API.md "Search") and opens
+results (never programs or scripts, never deny-listed paths). The `search` built-in extension gives the agent
+`search_files` / `search_content` over the same databases (read-only), and the desktop Search panel shows results as
+you type.

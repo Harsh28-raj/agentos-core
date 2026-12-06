@@ -6,6 +6,7 @@ with `/` separators (`*` also matches `/`), so `*/windows/winsxs` matches `C:\\W
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 from dataclasses import dataclass, field, replace
 from functools import cached_property
@@ -79,6 +80,18 @@ class DenyList:
             return True
         pattern = self._file_re
         return pattern is not None and pattern.match(lowered) is not None
+
+    def denies_path(self, path: str) -> bool:
+        """Whether a whole path is excluded: its file name, or any folder on the way up to the drive (used before
+        opening a search result, SPEC-P4.5)."""
+        if self.skip_file(os.path.basename(path)):
+            return True
+        parent = os.path.dirname(path)
+        while parent and os.path.dirname(parent) != parent:
+            if self.skip_dir(os.path.basename(parent), parent):
+                return True
+            parent = os.path.dirname(parent)
+        return False
 
     def extended(self, *, dir_names: tuple[str, ...] = (), dir_paths: tuple[str, ...] = (),
                  file_names: tuple[str, ...] = (), file_patterns: tuple[str, ...] = ()) -> DenyList:

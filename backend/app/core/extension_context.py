@@ -9,6 +9,7 @@ import json
 
 from app.core import brand, config, usage_sources
 from app.core.local_user import local_user_id
+from app.core.search_paths import content_db_path, search_db_path
 from app.db import postgres
 from app.scheduler.lifespan import collectors_db_path
 
@@ -26,4 +27,8 @@ def build_context() -> str:
         "usage_budgets": {"week": config.USAGE_BUDGET_WEEKLY_USD, "month": config.USAGE_BUDGET_MONTHLY_USD},
         "claude_code": usage_sources.claude_code_enabled(),
         "collectors_db": str(collectors_db_path()),
+        "search_db": str(search_db_path()),  # SPEC-P4.5: the search extension reads both, never writes
+        "content_db": str(content_db_path()),
+        "ollama_base_url": config.OLLAMA_BASE_URL,
+        "embedding_model": config.EMBEDDING_MODEL,
     })
