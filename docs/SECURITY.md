@@ -41,6 +41,10 @@
   ignores. The signed manifest is the authority: an install is refused when it asks for a permission or full trust the
   user did not accept. Installed extensions are user extensions: every tool asks for approval, no core context, a
   host-API token only with a mediated permission, only declared secrets. Uninstall deletes their keychain entries.
+- **Host API writes** (D-52, SPEC-P5.3): an extension's token alone never allows a write. Write endpoints also need
+  a tool call of that extension the user approved to be running (`HostTokens.approved_call`, opened only by the
+  gateway after approval). Watches store sender + redacted subject only; the follow-up is a draft, never sent;
+  domain rules on shared mail providers are refused so a watch cannot match everyone's mail.
 - **Desktop OAuth** (SPEC-P5.1b): installed-app flow with PKCE (S256) and a loopback redirect to
   `127.0.0.1:<port>`. The state is 32 random bytes, kept in memory, single use, 10 minutes, at most 5 pending, bound
   to the user who called `start`; the callback needs no token because only that state proves the flow. The backend

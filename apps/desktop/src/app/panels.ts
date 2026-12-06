@@ -11,6 +11,7 @@ import { mailPanel } from '../features/mail/panel'
 import { searchPanel } from '../features/search/panel'
 import { settingsPanel } from '../features/settings/panel'
 import { usagePanel } from '../features/usage/panel'
+import { watchesPanel } from '../features/watches/panel'
 
 /** A screen in the main window. Features export one `Panel`; adding a feature is one line in `PANELS`
  *  (extensions will register theirs at runtime from Phase 2). */
@@ -21,4 +22,4 @@ export interface Panel {
   Component: ComponentType
 }
 
-export const PANELS: readonly Panel[] = [homePanel, chatPanel, searchPanel, mailPanel, calendarPanel, usagePanel, healthPanel, appUsagePanel, extensionsPanel, settingsPanel]
+export const PANELS: readonly Panel[] = [homePanel, chatPanel, searchPanel, mailPanel, watchesPanel, calendarPanel, usagePanel, healthPanel, appUsagePanel, extensionsPanel, settingsPanel]

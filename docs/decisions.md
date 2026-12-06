@@ -456,3 +456,14 @@ install, and install stops the backend before the installer starts. Install alwa
 **Why:** the signature is the only thing protecting users if the release host is compromised; binding the version
 stops downgrade replays. Alternatives rejected: an unsigned download link (no integrity), Windows code signing alone
 (paid certificate, not yet; it can be added on top later). SPEC-P7.1.
+
+## D-52 Host API writes only inside a tool call the user approved (2026-12-07)
+Extension host API endpoints that change something (first: Watches create / stop / follow-up draft, SPEC-P5.3) need,
+besides `require(ext, permission)`, that a tool call of that same extension which the user approved is running right
+now. The gateway opens `HostTokens.approved_call(ext_id)` around an approved call only; the endpoints check
+`in_approved_call(ext_id)` and answer 403 otherwise. Watches' chat tools live in the `watches` built-in, not in the
+core agents (agent code stays unchanged until the P0.2 eval). Notifications are in-app for now (a table + toasts);
+OS toasts need `tauri-plugin-notification` (`src-tauri/`, a later step).
+**Why:** a per-extension token alone would let an extension write on its own timer, without the preview the user
+approved (CLAUDE.md rule 3). Alternatives rejected: one-time write tickets passed through the tool arguments (they
+would show in the preview and could be replayed by the model), Watches tools in the core agents (blocked by P0.2).

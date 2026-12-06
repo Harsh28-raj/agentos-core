@@ -22,11 +22,13 @@ from app.routers.health import router as health_router
 from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
 from app.routers.mail import router as mail_router
+from app.routers.notifications import router as notifications_router
 from app.routers.search import router as search_router
 from app.routers.settings import router as settings_router
 from app.routers.system import router as system_router
 from app.routers.upload import router as upload_router
 from app.routers.usage import router as usage_router
+from app.routers.watches import router as watches_router
 from app.scheduler.lifespan import background_jobs
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -105,7 +107,9 @@ def _app_jobs(content_search=None, file_search=None):
     if not config.DESKTOP:
         return ()
     from app.core.usage_jobs import usage_refresh_job
-    return (usage_refresh_job(), *(s.job() for s in (content_search, file_search) if s is not None))
+    from app.core.watch_jobs import watch_poll_job
+    return (usage_refresh_job(), watch_poll_job(),
+            *(s.job() for s in (content_search, file_search) if s is not None))
 
 
 def _extensions(app: FastAPI):
@@ -186,6 +190,8 @@ app.include_router(app_usage_router)
 app.include_router(calendar_router)
 app.include_router(ext_host_router)
 app.include_router(mail_router)
+app.include_router(watches_router)
+app.include_router(notifications_router)
 app.include_router(fast_router)
 app.include_router(google_desktop_router)
 

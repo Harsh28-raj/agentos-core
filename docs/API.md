@@ -144,6 +144,23 @@ Auth required (SPEC-P5.2a, P5.2b). Read-only, the signed-in user's Gmail (metada
   received, expires_at}]}`: codes from mail of the last 15 min with a code keyword, newest first, at most 3,
   `expires_at` = received + 10 min. `Cache-Control: no-store`; for the OTP card only, never an agent tool.
 
+## Watches (desktop only) — `/watches/*`
+Auth required; 404 in server mode (SPEC-P5.3). Scoped to the signed-in user (another user's id → 404).
+- `GET /watches` → `{watches: [{id, kind, label, status, rules, created_at, last_checked, last_event,
+  followup_due_at}]}`: watching (`active`, `followup_due`, `followed_up`) first. `last_event` is `{type: "reply",
+  sender, subject (redacted), received, category: interview|assignment|rejection|other, matched_by}`,
+  `{type: "followup_due", at}` or `{type: "followup_drafted", draft_id, at}`.
+- `POST /watches` `{kind: job|reply, label, thread_id?, domain?, company?, contact?, since?}` → 201; 422 without a
+  thread / domain / company, on unknown keys, or for a shared mail provider domain (gmail.com, outlook.com, …).
+- `POST /watches/{id}/stop` → the watch, `stopped`.
+- `GET /watches/suggestions` → `{connected, suggestions: [{thread_id, kind, label, contact, subject, sent_at}]}`:
+  sent in the last 14 days, no inbox reply, an application / request keyword, not watched or dismissed (≤ 5).
+  Google error → 502. `POST /watches/suggestions/dismiss` `{thread_id}` → 204 (never suggested again).
+
+## Notifications (desktop only) — `/notifications`
+`GET /notifications?unread=true` → `{notifications: [{id, kind, title, body, priority: high|normal, link,
+created_at, read}]}` (newest first, ≤ 50); `POST /notifications/{id}/read` and `POST /notifications/read-all` → 204.
+
 ## Extension host API (desktop only, extensions only) — `/ext-host/*`
 Not for the app: callers are running extensions with the `X-Extension-Token` the core issued them (D-48,
 SPEC-P5.4b); unknown token 401, undeclared permission 403, server mode 404. Acts for the local user.
@@ -151,6 +168,11 @@ SPEC-P5.4b); unknown token 401, undeclared permission 403, server mode 404. Acts
 - `GET /ext-host/gmail/digest?hours=1..72` (permission `gmail`) → same JSON as `/mail/digest` (codes redacted). There
   is no codes endpoint for extensions.
 - `GET /ext-host/gmail/triage?hours=1..72` (permission `gmail`) → same JSON as `/mail/triage`.
+- `GET /ext-host/watches` (permission `gmail`) → same JSON as `/watches`.
+- **Writes** (permission `gmail` **and** inside a tool call the user approved, else 403, D-52): `POST
+  /ext-host/watches` (same body as `/watches`), `POST /ext-host/watches/{id}/stop`, `POST
+  /ext-host/watches/{id}/followup-draft` `{to, subject, body}` → `{draft_id}` (a Gmail draft in the watch's thread,
+  never sent; 404 when not watching, 409 Google not connected, 502 Google error).
 
 ## App usage (desktop mode only) — `GET /app-usage/summary?period=day|week`
 Auth required; 404 in server mode (SPEC-P6.4). Returns `{available: true, period, timezone, period_start, period_end,

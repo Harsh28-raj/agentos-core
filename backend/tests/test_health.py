@@ -235,7 +235,8 @@ def test_extension_needs_the_collectors_path_from_the_context():
 
 @pytest.mark.parametrize("module, root", [("health_ext.server", "health"), ("ai_usage_ext.server", "ai-usage"),
                                           ("search_ext.server", "search"), ("app_usage_ext.server", "app-usage"),
-                                          ("calendar_ext.server", "calendar"), ("mail_ext.server", "mail")])
+                                          ("calendar_ext.server", "calendar"), ("mail_ext.server", "mail"),
+                                          ("watches_ext.server", "watches")])
 def test_core_runtime_servers_never_load_the_app_config(module, root):
     """D-46: importing app.core.config would pull keychain secrets (the AI key) into the extension process."""
     code = (f"import sys; import {module} as m; m.build_server(lambda: None); "

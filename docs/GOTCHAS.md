@@ -220,6 +220,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   with a quoted `<<'EOF'`, and nothing is written. Write such files with the Write tool.
 - **Python `open(p, "w")` on Windows writes CRLF** (text mode translates `\n`): a quick doc-editing script turned
   LF files into CRLF (git warns "CRLF will be replaced by LF"). Pass `newline=""` when rewriting repo files.
+  Some working copies here are CRLF already (`git ls-files --eol` shows `i/lf w/crlf`), so an exact-match edit
+  with `\n` fails: normalise with `sed -i 's/\r$//' <file>` first (the index stays LF).
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
 - **Extension children run with `PYTHONNOUSERSITE=1`.** Packages that pip put in the *user* site-packages (the

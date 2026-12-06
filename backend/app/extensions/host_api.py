@@ -4,13 +4,18 @@ An extension that declares a core-mediated permission gets its own random token 
 environment. It calls `/api/v1/ext-host/...` with `X-Extension-Token`; the core maps the token back to the
 extension and checks `require(ext, permission)` before acting for the local user. Tokens live only in memory, are
 replaced on every start and revoked on stop. Extensions without a mediated permission get nothing.
+
+Writes (SPEC-P5.3) are allowed only while the extension runs a tool call the user approved: the gateway opens
+`approved_call(ext_id)` around it, and host write endpoints check `in_approved_call(ext_id)`.
 """
 from __future__ import annotations
 
 import hashlib
 import secrets
 import threading
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from app.core.brand import ENV_PREFIX
@@ -33,7 +38,25 @@ class HostTokens:
     def __init__(self) -> None:
         self._by_digest: dict[str, LoadedExtension] = {}
         self._digest_of: dict[str, str] = {}
+        self._approved: Counter[str] = Counter()
         self._lock = threading.Lock()
+
+    @contextmanager
+    def approved_call(self, extension_id: str) -> Iterator[None]:
+        """Marks a user-approved tool call of `extension_id` as running (SPEC-P5.3)."""
+        with self._lock:
+            self._approved[extension_id] += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._approved[extension_id] -= 1
+                if self._approved[extension_id] <= 0:
+                    del self._approved[extension_id]
+
+    def in_approved_call(self, extension_id: str) -> bool:
+        with self._lock:
+            return self._approved[extension_id] > 0
 
     def issue(self, ext: LoadedExtension) -> str:
         token = secrets.token_urlsafe(32)

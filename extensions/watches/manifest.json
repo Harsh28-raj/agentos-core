@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "id": "watches",
+  "name": "Watches",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "Tell me when they reply: watch a thread, a sender's domain or a company, get told when the answer comes, and get a follow-up draft after 7 quiet days. Changes are always shown for approval first.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "watches_ext", "root": "server" },
+  "permissions": ["gmail"],
+  "read_only_tools": ["watch_list"]
+}

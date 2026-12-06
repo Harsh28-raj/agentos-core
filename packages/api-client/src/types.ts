@@ -420,6 +420,60 @@ export interface MailTriage extends MailDigest {
   summary: string | null
 }
 
+export type WatchStatus = 'active' | 'followup_due' | 'followed_up' | 'replied' | 'stopped'
+export type ReplyCategory = 'interview' | 'assignment' | 'rejection' | 'other'
+
+/** What happened to a watch last (SPEC-P5.3). Mail text in it is redacted and untrusted. */
+export type WatchEvent =
+  | { type: 'reply'; message_id: string; thread_id: string; sender: string; subject: string; received: string; category: ReplyCategory; matched_by: 'thread' | 'domain' | 'company' }
+  | { type: 'followup_due'; at: string }
+  | { type: 'followup_drafted'; draft_id: string; at: string }
+
+/** A watch: what to wait for in the user's mail (`GET /watches`). */
+export interface Watch {
+  id: number
+  kind: 'job' | 'reply'
+  label: string
+  status: WatchStatus
+  rules: { thread_id?: string; domain?: string; company?: string; contact?: string; since?: string }
+  created_at: string
+  last_checked: string | null
+  last_event: WatchEvent | null
+  followup_due_at: string | null
+}
+
+export interface NewWatch {
+  kind: 'job' | 'reply'
+  label: string
+  thread_id?: string
+  domain?: string
+  company?: string
+  contact?: string
+  since?: string
+}
+
+/** A sent thread that seems to await an answer (`GET /watches/suggestions`). */
+export interface WatchSuggestion {
+  thread_id: string
+  kind: 'job' | 'reply'
+  label: string
+  contact: string
+  subject: string
+  sent_at: string
+}
+
+/** An in-app notification (`GET /notifications`); `link` is a desktop panel id. */
+export interface AppNotification {
+  id: number
+  kind: string
+  title: string
+  body: string
+  priority: 'high' | 'normal'
+  link: string | null
+  created_at: string
+  read: boolean
+}
+
 /** A login code for the OTP card (desktop UI only, never sent to the model). */
 export interface MailCode {
   message_id: string

@@ -16,6 +16,7 @@ import math
 import re
 import time
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -48,6 +49,12 @@ class ToolCaller(Protocol):
 
 
 ExtensionLookup = Callable[[str], LoadedExtension | None]
+
+
+class ApprovedCalls(Protocol):
+    """Where the gateway records that an approved call is running (`HostTokens`, SPEC-P5.3)."""
+
+    def approved_call(self, extension_id: str) -> AbstractContextManager[None]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,9 +130,11 @@ class Gateway:
 
     def __init__(self, supervisor: ToolCaller, lookup: ExtensionLookup, *, ledger: UsageLedger | None = None,
                  approval: Callable[[dict[str, Any]], Any] = interrupt,
-                 clock: Callable[[], float] = time.monotonic) -> None:
-        """`approval` is LangGraph's `interrupt` (the call must run inside a graph node); tests inject a function."""
+                 clock: Callable[[], float] = time.monotonic, approved_calls: ApprovedCalls | None = None) -> None:
+        """`approval` is LangGraph's `interrupt` (the call must run inside a graph node); tests inject a function.
+        `approved_calls` lets the host API allow writes only inside an approved call (SPEC-P5.3)."""
         self._supervisor, self._lookup = supervisor, lookup
+        self._approved_calls = approved_calls
         self.ledger = ledger or UsageLedger()
         self._approval, self._clock = approval, clock
 
@@ -155,6 +164,11 @@ class Gateway:
             raise GatewayError("Edited arguments must be a JSON object.")
         return resolve_approval(response)
 
+    def _scope(self, extension_id: str, approved: bool) -> AbstractContextManager[None]:
+        if approved and self._approved_calls is not None:
+            return self._approved_calls.approved_call(extension_id)
+        return nullcontext()
+
     async def call(self, extension_id: str, tool: str, arguments: dict[str, Any]) -> GatewayOutcome:
         ext, info = self._tool(extension_id, tool)
         encoded = _argument_json(arguments)
@@ -169,7 +183,8 @@ class Gateway:
             approved_arguments = json.loads(encoded)
         started = self._clock()
         try:
-            result = await self._supervisor.call_tool(ext.id, tool, approved_arguments)
+            with self._scope(ext.id, asked):
+                result = await self._supervisor.call_tool(ext.id, tool, approved_arguments)
         except Exception:
             # Extension errors can contain sensitive tool arguments or output; never return raw details.
             self.ledger.record(ext.id, CallOutcome.FAILED, duration_s=self._clock() - started, approved=asked)

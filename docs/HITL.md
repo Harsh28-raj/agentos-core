@@ -76,6 +76,10 @@ Examples: "no, don't do it" → REJECT · "eyes on it later" → re-ask · "yes 
 `arguments_json` can be edited (`{"decision": "EDIT", "args": {"arguments_json": "..."}}`); it is re-validated, and any
 other edited key fails closed. The approval card shows the identity fields read-only and the JSON in a text area.
 
+Watches (SPEC-P5.3) use this path: `watch_create`, `watch_stop` and `watch_followup_draft` pause with their exact
+JSON (`{watch_id, to, subject, body}` for the follow-up draft). Only while the approved call runs may the extension
+write through the host API (D-52), so a rejected or edited call can never write something else.
+
 ## Invariants (do not break)
 
 - **Never call `update_state` / `aupdate_state` while a thread is paused** — it discards the pending interrupt

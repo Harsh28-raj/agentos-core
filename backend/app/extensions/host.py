@@ -18,7 +18,7 @@ from app.platform import current
 
 from .core_runtime import CoreRuntime
 from .envs import EnvManager, default_uv
-from .gateway import Gateway
+from .gateway import ApprovedCalls, Gateway
 from .host_api import HostAccess
 from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, Problem, current_core_version, discover
 from .manifest import PythonServer
@@ -56,14 +56,16 @@ class ExtensionDisabled(RuntimeError):
 class ExtensionHost:
     def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor, *, disabled: Iterable[str] = (),
                  secrets: KeychainSecrets | None = None,
-                 rediscover: Callable[[], DiscoveryResult] | None = None) -> None:
-        """`rediscover` (blocking) re-reads the extension folders after an install or uninstall (SPEC-P3.3)."""
+                 rediscover: Callable[[], DiscoveryResult] | None = None,
+                 approved_calls: ApprovedCalls | None = None) -> None:
+        """`rediscover` (blocking) re-reads the extension folders after an install or uninstall (SPEC-P3.3).
+        `approved_calls` lets the host API accept writes only inside an approved call (SPEC-P5.3, D-52)."""
         self._discovery = discovery
         self._supervisor = supervisor
         self._disabled = set(disabled)
         self._secrets = secrets
         self._rediscover = rediscover
-        self.gateway = Gateway(supervisor, self.installed)
+        self.gateway = Gateway(supervisor, self.installed, approved_calls=approved_calls)
         self._starting: asyncio.Task[object] | None = None
 
     def start(self) -> None:
@@ -221,7 +223,8 @@ async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Sup
         secrets = secrets or KeychainSecrets(current())
         supervisor = Supervisor(EnvManager(default_uv()), secrets, options=SupervisorOptions(core=core, host=host_access))
     host = ExtensionHost(discovery, supervisor, disabled=disabled, secrets=secrets,
-                         rediscover=lambda: discover(roots, core_version=current_core_version()))
+                         rediscover=lambda: discover(roots, core_version=current_core_version()),
+                         approved_calls=host_access.tokens if host_access else None)
     logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
                 len(discovery.problems))
     try:

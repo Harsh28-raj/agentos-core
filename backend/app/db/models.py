@@ -121,6 +121,45 @@ class MemoryChunk(Base):
     created_at = Column(DateTime, default=_utcnow)
 
 
+class Watch(Base):
+    """A Watch (SPEC-P5.3): what to wait for in the user's mail, and what happened (FINAL_PLAN §6.4)."""
+    __tablename__ = "watches"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    kind = Column(String, nullable=False)          # job | reply
+    label = Column(String, nullable=False)
+    match_rules = Column(JSON, nullable=False)     # {thread_id?, domain?, company?, contact?, since?}
+    status = Column(String, nullable=False)        # active | followup_due | followed_up | replied | stopped | dismissed
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    last_checked = Column(DateTime, nullable=True)
+    last_event = Column(JSON, nullable=True)
+
+
+class MailCursor(Base):
+    """Where the Watches poll job continues in the user's Gmail history (SPEC-P5.3)."""
+    __tablename__ = "mail_cursors"
+
+    user_id = Column(String, primary_key=True)
+    history_id = Column(String, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class Notification(Base):
+    """An in-app notification (SPEC-P5.3): shown as a toast, then read. Never holds mail bodies."""
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(String, index=True, nullable=False)
+    kind = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    priority = Column(String, nullable=False)      # high | normal
+    link = Column(String, nullable=True)           # a desktop panel id
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    read_at = Column(DateTime, nullable=True)
+
+
 # Tables owned by standalone packages (D-33). Re-exported so app code can keep importing them from here.
 from app.usage.models import AIUsage, AIUsageFile  # noqa: E402, F401
 from app.usage.models import metadata as usage_metadata  # noqa: E402

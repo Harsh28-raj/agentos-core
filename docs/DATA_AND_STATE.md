@@ -27,12 +27,17 @@ episodic_logs  id PK, thread_id (idx), run_id, tool_name, tool_input JSON, tool_
 chat_threads   id PK, user_id (idx), thread_id, title, created_at, updated_at (idx), UNIQUE(user_id, thread_id)
 user_tokens    id PK, user_id (idx), service_name, encrypted_data TEXT, updated_at,
                UNIQUE(user_id, service_name)   -- only on newly created tables
+watches        id PK, user_id (idx), kind, label, match_rules JSON, status, created_at, last_checked,
+               last_event JSON                 -- SPEC-P5.3
+mail_cursors   user_id PK, history_id, updated_at  -- where the Watches poll job continues in Gmail history
+notifications  id PK, user_id (idx), kind, title, body, priority, link, created_at, read_at
 ```
 **Migrations: Alembic** (`app/db/migrations/`, D-12). `init_db()` runs `alembic upgrade head` on startup through
 `app/db/migrate.py`, on the app's own connection, with `render_as_batch=True` so column changes also work on SQLite.
 - Revision `0001` (`baseline.py`) is the six tables above. Revision `0002` adds `turn_metrics.cache_read_tokens`,
   `cache_write_tokens` (default 0) and `cost_usd` (NULL when a model had no price). Revision `0003` adds
-  `memory_chunks`. Revision `0004` adds `ai_usage` and `ai_usage_files` (AI usage tracker, D-28).
+  `memory_chunks`. Revision `0004` adds `ai_usage` and `ai_usage_files` (AI usage tracker, D-28). Revision `0005` adds
+  `watches`, `mail_cursors` and `notifications` (Watches, SPEC-P5.3).
 - **Prices** live in `app/usage/pricing.json` (USD per 1M tokens, list prices, with the source URLs and the date they
   were checked). `app/usage/pricing.py` (re-exported as `app.core.pricing`) prices each model call: cache reads cost the model's `cache_read` price, or `input` minus its
   `cached_input_discount`; cache writes cost `cache_write` (5-minute) or `cache_write_1h` (1-hour, Claude). Costs

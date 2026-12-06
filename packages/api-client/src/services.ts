@@ -20,6 +20,10 @@ import type {
   MailCode,
   MailDigest,
   MailTriage,
+  AppNotification,
+  NewWatch,
+  Watch,
+  WatchSuggestion,
   LogEntry,
   Metrics,
   Provider,
@@ -138,6 +142,29 @@ export function createMailService(http: Http) {
     digest: (hours = 24) => http.get<MailDigest>(`/mail/digest?hours=${hours}`),
     triage: (hours = 24) => http.get<MailTriage>(`/mail/triage?hours=${hours}`),
     codes: () => http.get<{ connected: boolean; codes: MailCode[] }>('/mail/codes'),
+  }
+}
+
+/** Watches (SPEC-P5.3, desktop only): what to wait for in the user's mail. */
+export function createWatchesService(http: Http) {
+  return {
+    list: () => http.get<{ watches: Watch[] }>('/watches'),
+    create: (watch: NewWatch) => http.post<Watch>('/watches', watch),
+    stop: (id: number) => http.post<Watch>(`/watches/${id}/stop`),
+    suggestions: () => http.get<{ connected: boolean; suggestions: WatchSuggestion[] }>('/watches/suggestions'),
+    dismiss: async (threadId: string) => {
+      await http.send('POST', '/watches/suggestions/dismiss', { thread_id: threadId })
+    },
+  }
+}
+
+/** In-app notifications (SPEC-P5.3, desktop only). */
+export function createNotificationsService(http: Http) {
+  return {
+    unread: () => http.get<{ notifications: AppNotification[] }>('/notifications?unread=true'),
+    markRead: async (id: number) => {
+      await http.send('POST', `/notifications/${id}/read`)
+    },
   }
 }
 

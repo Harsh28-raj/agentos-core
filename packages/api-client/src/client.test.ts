@@ -59,6 +59,37 @@ describe('createApiClient', () => {
     expect(calls[0]?.init?.method).toBe('POST')
   })
 
+  it('manages watches and notifications', async () => {
+    const empty = () => new Response(null, { status: 204 })
+    const { calls, fetchImpl } = fakeFetch([
+      json(200, { watches: [] }),
+      json(201, { id: 1 }),
+      json(200, { id: 1, status: 'stopped' }),
+      json(200, { connected: true, suggestions: [] }),
+      empty(),
+      json(200, { notifications: [] }),
+      empty(),
+    ])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    await client.watches.list()
+    await client.watches.create({ kind: 'job', label: 'Stripe', company: 'Stripe' })
+    await client.watches.stop(1)
+    await client.watches.suggestions()
+    await client.watches.dismiss('t1')
+    await client.notifications.unread()
+    await client.notifications.markRead(7)
+    expect(calls.map((c) => `${c.init?.method} ${c.url}`)).toEqual([
+      'GET http://h/api/v1/watches',
+      'POST http://h/api/v1/watches',
+      'POST http://h/api/v1/watches/1/stop',
+      'GET http://h/api/v1/watches/suggestions',
+      'POST http://h/api/v1/watches/suggestions/dismiss',
+      'GET http://h/api/v1/notifications?unread=true',
+      'POST http://h/api/v1/notifications/7/read',
+    ])
+    expect(calls[4]?.init?.body).toBe(JSON.stringify({ thread_id: 't1' }))
+  })
+
   it('asks for the calendar agenda of a day', async () => {
     const { calls, fetchImpl } = fakeFetch([json(200, { connected: false, day: 'tomorrow', events: [], free: [] })])
     const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
