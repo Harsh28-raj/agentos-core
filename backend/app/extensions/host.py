@@ -14,13 +14,16 @@ from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.platform import current
+
 from .core_runtime import CoreRuntime
 from .envs import EnvManager
 from .gateway import Gateway
 from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, Problem, current_core_version, discover
 from .manifest import PythonServer
+from .permissions import KeychainSecrets, KeychainUnavailable
 from .runner import CoreLaunch, ToolInfo
-from .supervisor import ExtensionStatus, Supervisor, SupervisorOptions, UnknownExtension
+from .supervisor import ExtensionState, ExtensionStatus, Supervisor, SupervisorOptions, UnknownExtension
 from .usage import ExtensionUsage
 from .views import ExtensionView, build_view
 
@@ -33,10 +36,6 @@ def default_builtin_dir() -> Path:
     if getattr(sys, "frozen", False) and bundle:
         return Path(bundle) / "extensions"
     return Path(__file__).resolve().parents[3] / "extensions"
-
-
-def _no_secrets(_ext: LoadedExtension) -> Mapping[str, str]:
-    return {}  # P3.1 supplies declared secrets from the keychain
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,10 +53,12 @@ class ExtensionDisabled(RuntimeError):
 
 
 class ExtensionHost:
-    def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor, *, disabled: Iterable[str] = ()) -> None:
+    def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor, *, disabled: Iterable[str] = (),
+                 secrets: KeychainSecrets | None = None) -> None:
         self._discovery = discovery
         self._supervisor = supervisor
         self._disabled = set(disabled)
+        self._secrets = secrets
         self.gateway = Gateway(supervisor, discovery.get)
         self._starting: asyncio.Task[object] | None = None
 
@@ -100,6 +101,9 @@ class ExtensionHost:
     def view(self, extension_id: str) -> ExtensionView:
         return self._view(self._known(extension_id), self._supervisor.statuses(), self.gateway.ledger.snapshot())
 
+    def is_known(self, extension_id: str) -> bool:
+        return self._discovery.get(extension_id) is not None
+
     def problems(self) -> tuple[Problem, ...]:
         return self._discovery.problems
 
@@ -120,7 +124,7 @@ class ExtensionHost:
             self._disabled.add(extension_id)
             if self._supervisor.status(extension_id) is not None:
                 await self._supervisor.stop(extension_id)
-        return self.view(extension_id)
+        return await asyncio.to_thread(self.view, extension_id)
 
     async def restart(self, extension_id: str) -> ExtensionView:
         """Stop + start with a clean crash history (the way out of `failed`). Raises `UnknownExtension`,
@@ -132,7 +136,30 @@ class ExtensionHost:
             await self._supervisor.start(ext)
         else:
             await self._supervisor.restart(extension_id)
-        return self.view(extension_id)
+        return await asyncio.to_thread(self.view, extension_id)
+
+    async def set_secret(self, extension_id: str, name: str, value: str) -> ExtensionView:
+        """Stores a declared secret (SPEC-P3.1), then restarts the extension if it runs: secrets are read at start.
+        Raises `UnknownExtension`, `UndeclaredSecret`, `ValueError`, `KeychainUnavailable`."""
+        ext = self._known(extension_id)
+        await asyncio.to_thread(self._require_secrets().set, ext, name, value)
+        return await self._restart_if_running(extension_id)
+
+    async def delete_secret(self, extension_id: str, name: str) -> ExtensionView:
+        ext = self._known(extension_id)
+        await asyncio.to_thread(self._require_secrets().delete, ext, name)
+        return await self._restart_if_running(extension_id)
+
+    async def _restart_if_running(self, extension_id: str) -> ExtensionView:
+        status = self._supervisor.status(extension_id)
+        if status is not None and status.state is not ExtensionState.STOPPED and extension_id not in self._disabled:
+            await self._supervisor.restart(extension_id)
+        return await asyncio.to_thread(self.view, extension_id)
+
+    def _require_secrets(self) -> KeychainSecrets:
+        if self._secrets is None:
+            raise KeychainUnavailable("no keychain is configured")
+        return self._secrets
 
     def logs(self, extension_id: str) -> tuple[str, ...]:
         """The rolling stderr tail (P2.2), in memory only. Raises `UnknownExtension`."""
@@ -148,20 +175,25 @@ class ExtensionHost:
 
     def _view(self, ext: LoadedExtension, statuses: Mapping[str, ExtensionStatus],
               usage: Mapping[str, ExtensionUsage]) -> ExtensionView:
-        return build_view(ext, statuses.get(ext.id), usage.get(ext.id), enabled=ext.id not in self._disabled)
+        """Blocking when the extension declares secrets (keychain reads): callers off the event loop use a thread."""
+        secrets_set = {s.name: self._secrets.is_set(ext, s.name) for s in ext.manifest.secrets} if self._secrets else {}
+        return build_view(ext, statuses.get(ext.id), usage.get(ext.id), enabled=ext.id not in self._disabled,
+                          secrets_set=secrets_set)
 
 
 @contextlib.asynccontextmanager
 async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Supervisor | None = None,
                               core_context: Callable[[], str] | None = None,
-                              disabled: Iterable[str] = ()) -> AsyncIterator[ExtensionHost]:
+                              disabled: Iterable[str] = (),
+                              secrets: KeychainSecrets | None = None) -> AsyncIterator[ExtensionHost]:
     """`core_context` builds the JSON that core-runtime built-ins receive (D-46); blocking, so run in a thread.
     `disabled`: ids the user turned off (SPEC-P2.6); they never start."""
     discovery = await asyncio.to_thread(discover, roots, core_version=current_core_version())
     if supervisor is None:
         core = await _core_launch(core_context, discovery)
-        supervisor = Supervisor(EnvManager(), _no_secrets, options=SupervisorOptions(core=core))
-    host = ExtensionHost(discovery, supervisor, disabled=disabled)
+        secrets = secrets or KeychainSecrets(current())
+        supervisor = Supervisor(EnvManager(), secrets, options=SupervisorOptions(core=core))
+    host = ExtensionHost(discovery, supervisor, disabled=disabled, secrets=secrets)
     logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
                 len(discovery.problems))
     try:

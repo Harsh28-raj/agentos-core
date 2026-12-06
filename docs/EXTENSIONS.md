@@ -159,6 +159,16 @@ counts (the gateway's `UsageLedger`) and last error; folders that failed to load
 Restart for `failed`/`crashed`; "Show log" fetches the stderr tail on demand. Host API: `ExtensionHost.overview()`,
 `view(id)`, `problems()`, `disabled()`, `set_enabled(id, on)`, `restart(id)`, `logs(id)` (`views.ExtensionView`).
 
+## Permissions and secrets (P3.1, [spec](specs/SPEC-P3.1-extension-permissions.md))
+`app/extensions/permissions.py`. **Shown:** `describe(manifest)` gives each permission a label, a plain description
+and a risk (`PERMISSION_INFO`), with "Full trust" first for `shell` or executable servers; the Extensions page lists
+them. **Enforced where the core mediates:** every core API an extension calls runs `require(ext, permission)` →
+`PermissionDenied` if undeclared (full trust implies nothing). **Secrets:** `KeychainSecrets` is the supervisor's
+secret source: only declared names, read from the extension's own keychain entries `ext.<id>.<NAME>`; the page sets
+or removes them (`PUT/DELETE /api/v1/extensions/{id}/secrets/{name}`), and a running extension restarts to pick them
+up. Values are never returned or logged. **Not enforceable yet:** what an extension process does directly as the
+user (its own files or network); hence only first-party extensions install (FINAL_PLAN §5) until the sandbox.
+
 ## Signing (P3.2, [spec](specs/SPEC-P3.2-extension-signing.md), D-47)
 `app/extensions/signing.py`: a release is the `ReleaseStatement(id, version, publisher, sha256)`; the publisher signs
 its canonical JSON with ed25519. `verify_release(statement, signature, zip, TrustedKeys.shipped())` checks the
@@ -175,4 +185,3 @@ agentos ext-sign ai-usage-1.0.0.zip --key publisher.pem --id ai-usage --version 
 
 | Step | Adds |
 |---|---|
-| P3.1 | Permission enforcement and secrets handed out only as declared |

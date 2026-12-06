@@ -119,6 +119,10 @@ export function createExtensionsService(http: Http) {
     setEnabled: (id: string, enabled: boolean) => http.put<ExtensionView>(`${path(id)}/enabled`, { enabled }),
     restart: (id: string) => http.post<ExtensionView>(`${path(id)}/restart`),
     logs: (id: string) => http.get<{ lines: string[] }>(`${path(id)}/logs`),
+    setSecret: (id: string, name: string, value: string) =>
+      http.put<ExtensionView>(`${path(id)}/secrets/${encodeURIComponent(name)}`, { value }),
+    deleteSecret: (id: string, name: string) =>
+      http.delete<ExtensionView>(`${path(id)}/secrets/${encodeURIComponent(name)}`),
   }
 }
 

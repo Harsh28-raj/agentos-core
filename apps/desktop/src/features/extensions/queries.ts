@@ -46,3 +46,10 @@ export const useSetExtensionEnabled = () =>
   useExtensionMutation<{ id: string; enabled: boolean }>((c, { id, enabled }) => c.extensions.setEnabled(id, enabled))
 
 export const useRestartExtension = () => useExtensionMutation<string>((c, id) => c.extensions.restart(id))
+
+export const useSetExtensionSecret = () =>
+  useExtensionMutation<{ id: string; name: string; value: string }>((c, { id, name, value }) =>
+    c.extensions.setSecret(id, name, value))
+
+export const useDeleteExtensionSecret = () =>
+  useExtensionMutation<{ id: string; name: string }>((c, { id, name }) => c.extensions.deleteSecret(id, name))

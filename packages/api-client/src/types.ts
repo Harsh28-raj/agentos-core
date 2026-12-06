@@ -241,6 +241,11 @@ export interface ExtensionView {
   last_error: string | null
   recent_crashes: number
   missing_secrets: string[]
+  /** True for `shell` or an executable server: the app cannot contain it (SPEC-P3.1). */
+  full_trust: boolean
+  permissions: { id: string; label: string; description: string; risk: 'low' | 'medium' | 'high' }[]
+  /** Declared secrets; `set` says whether the keychain has a value. Values are never sent. */
+  secrets: { name: string; description: string; set: boolean }[]
   usage: {
     calls: number
     tool_errors: number

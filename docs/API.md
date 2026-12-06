@@ -135,6 +135,10 @@ Auth required; 404 in server mode (SPEC-P2.6).
   started). 404 unknown id, 409 extensions off.
 - `POST /extensions/{id}/restart` → that extension (clean crash history). 404 unknown, 409 turned off / extensions off.
 - `GET /extensions/{id}/logs` → `{lines: [str]}`: the extension's recent stderr lines (memory only). 404 unknown.
+- `PUT /extensions/{id}/secrets/{name}` `{value}` (1–4096 chars) → that extension; stores a declared secret in the OS
+  keychain and restarts the extension if it runs. `DELETE` same path removes it. 400 undeclared name, 404 unknown
+  extension, 503 keychain unavailable. Values are never returned. Each extension also lists `full_trust`,
+  `permissions: [{id, label, description, risk}]` and `secrets: [{name, description, set}]` (SPEC-P3.1).
 
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).

@@ -3,7 +3,14 @@ import { useState } from 'react'
 
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
-import { useExtensionLogs, useExtensions, useRestartExtension, useSetExtensionEnabled } from './queries'
+import {
+  useDeleteExtensionSecret,
+  useExtensionLogs,
+  useExtensions,
+  useRestartExtension,
+  useSetExtensionEnabled,
+  useSetExtensionSecret,
+} from './queries'
 
 const STATE_TEXT: Record<ExtensionState, string> = {
   stopped: 'Not running',
@@ -79,9 +86,8 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
         {ext.tools.length > 0 && <span className="text-fg-muted"> · tools: {ext.tools.join(', ')}</span>}
       </p>
       {ext.last_error && <p className={ui.error}>{ext.last_error}</p>}
-      {ext.missing_secrets.length > 0 && (
-        <p className={ui.error}>Needs: {ext.missing_secrets.join(', ')}</p>
-      )}
+      <Permissions ext={ext} />
+      {ext.secrets.length > 0 && <Secrets ext={ext} />}
       <Calls usage={ext.usage} />
 
       <div className="flex items-center gap-2">
@@ -123,5 +129,60 @@ function Log({ id }: { id: string }) {
     <pre className="selectable max-h-64 overflow-auto rounded-md bg-canvas p-3 font-mono text-xs text-fg-muted">
       {data.lines.join('\n')}
     </pre>
+  )
+}
+
+function Permissions({ ext }: { ext: ExtensionView }) {
+  if (ext.permissions.length === 0) return <p className={ui.hint}>Needs no special permissions.</p>
+  return (
+    <ul className="flex flex-col gap-1" aria-label={`${ext.name} permissions`}>
+      {ext.permissions.map((p) => (
+        <li key={p.id} className="text-sm">
+          <span className={cx('font-medium', p.risk === 'high' && 'text-danger')}>{p.label}</span>
+          <span className="text-fg-muted">: {p.description}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Declared secrets (SPEC-P3.1): stored in the OS keychain; the value is never shown again. */
+function Secrets({ ext }: { ext: ExtensionView }) {
+  return (
+    <div className="flex flex-col gap-2">
+      {ext.secrets.map((secret) => <SecretField key={secret.name} ext={ext} secret={secret} />)}
+    </div>
+  )
+}
+
+function SecretField({ ext, secret }: { ext: ExtensionView; secret: ExtensionView['secrets'][number] }) {
+  const [value, setValue] = useState('')
+  const save = useSetExtensionSecret()
+  const remove = useDeleteExtensionSecret()
+  const failure = save.error ?? remove.error
+  return (
+    <form className="flex flex-col gap-1" onSubmit={(e) => {
+      e.preventDefault()
+      save.mutate({ id: ext.id, name: secret.name, value }, { onSuccess: () => setValue('') })
+    }}>
+      <label className={ui.label}>
+        <span>
+          {secret.name} {secret.set ? <span className="text-accent-text">· saved</span> : <span className="text-danger">· needed</span>}
+        </span>
+        {secret.description && <span className={ui.hint}>{secret.description}</span>}
+        <input className={ui.input} type="password" autoComplete="off" value={value}
+               aria-label={`${ext.name} ${secret.name}`} onChange={(e) => setValue(e.target.value)} />
+      </label>
+      <div className="flex items-center gap-2">
+        <button type="submit" className={cx(ui.button, ui.primary)} disabled={!value || save.isPending}>Save</button>
+        {secret.set && (
+          <button type="button" className={cx(ui.button, ui.danger)} disabled={remove.isPending}
+                  onClick={() => remove.mutate({ id: ext.id, name: secret.name })}>
+            Remove
+          </button>
+        )}
+        {failure && <span className={ui.error}>{failure.message}</span>}
+      </div>
+    </form>
   )
 }

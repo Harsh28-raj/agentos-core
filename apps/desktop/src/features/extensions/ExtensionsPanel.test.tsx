@@ -9,7 +9,7 @@ function ext(overrides: Partial<ExtensionView> = {}): ExtensionView {
   return {
     id: 'health', name: 'Health', version: '0.1.0', publisher: 'AgentOS', description: 'Laptop health checks',
     builtin: true, enabled: true, state: 'running', tools: ['health_report'], last_error: null, recent_crashes: 0,
-    missing_secrets: [],
+    missing_secrets: [], full_trust: false, permissions: [], secrets: [],
     usage: { calls: 3, tool_errors: 1, failures: 0, denied: 0, approved: 0, busy_s: 1.25, last_call_at: null },
     ...overrides,
   }
@@ -25,6 +25,8 @@ function fake(overview: Partial<ExtensionsOverview> = {}) {
     })),
     setEnabled: vi.fn(async (id: string, enabled: boolean) => ext({ id, enabled })),
     restart: vi.fn(async (id: string) => ext({ id })),
+    setSecret: vi.fn(async (id: string) => ext({ id })),
+    deleteSecret: vi.fn(async (id: string) => ext({ id })),
     logs: vi.fn(async () => ({ lines: ['Traceback (most recent call last):', 'ValueError: boom'] })),
   }
   return { client: { extensions } as unknown as ApiClient, extensions }
@@ -72,5 +74,24 @@ describe('ExtensionsPanel', () => {
   it('says when extensions are turned off', async () => {
     renderWithApi(<ExtensionsPanel />, fake({ available: false, reason: 'Extensions are turned off.', extensions: [] }).client)
     expect(await screen.findByText('Extensions are turned off.')).toBeInTheDocument()
+  })
+
+  it('shows permissions with full trust and saves a declared secret', async () => {
+    const { client, extensions } = fake({
+      extensions: [ext({
+        id: 'notes', name: 'Notes', full_trust: true,
+        permissions: [{ id: 'full_trust', label: 'Full trust', description: 'Can do anything you can.', risk: 'high' },
+                      { id: 'network', label: 'Internet', description: 'Can connect to the internet.', risk: 'medium' }],
+        secrets: [{ name: 'API_TOKEN', description: 'Your Notes token', set: false }],
+      })],
+    })
+    renderWithApi(<ExtensionsPanel />, client)
+    const list = await screen.findByRole('list', { name: 'Notes permissions' })
+    expect(list).toHaveTextContent('Full trust: Can do anything you can.')
+    expect(list).toHaveTextContent('Internet: Can connect to the internet.')
+    expect(screen.getByText('· needed')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Notes API_TOKEN'), { target: { value: 'tok-123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(extensions.setSecret).toHaveBeenCalledWith('notes', 'API_TOKEN', 'tok-123'))
   })
 })
