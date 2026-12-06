@@ -58,7 +58,9 @@ def write_ext(root: Path, ext_id: str, server: dict, *, requirements: bool = Fal
 
 
 CORE_SERVER = {"type": "python", "runtime": "core", "module": "mod"}
-CHECKOUT = CoreRuntime(Path("C:/py/python.exe"), frozen=False, import_root=Path("C:/repo/backend"))
+# Absolute on every OS and free of ":" (a drive letter would split PYTHONPATH on POSIX, where pathsep is ":").
+REPO_BACKEND = Path(__file__).resolve().parents[1]
+CHECKOUT = CoreRuntime(Path("C:/py/python.exe"), frozen=False, import_root=REPO_BACKEND)
 FROZEN = CoreRuntime(Path("C:/app/agentosd.exe"), frozen=True, import_root=None)
 
 
@@ -101,7 +103,7 @@ def loaded(tmp_path: Path, server: dict, *, builtin: bool = True) -> LoadedExten
 def test_checkout_launch_uses_the_core_interpreter_with_backend_on_the_path(tmp_path):
     spec = build_launch(loaded(tmp_path, CORE_SERVER), None, {}, CoreLaunch(CHECKOUT, '{"user_id": "1"}'))
     assert spec.command == str(CHECKOUT.executable) and spec.args == ("-m", "mod")
-    assert spec.env["PYTHONPATH"].split(os.pathsep) == [str(tmp_path / "core-ext" / "server"), str(Path("C:/repo/backend"))]
+    assert spec.env["PYTHONPATH"].split(os.pathsep) == [str(tmp_path / "core-ext" / "server"), str(REPO_BACKEND)]
     assert spec.env[CONTEXT_ENV] == '{"user_id": "1"}'
 
 

@@ -194,6 +194,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Contexts must live in separate `*Value.ts` files** from provider components (react-refresh lint rule).
 
 ## Windows dev machine
+- **Windows paths in PYTHONPATH tests break on POSIX**: `C:/repo` split on `os.pathsep` (`:` there) becomes two
+  entries. Use a real absolute path (`Path(__file__).resolve()...`) in tests that join or split path lists.
 - **The owner's locale groups digits the Indian way** (`toLocaleString()` → `1,20,000`): never assert a
   locale-formatted number as a fixed string in UI tests.
 - **An endpoint that answers 204 has no JSON**: call it with `http.send`, not `http.post` (which parses the body).
