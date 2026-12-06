@@ -17,7 +17,6 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
-| P3.3 → P3.5 → P3.4 → P7.2b → P7.1 (chain) | Chat B (Claude, extension registry + release) | `e:\agentos-wt\P3.3` (`step/P3.3`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
@@ -84,6 +83,11 @@ never two on the same worktree. **Tests: run only the changed / related test fil
    `ALL APPLICATION PACKAGES` read on the owner's Python311 install; that was fully reverted (87,655 files) and the
    code now uses its own stdlib-only copy. (b) Try the coder agent once in a rebuilt installer (frozen path
    `agentosd code-run`).
+   **P7.1 is done in code** (auto-update, D-51). **Owner:** create the signing key and publish releases exactly as in
+   [DESKTOP.md "Releases and updates"](DESKTOP.md#releases-and-updates-spec-p71-d-51) (key generation, where to keep
+   it, the build command with the two env vars, `latest.json`, `gh release create`). Until the public key is in
+   `tauri.updater.conf.json`, no build can update. GitHub serves `releases/latest/download` without sign-in only for
+   a public repo. By hand once: install a signed 0.1.x, publish 0.2.0, update from Settings → Updates.
    **P7.2b is done in code** (uninstall "Delete the application data" → `agentosd wipe --yes`, also deletes the
    code sandbox profile). **Owner: check it by hand** (nothing of value in the test data; the app pops windows):
    1. From the repo root: build the sidecar (`cd backend` then `.venv-sidecar\Scripts\python scripts/build_sidecar.py`,
@@ -129,7 +133,8 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P7.2b | (next commit) | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |
+| 2026-12-07 | P7.1 | (next commit) | Auto-update (D-51): `tauri-plugin-updater` =2.14.1 registered only with a key (`updater::is_configured`), `src-tauri/src/updater.rs` (check, install with HTTPS check + backend stopped first, background 60 s / 6 h → `update://available`), commands `update_check` / `update_install`, `tauri.updater.conf.json` (release-only, `requireSignedVersion`, passive), Settings → Updates; owner key + release steps in DESKTOP.md "Releases and updates"; Rust + vitest + `test_release_config.py` |
+| 2026-12-07 | P7.2b | 15f9132 | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |
 | 2026-12-07 | P3.4 | 42398ee | Windows code sandbox (D-50): `platform/sandbox.py` + `win_sandbox.py` (AppContainer without capabilities, Job Object 512 MiB / 4 processes / UI limits, timeout + 10 MB disk cap → terminate job, two inherited handles, env from scratch), `Platform.run_sandboxed`, `ai/tools/sandbox_runtime.py` (frozen `agentosd code-run`; checkout: stdlib-only Python copy in the data folder), desktop interpreter sandbox-only (`NO_SANDBOX` elsewhere), `ENABLE_CODE_INTERPRETER` default on for desktop Windows; 10 tests |
 | 2026-12-06 | P5.2b | (next commit) | Mail triage: `core/mail_triage.py` (one JSON-mode call per digest: Important / FYI only for uncategorised, unstarred mail, `source: model`; 2-5 sentence summary capped + re-redacted; failure → label digest, `triaged: false`; 15 min cache), `core/ttl_cache.py`, `mail_digest` `is_uncategorised` + `source` + 60 s cache, `llm.get_json_llm/ask_json`, `GET /mail/triage`, `GET /ext-host/gmail/triage`, `mail_summary` tool, desktop Summary + "AI" mark; eval `evals/mail` 97.5 % (40 cases) in the README |
 | 2026-12-06 | P5.2a | f68982d | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |

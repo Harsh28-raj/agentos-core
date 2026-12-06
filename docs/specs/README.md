@@ -31,6 +31,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P3.5-extensions-install-ui.md](SPEC-P3.5-extensions-install-ui.md) | P3.5 | done |
 | [SPEC-P3.4-windows-code-sandbox.md](SPEC-P3.4-windows-code-sandbox.md) | P3.4 | done |
 | [SPEC-P7.2b-uninstall-wipe.md](SPEC-P7.2b-uninstall-wipe.md) | P7.2b | done (by-hand check: owner) |
+| [SPEC-P7.1-auto-update.md](SPEC-P7.1-auto-update.md) | P7.1 | done (key + by-hand update: owner) |
 | [SPEC-P4.1-filename-index.md](SPEC-P4.1-filename-index.md) | P4.1 | done |
 
 ## Template

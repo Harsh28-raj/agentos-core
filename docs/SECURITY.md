@@ -114,6 +114,14 @@ pipes) and are truncated to 4000 chars.
 (including `/proc/<pid>/environ` of the server process and a `.env` file on disk). Enable it only for trusted,
 single-user deployments, or replace `run_python()` with an isolated runner (container/gVisor/Firecracker/E2B).
 
+## Auto-update (desktop, SPEC-P7.1, D-51)
+
+The app installs only an installer whose minisign signature verifies against the public key compiled into it, and
+(`requireSignedVersion`) whose signed version equals the version `latest.json` announces, so a tampered or replayed
+`latest.json` cannot downgrade users to an old signed build. Endpoint and download over HTTPS only. Builds without
+the key never check. The web view has no updater permission: the UI calls only `update_check` / `update_install`.
+The private key and its password stay with the owner, offline; never in the repo, CI or a file next to the build.
+
 ## Tracing (LangSmith)
 
 Off by default. When `LANGSMITH_TRACING=true`, every run — including message text, email bodies and document chunks

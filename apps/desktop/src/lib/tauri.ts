@@ -57,3 +57,31 @@ export async function confirmAction(message: string, title: string): Promise<boo
   if (!isTauri()) return window.confirm(message)
   return ask(message, { title, kind: 'warning' })
 }
+
+/** Mirrors `updater::UpdateInfo` in Rust (SPEC-P7.1). `version` / `notes` only when `available`. */
+export interface UpdateInfo {
+  state: 'disabled' | 'upToDate' | 'available'
+  current: string
+  version?: string
+  notes?: string
+}
+
+export const UPDATE_AVAILABLE_EVENT = 'update://available'
+
+/** Checks for a newer signed release; `null` outside the desktop shell. */
+export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  if (!isTauri()) return null
+  return invoke<UpdateInfo>('update_check')
+}
+
+/** Downloads, verifies and starts the installer; the app closes and restarts. Rejects with the reason on failure. */
+export async function installUpdate(): Promise<void> {
+  if (!isTauri()) return
+  await invoke('update_install')
+}
+
+/** Calls `onFound` when the background check finds an update; returns the unsubscribe function. */
+export async function onUpdateAvailable(onFound: (info: UpdateInfo) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {}
+  return listen<UpdateInfo>(UPDATE_AVAILABLE_EVENT, (event) => onFound(event.payload))
+}

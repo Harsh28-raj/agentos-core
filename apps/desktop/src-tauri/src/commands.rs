@@ -5,6 +5,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::sidecar::{BackendStatus, Supervisor};
+use crate::updater::{self, UpdateInfo};
 use crate::{
     shortcut::{self, ShortcutRegistration},
     tray,
@@ -58,6 +59,18 @@ pub fn set_global_shortcut(
     shortcut: String,
 ) -> Result<String, String> {
     shortcut::set_global_shortcut(&app, &registration, &shortcut)
+}
+
+/// Checks for a newer signed release now (SPEC-P7.1); `disabled` in builds without the updater key.
+#[tauri::command]
+pub async fn update_check(app: tauri::AppHandle) -> Result<UpdateInfo, String> {
+    updater::check(&app).await
+}
+
+/// Downloads and verifies the update, stops the backend and starts the installer (the app then exits).
+#[tauri::command]
+pub async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    updater::install(&app).await
 }
 
 #[cfg(test)]

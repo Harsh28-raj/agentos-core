@@ -242,5 +242,10 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   `GetAppContainerFolderPath` (0x80070002 = no profile) when you need to know.
 - **Tauri's `NSIS_HOOK_PREUNINSTALL` runs before the template's `CheckIfAppIsRunning`**: a hook that needs the app
   closed must insert that macro itself. Check a hook quickly with Tauri's `makensis -WX` and stubs, no Rust build.
+- **The Tauri updater's exit hook does not fire `RunEvent::Exit`**: `install()` runs `cleanup_before_exit` and then
+  exits, so stop the backend yourself first. It also does not enforce HTTPS for the download URL (only for
+  endpoints): check `download_url.scheme()`.
+- **The updater plugin refuses to start without `plugins.updater.pubkey`**: register it only when the config has
+  one, or every dev build panics at start.
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.

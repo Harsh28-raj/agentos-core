@@ -446,3 +446,13 @@ a stdlib-only copy of its Python in the data folder, so the developer's install 
 **Why:** the approval of the exact code is the first control but a person's own computer holds their files, tokens and
 keychain; the OS sandbox is the second. Alternatives rejected: Windows Sandbox / Hyper-V (not on Home editions, slow
 start), a restricted token alone (still has network), containers (Docker is not on users' machines). SPEC-P3.4.
+
+## D-51 Updates: Tauri updater, owner-held minisign key, signed version required (2026-12-07)
+**Decision:** desktop updates use Tauri's updater plugin with `latest.json` on GitHub Releases. The installer is signed
+with a minisign key the owner creates and keeps offline; its public key is committed in `tauri.updater.conf.json`,
+merged only into release builds, so dev builds can't update. `requireSignedVersion` is on from the first release
+(the CLI 2.13 already signs the version). The UI never gets the plugin's JS permissions: two shell commands check and
+install, and install stops the backend before the installer starts. Install always asks.
+**Why:** the signature is the only thing protecting users if the release host is compromised; binding the version
+stops downgrade replays. Alternatives rejected: an unsigned download link (no integrity), Windows code signing alone
+(paid certificate, not yet; it can be added on top later). SPEC-P7.1.

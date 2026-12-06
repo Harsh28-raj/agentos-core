@@ -6,8 +6,9 @@ import { KeysSection } from './KeysSection'
 import { PreferencesForm } from './PreferencesForm'
 import { useSettings } from './queries'
 import { RestartBanner } from './RestartBanner'
+import { UpdatesSection } from './UpdatesSection'
 
-/** Desktop settings (SPEC-P1.6): keys, Google, preferences, where data lives. */
+/** Desktop settings (SPEC-P1.6): keys, Google, preferences, where data lives, updates (SPEC-P7.1). */
 export function SettingsPanel() {
   const { data, error, isPending } = useSettings()
   const [restartNeeded, setRestartNeeded] = useState(false)
@@ -31,6 +32,7 @@ export function SettingsPanel() {
           </p>
         </>
       )}
+      <UpdatesSection />
     </div>
   )
 }

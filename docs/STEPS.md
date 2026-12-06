@@ -95,8 +95,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | 🔵 |
+| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ✅ (hash in the next commit; key + by-hand update: owner) |
 | P7.2 | `wipe` (data + shell WebView data + keychain entries) | P1.9 | `backend/app/wipe.py`, `backend/app/cli.py` | ∥ | | ✅ 4ca2e8a |
-| P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | ✅ (hash in the next commit; by-hand uninstall: owner) |
+| P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | ✅ 15f9132 (by-hand uninstall: owner) |
 | P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ✅ 4ca2e8a |
 | P7.4 | Rename (D-31) + docs + launch kit + README eval numbers + demo | all | repo-wide | | | ⬜ |

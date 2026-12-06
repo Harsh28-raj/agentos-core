@@ -26,7 +26,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/app/App.tsx` | Layout: sidebar (brand + one button per panel, `aria-current`) and the active panel; follows the OS theme |
 | `src/app/panels.ts` | `Panel` (`id`, `title`, `icon`, `Component`) and the `PANELS` registry: a new feature is one entry |
 | `src/features/<name>/` | One folder per feature, exporting its `Panel` from `panel.ts` (`home` now) |
-| `src/lib/tauri.ts` | The only module that calls Tauri; typed wrappers that return `null` outside Tauri (`getAppInfo`, backend status/restart/events, `pickFolder`) |
+| `src/lib/tauri.ts` | The only module that calls Tauri; typed wrappers that return `null` outside Tauri (`getAppInfo`, backend status/restart/events, `pickFolder`, `checkForUpdate` / `installUpdate` / `onUpdateAvailable`) |
 | `src/lib/queryClient.ts` | TanStack Query defaults for the local backend (30 s stale, 1 retry, no refetch on focus) |
 | `src/theme/` | `useDarkTheme` (desktop is dark-only, D-42) and `desktop.css`: the identity layer over the shared tokens (palette, `--accent-2` violet, `--success`), `.hud-backdrop` (static grid + vignette), `.hud-label` (mono tracked caps), `core-breathe` keyframes |
 | `src/index.css` | Tailwind + `shared/tokens.css`, `dark:` variant, desktop base styles (`user-select: none` except `.selectable`) |
@@ -35,7 +35,7 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/lib/api/` | `ApiProvider` (owns the backend-status subscription), `useApi()` → `{status, client}` (`client` only when ready), `connection.ts` (latest URL + token for the one client), `requireClient()` (clear error while the backend starts) |
 | `src/features/chat/` | Chat (SPEC-P1.7): `ChatPanel` (conversations sidebar + messages + composer from `chat-ui`, suggestions when empty, backend status until ready), `threads.ts` (`useThreads`: list query, rename/delete, active thread in localStorage) |
 | `packages/chat-ui/` | Chat shared with the web app: `useChatSession` (history, streaming send, approvals with 409 reload, clear, upload), pure `model.ts`, `ApprovalCard`, `Markdown`, `ThreadSidebar`, `ChatMessage`, `Typing`, `Composer`. `pnpm --filter chat-ui check` |
-| `src/features/settings/` | Settings panel (SPEC-P1.6): `KeysSection` (keychain keys: set / replace / remove, status by icon + text), `PreferencesForm` (model, timezone, budgets, search folders, background collection; sends only changed values), `FolderList` (native picker + path field), `RestartBanner`, `GoogleSection` (SPEC-P5.1b: setup hint when no client, Connect → backend opens the browser → polls `/integrations/google/status` every 2 s for up to 10 min, Disconnect; `googleQueries.ts`), `queries.ts` (`useSettings`, `useUpdateSettings`, `useProviderKey`, `useCompleteFirstRun`; key factory `settingsKeys`), `providers.ts` |
+| `src/features/settings/` | Settings panel (SPEC-P1.6): `KeysSection` (keychain keys: set / replace / remove, status by icon + text), `PreferencesForm` (model, timezone, budgets, search folders, background collection; sends only changed values), `FolderList` (native picker + path field), `RestartBanner`, `GoogleSection` (SPEC-P5.1b: setup hint when no client, Connect → backend opens the browser → polls `/integrations/google/status` every 2 s for up to 10 min, Disconnect; `googleQueries.ts`), `queries.ts` (`useSettings`, `useUpdateSettings`, `useProviderKey`, `useCompleteFirstRun`; key factory `settingsKeys`), `providers.ts`, `UpdatesSection` (SPEC-P7.1: version, Check for updates, Install and restart after a confirm, background `update://available`) |
 | `src/features/onboarding/` | `OnboardingGate` (wizard until `first_run_complete`) and `FirstRunWizard` (Groq key → search folders → done; restarts the backend only if a key was saved) |
 | `src/components/` | Shared UI: `ui.ts` (class recipes: button / primary / secondary / danger / input / label / hint / error, `cx`), `Section` |
 | `src/features/core/` | The AI core (SPEC-P1.10): `AiCore` (3D when WebGL works, CSS `CoreFallback` while the lazy chunk loads or without WebGL, `CoreRings` HUD rings), `AiCoreCanvas` (three.js, lazy chunk: icosphere `ShaderMaterial` + additive glow plane = 2 draw calls; 30 fps cap; pauses on `visibilitychange` / off-screen; one still frame under reduced motion; uniforms glide to the target look; disposes everything; `?perf` collects render times in `window.__coreStats`), `look.ts` (`coreLook(state)`: colours, energy, speed, label per backend state), `shaders.ts` (GLSL, simplex noise MIT), `webgl.ts` |
@@ -49,9 +49,10 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `src/features/health/` | Health panel (SPEC-P2.5): status line (icon + text), meters for CPU, memory, each drive and the battery (danger colour at the 90 % rule), findings with evidence and fix, top processes; `useHealthReport()` refetches every 30 s (key `healthKeys.report`) |
 | `src/features/usage/` | AI Usage panel (SPEC-P2.4): period choice, tiles (spent, tokens, cache savings, forecast), budget meter, breakdown by source/model/project/day, top waste insights; `queries.ts` (`useUsageSummary`, `useUsageWaste`, key factory `usageKeys`, 60 s stale), `Choice` (segmented radio group) |
 | `src/features/backend/` | `useBackendStatus()` (current state + `backend://status` events) and `BackendStatusCard` (icon + text, reason, technical details, Retry) |
-| `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit` |
+| `src-tauri/src/lib.rs` | Wiring only: modules, commands, starts the `Supervisor` in `setup`, stops it on `RunEvent::Exit`; registers the updater plugin only when `updater::is_configured` |
+| `src-tauri/src/updater.rs` | SPEC-P7.1: `is_configured` (non-empty `pubkey` + an endpoint), `Updates` state (pending update), `check`, `install` (HTTPS download only, signature verified by the plugin, **stops the `Supervisor` first**, restarts it if the installer can't start), background checks (60 s, then 6 h) → `update://available` |
 | `src-tauri/src/brand.rs` | `ENV_PREFIX`, `CLI_NAME`, `SIDECAR_NAME` (rename touchpoint, D-31) |
-| `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()` |
+| `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()`, `update_check()`, `update_install()` |
 | `src-tauri/src/shortcut.rs` | Global `Ctrl+Shift+Space` registration and replacement; show/hide/focus helpers for the main window (SPEC-P1.5) |
 | `src-tauri/src/tray.rs` | System tray: Show, backend state, launch-at-login, Quit; native autostart state (SPEC-P1.5) |
 | `src-tauri/src/sidecar/mod.rs` | `Supervisor` (SPEC-P1.3): launch → handshake → `/health` → `ready`; crash → back-off restart; 5 failures in 2 min → `failed` with reason + stderr tail; `stop()` closes stdin, waits 4 s, then ends the process tree. Status goes to an injected sink (Tauri event in the app, a recorder in tests) |
@@ -100,7 +101,54 @@ committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-side
 | `backend/packaging/agentosd.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
 | `backend/packaging/requirements-build.txt` | Runtime pins + PyInstaller (build tool only) |
 | `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd`, merged with `--config` for release builds only |
+| `src-tauri/tauri.updater.conf.json` | SPEC-P7.1: `createUpdaterArtifacts`, `plugins.updater` (`pubkey`: the owner's public key, empty in the repo; GitHub Releases endpoint; `requireSignedVersion`; passive install), merged with `--config` for releases only |
 | `src-tauri/windows/hooks.nsh` | NSIS `installerHooks` (SPEC-P7.2b): `NSIS_HOOK_PREUNINSTALL` runs `agentosd wipe --yes` when "Delete the application data" is ticked and it is not an update, after `CheckIfAppIsRunning` |
+
+## Releases and updates (SPEC-P7.1, D-51)
+
+Release builds merge `src-tauri/tauri.updater.conf.json`: the bundler signs the NSIS installer (`.sig` next to it) and
+the app checks `latest.json` on GitHub Releases 60 s after start, then every 6 h; Settings → Updates checks on demand
+and installs after asking. Builds without the owner's public key (dev builds, the repo as it is) never update.
+
+**Owner, once: the signing key** (never commit it; `tests/test_release_config.py` fails if a private key is tracked)
+1. PowerShell, repo root: `pnpm --filter desktop tauri signer generate -w "$env:USERPROFILE\.tauri\agentos-updater.key"`.
+   Choose a strong password when asked. It writes `agentos-updater.key` (private) and `agentos-updater.key.pub`.
+2. Keep the private key **and** its password in your password manager, plus an offline copy (USB). Losing either means
+   installed apps can never update again (users reinstall by hand once); a leak lets someone ship "updates".
+3. Paste the whole content of `agentos-updater.key.pub` into `"pubkey"` in `src-tauri/tauri.updater.conf.json`, commit.
+   Only builds made after this can update.
+4. The endpoint is `https://github.com/Harsh28-raj/agentos-core/releases/latest/download/latest.json`: GitHub serves it
+   without sign-in only for a **public** repository. Change it there if the repo or its name changes (rename plan).
+
+**Owner, every release**
+1. Bump the version in `src-tauri/tauri.conf.json` (`version`; also `Cargo.toml` and `apps/desktop/package.json`).
+2. Build the sidecar (above), then, in the same PowerShell window:
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\agentos-updater.key"   # a path or the key text
+   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "<password>"     # type it here; never into a file or the repo
+   pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json --config src-tauri/tauri.updater.conf.json
+   Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+   ```
+   Output in `apps/desktop/src-tauri/target/release/bundle/nsis/`: `AgentOS_<v>_x64-setup.exe` and
+   `AgentOS_<v>_x64-setup.exe.sig`.
+3. Write `latest.json` (the `signature` is the whole text of the `.sig` file; `version` must equal the built version,
+   the app refuses a mismatch because `requireSignedVersion` is on):
+   ```json
+   {
+     "version": "0.2.0",
+     "notes": "What changed, in one or two lines.",
+     "pub_date": "2026-12-20T10:00:00Z",
+     "platforms": {
+       "windows-x86_64": {
+         "signature": "<content of AgentOS_0.2.0_x64-setup.exe.sig>",
+         "url": "https://github.com/Harsh28-raj/agentos-core/releases/download/v0.2.0/AgentOS_0.2.0_x64-setup.exe"
+       }
+     }
+   }
+   ```
+4. Publish a normal (not draft, not pre-release) release `v0.2.0` with both files:
+   `gh release create v0.2.0 "<path>\AgentOS_0.2.0_x64-setup.exe" latest.json --title "v0.2.0" --notes "..."`.
+5. Check: on a machine with the previous signed version, Settings → Updates → Check for updates → Install and restart.
 
 ## Conventions
 - Look: dark-only identity (D-42). Tokens only; HUD accents (`hud-label`, `HudFrame`, 1 px cyan lines) sparingly; one animated hero per view; Motion for transitions (transform/opacity, 120–250 ms), `MotionConfig reducedMotion="user"`.

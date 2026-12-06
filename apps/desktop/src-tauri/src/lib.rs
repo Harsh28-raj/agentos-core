@@ -6,6 +6,7 @@ mod commands;
 mod shortcut;
 mod sidecar;
 mod tray;
+mod updater;
 
 use std::sync::Arc;
 
@@ -18,7 +19,14 @@ pub const BACKEND_STATUS_EVENT: &str = "backend://status";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let context = tauri::generate_context!();
+    // Only release builds merged with tauri.updater.conf.json and the owner's key can update (SPEC-P7.1).
+    let updates_enabled = updater::is_configured(context.config().plugins.0.get("updater"));
+    let mut builder = tauri::Builder::default();
+    if updates_enabled {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(
@@ -26,8 +34,9 @@ pub fn run() {
                 .arg("--hidden")
                 .build(),
         )
-        .setup(|app| {
+        .setup(move |app| {
             app.manage(shortcut::ShortcutRegistration::new());
+            app.manage(updater::Updates::new(updates_enabled));
             tray::install(app.handle())?;
             let registration = app.state::<shortcut::ShortcutRegistration>();
             if let Err(error) = shortcut::set_global_shortcut(
@@ -45,6 +54,9 @@ pub fn run() {
             let supervisor = Supervisor::new(sink);
             app.manage(supervisor.clone());
             tauri::async_runtime::spawn(async move { supervisor.start().await });
+            if updates_enabled {
+                updater::spawn_background_checks(app.handle().clone());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -53,7 +65,9 @@ pub fn run() {
             commands::restart_backend,
             commands::get_autostart,
             commands::set_autostart,
-            commands::set_global_shortcut
+            commands::set_global_shortcut,
+            commands::update_check,
+            commands::update_install
         ])
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
@@ -61,7 +75,7 @@ pub fn run() {
                 let _ = shortcut::hide_main_window(window.app_handle());
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building the desktop shell"); // startup invariant: nothing to recover to
 
     app.run(|app, event| {
