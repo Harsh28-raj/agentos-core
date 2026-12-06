@@ -17,6 +17,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
+| P3.3 → P3.5 → P3.4 → P7.2b → P7.1 (chain) | Chat B (Claude, extension registry + release) | `e:\agentos-wt\P3.3` (`step/P3.3`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 

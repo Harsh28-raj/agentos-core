@@ -52,9 +52,9 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 |---|---|---|---|---|---|---|
 | P3.1 | Permissions: declared, shown, enforced on core-mediated APIs; secrets only as declared | P2.6 | `backend/app/extensions/permissions.py` | | | ✅ e0012ed |
 | P3.2 | Signing: ed25519 publisher signature + sha256, public key shipped with the app | P2.6 | `backend/app/extensions/signing.py` | ∥ | | ✅ 4b92c45 |
-| P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | ⬜ |
-| P3.4 | Windows code sandbox (Job Objects, low privilege, no network, timeout) → re-enable coder agent on desktop | P1.9 | `backend/app/platform/windows.py`, `backend/app/ai/tools/code_interpreter.py` | ∥ | | ⬜ |
-| P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | ⬜ |
+| P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | 🔵 |
+| P3.4 | Windows code sandbox (Job Objects, low privilege, no network, timeout) → re-enable coder agent on desktop | P1.9 | `backend/app/platform/windows.py`, `backend/app/ai/tools/code_interpreter.py` | ∥ | | 🔵 |
+| P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | 🔵 |
 
 ## Phase 4: Search
 
@@ -95,8 +95,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ⬜ |
+| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | 🔵 |
 | P7.2 | `wipe` (data + shell WebView data + keychain entries) | P1.9 | `backend/app/wipe.py`, `backend/app/cli.py` | ∥ | | ✅ 4ca2e8a |
-| P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | ⬜ |
+| P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | 🔵 |
 | P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ✅ 4ca2e8a |
 | P7.4 | Rename (D-31) + docs + launch kit + README eval numbers + demo | all | repo-wide | | | ⬜ |
