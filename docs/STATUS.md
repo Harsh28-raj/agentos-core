@@ -16,6 +16,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
+| P1.2b (web `frontend/` onto api-client + chat-ui + shared/ui, Vercel check) | Claude parallel session | `e:\agentos-wt\P1.2b` (`step/P1.2b`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
