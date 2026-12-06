@@ -67,14 +67,14 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ✅ 7d43e50 |
 | P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/search/nlq.py` | | | ⬜ |
 | P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ✅ 33d1485 |
-| P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ✅ HASH |
+| P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ✅ 4ca2e8a |
 
 ## Phase 5: Mail suite
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P5.1 | Google tokens → keychain in desktop mode (server mode unchanged) | P2.3 | `backend/app/ai/tools/google_auth.py` | | ✔ | ✅ HASH |
-| P5.1b | Desktop Google sign-in: installed-app OAuth (PKCE, loopback callback), Settings → Google Connect / Disconnect | P5.1 | `backend/app/core/google_desktop_auth.py`, `backend/app/routers/google_desktop.py`, `apps/desktop/src/features/settings/GoogleSection.tsx` | | | ✅ HASH |
+| P5.1 | Google tokens → keychain in desktop mode (server mode unchanged) | P2.3 | `backend/app/ai/tools/google_auth.py` | | ✔ | ✅ 4ca2e8a |
+| P5.1b | Desktop Google sign-in: installed-app OAuth (PKCE, loopback callback), Settings → Google Connect / Disconnect | P5.1 | `backend/app/core/google_desktop_auth.py`, `backend/app/routers/google_desktop.py`, `apps/desktop/src/features/settings/GoogleSection.tsx` | | | ✅ 4ca2e8a |
 | P5.2 | Mail extension: OTP card (non-LLM endpoint, auto-hide), past-day summary, classification | P5.1b | `extensions/mail/`, `apps/desktop/src/features/mail/` | ∥ with P5.4 | | ⬜ |
 | P5.3 | Watches: table, create via chat / suggested, `history.list` polling job, classify, notify, 7-day follow-up draft via HITL | P5.2 | `extensions/watches/` | | ✔ | ⬜ |
 | P5.4 | Calendar extension: today / tomorrow, free slots | P5.1b | `extensions/calendar/` | ∥ with P5.2 | | ⬜ |
@@ -85,8 +85,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 |---|---|---|---|---|---|---|
 | P6.1 | Radial menu at the cursor (hotkey), slices registered by extensions | P2.6 | `apps/desktop/src/features/radial/`, `src-tauri/src/overlay.rs` | ∥ | | ⬜ |
 | P6.2 | Overlay window + minimized orb | P6.1 | `apps/desktop/src/features/overlay/` | | | ⬜ |
-| P6.3 | Command palette + fast commands without AI (open app, math); in-app Ctrl+K first, P6.1 adds the global hotkey | P1.4 | `apps/desktop/src/features/palette/`, `backend/app/fast/` | ∥ | | ✅ HASH |
-| P6.4 | App Usage: foreground-window collector (5 s, title hashed) + extension + panel | P1.8, P2.3 | `backend/app/collectors/app_usage.py`, `extensions/app-usage/` | ∥ | | ✅ HASH |
+| P6.3 | Command palette + fast commands without AI (open app, math); in-app Ctrl+K first, P6.1 adds the global hotkey | P1.4 | `apps/desktop/src/features/palette/`, `backend/app/fast/` | ∥ | | ✅ 4ca2e8a |
+| P6.4 | App Usage: foreground-window collector (5 s, title hashed) + extension + panel | P1.8, P2.3 | `backend/app/collectors/app_usage.py`, `extensions/app-usage/` | ∥ | | ✅ 4ca2e8a |
 | P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `extensions/morning-brief/` | | | ⬜ |
 
 ## Phase 7: Release v1.0
@@ -94,7 +94,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
 | P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ⬜ |
-| P7.2 | `wipe` (data + shell WebView data + keychain entries) | P1.9 | `backend/app/wipe.py`, `backend/app/cli.py` | ∥ | | ✅ HASH |
+| P7.2 | `wipe` (data + shell WebView data + keychain entries) | P1.9 | `backend/app/wipe.py`, `backend/app/cli.py` | ∥ | | ✅ 4ca2e8a |
 | P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | ⬜ |
-| P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ✅ HASH |
+| P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ✅ 4ca2e8a |
 | P7.4 | Rename (D-31) + docs + launch kit + README eval numbers + demo | all | repo-wide | | | ⬜ |
