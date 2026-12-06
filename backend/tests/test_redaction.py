@@ -100,3 +100,27 @@ def test_ordinary_email_is_unchanged(monkeypatch):
     _gmail(monkeypatch, subject="Q4 report due Friday", body=body, snippet="")
     out = read_email_content.invoke({"message_id": "m1"}, config=CFG)
     assert body in out and REDACTED not in out
+
+
+# --- find_codes (SPEC-P5.2a): the OTP card uses the same definition of "a code" ---------------------------------------
+
+@pytest.mark.parametrize("text,code", [
+    ("Your OTP is 482913. It expires in 10 minutes.", "482913"),
+    ("Your code: 123 456", "123 456"),
+    ("G-482913 is your Google verification code.", "482913"),
+    ("Your login code is 991827", "991827"),
+])
+def test_find_codes_returns_what_redaction_hides(text, code):
+    from app.ai.redaction import find_codes
+    assert find_codes(text) == [code]
+
+
+@pytest.mark.parametrize("text", ["Order 12345 shipped to your address.", "Call 9876543210 for your code", ""])
+def test_find_codes_ignores_non_codes(text):
+    from app.ai.redaction import find_codes
+    assert find_codes(text) == []
+
+
+def test_find_codes_uses_the_subject_as_context():
+    from app.ai.redaction import find_codes
+    assert find_codes("Hi,\n\n482913", context="Your login code") == ["482913"]

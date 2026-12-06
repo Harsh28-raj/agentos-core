@@ -11,9 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.core.calendar_agenda import CalendarAgenda, Day
 from app.core.deps import ExtensionCaller, get_extension_caller
+from app.core.mail_digest import MailDigest
 from app.extensions.manifest import Permission
 from app.extensions.permissions import PermissionDenied, require
-from app.routers import calendar
+from app.routers import calendar, mail
 from app.routers.settings import desktop_only
 
 router = APIRouter(prefix="/api/v1/ext-host", tags=["Extension host"], include_in_schema=False,
@@ -34,3 +35,10 @@ async def calendar_agenda(day: Day = Query("today"),
     _allow(caller, Permission.CALENDAR)
     return await calendar.agenda_for(service, caller.user.id, day)
 
+
+@router.get("/gmail/digest")
+async def gmail_digest(hours: int = Query(24, ge=1, le=72), caller: ExtensionCaller = Depends(get_extension_caller),
+                       service: MailDigest = Depends(mail.get_mail)) -> dict[str, Any]:
+    """The redacted digest only: login codes are never offered to extensions (SPEC-P5.2a)."""
+    _allow(caller, Permission.GMAIL)
+    return await mail.digest_for(service, caller.user.id, hours)

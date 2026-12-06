@@ -353,6 +353,36 @@ export type CalendarAgenda =
   | { connected: true; day: 'today' | 'tomorrow'; date: string; timezone: string; events: AgendaEvent[]; free: FreeSlot[] }
   | { connected: false; day: 'today' | 'tomorrow'; events: []; free: [] }
 
+export type MailClass = 'important' | 'fyi' | 'promo' | 'spam'
+
+/** One message of the digest (SPEC-P5.2a); subject and snippet have login codes redacted. */
+export interface MailItem {
+  id: string
+  sender: string
+  subject: string
+  snippet: string
+  received: string
+  class: Exclude<MailClass, 'spam'>
+}
+
+/** `GET /mail/digest`: the last `hours` of mail by class. */
+export interface MailDigest {
+  connected: boolean
+  hours: number
+  total: number
+  counts: Partial<Record<MailClass, number>>
+  messages: MailItem[]
+}
+
+/** A login code for the OTP card (desktop UI only, never sent to the model). */
+export interface MailCode {
+  message_id: string
+  sender: string
+  code: string
+  received: string
+  expires_at: string
+}
+
 /** Google connection state (`/integrations/google/status`). */
 export interface GoogleStatus {
   configured: boolean

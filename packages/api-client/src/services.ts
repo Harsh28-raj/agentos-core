@@ -16,6 +16,8 @@ import type {
   HistoryResponse,
   KeyResult,
   LoginResponse,
+  MailCode,
+  MailDigest,
   LogEntry,
   Metrics,
   Provider,
@@ -123,6 +125,14 @@ export function createSearchService(http: Http) {
 export function createCalendarService(http: Http) {
   return {
     agenda: (day: 'today' | 'tomorrow' = 'today') => http.get<CalendarAgenda>(`/calendar/agenda?day=${day}`),
+  }
+}
+
+/** Mail (SPEC-P5.2a): the redacted past-day digest and, on desktop, the OTP card's codes. */
+export function createMailService(http: Http) {
+  return {
+    digest: (hours = 24) => http.get<MailDigest>(`/mail/digest?hours=${hours}`),
+    codes: () => http.get<{ connected: boolean; codes: MailCode[] }>('/mail/codes'),
   }
 }
 

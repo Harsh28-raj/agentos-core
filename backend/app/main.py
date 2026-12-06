@@ -21,6 +21,7 @@ from app.routers.google_desktop import router as google_desktop_router
 from app.routers.health import router as health_router
 from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
+from app.routers.mail import router as mail_router
 from app.routers.search import router as search_router
 from app.routers.settings import router as settings_router
 from app.routers.system import router as system_router
@@ -184,6 +185,7 @@ app.include_router(search_router)
 app.include_router(app_usage_router)
 app.include_router(calendar_router)
 app.include_router(ext_host_router)
+app.include_router(mail_router)
 app.include_router(fast_router)
 app.include_router(google_desktop_router)
 

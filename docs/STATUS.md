@@ -16,35 +16,26 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P5.2a (uncommitted in the main worktree, see Hand-off 0) | Claude main session (ended) | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
+| P5.2b → P5.3 → P6.5 (Mail suite, in order) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **37 of 54 steps done** (P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+State on 2026-12-06: **38 of 54 steps done** (P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: P5.2a Mail is half done and UNCOMMITTED in `e:\agentos-core`** (everything up to P5.4b is pushed;
-   CI: `gh run list --branch build/desktop-v1 --limit 3`). Spec: `docs/specs/SPEC-P5.2a-mail-digest-otp.md`.
-   - **Written (not yet run):** `app/ai/redaction.py` `find_codes()` (shares `redact_codes`' matching via
-     `_near_keyword`), `app/core/mail_digest.py` (`parse_message`, `classify` from Gmail labels, `MailDigest.digest`
-     redacted / `.codes` for the OTP card, `gmail_fetch`), `app/routers/mail.py` (`/mail/digest`, desktop-only
-     `/mail/codes` with no-store), host API `GET /ext-host/gmail/digest` (permission `gmail`) in `routers/ext_host.py`,
-     `main.py` wiring, `extensions/mail` (`mail_digest(hours)` over `app/extensions/host_client.py`), api-client
-     `mail.digest()` / `mail.codes()` + types + test. Tests: `tests/test_mail_digest.py`, new cases at the end of
-     `tests/test_redaction.py`, `mail_ext` added to the config-import guard in `tests/test_health.py`.
-   - **Left:** run `pytest tests/test_mail_digest.py tests/test_redaction.py tests/test_extension_host_api.py
-     "tests/test_health.py::test_core_runtime_servers_never_load_the_app_config"` and fix; `ruff check .`; desktop
-     `features/mail/` Mail panel (OTP card on top: poll `mail.codes()` every 15 s while open, Copy button, hide each
-     code at `expires_at`; then counts + Important / FYI / Promo lists; "connect Google" when not connected) + test,
-     register in `app/panels.ts`; `pnpm --filter desktop check` + `api-client check`; docs: API.md (`/mail/*`,
-     `/ext-host/gmail/digest`), BACKEND.md (`mail_digest.py`, `mail.py`, `find_codes`), EXTENSIONS.md (`mail` built-in
-     row + host endpoint), SECURITY.md (OTP card line), DESKTOP.md (`features/mail/`); spec results; STEPS P5.2a ✅ +
-     STATUS Done-log; commit `P5.2a: ...`. Then **P5.2b** (LLM Important vs FYI + summary).
+0. **START HERE: Mail suite in the main worktree `e:\agentos-core`**, in order P5.2b → P5.3 → P6.5 (one commit each,
+   push once per 2-3 steps). **P5.2a is done** (commit `P5.2a: …`, hash recorded in the next commit): `find_codes`,
+   `core/mail_digest.py`, `/mail/digest`, desktop-only `/mail/codes`, `/ext-host/gmail/digest`, `mail` built-in,
+   desktop Mail panel with the OTP card. A parallel chat (Chat B) works on P3.3 / P3.5 / P3.4 / P7.2b / P7.1 in its
+   own worktree: don't touch `app/extensions/registry*`, sandbox code in `app/platform/windows.py`,
+   `apps/desktop/src/features/extensions/`, `apps/desktop/src-tauri/`.
+   - **P5.2b next:** LLM Important vs FYI for mail with no Gmail category, written past-day summary, accuracy number
+     for the README; OTPs never reach the LLM (`redact_codes` before any prompt). Spec first.
    - Tests: run only the changed / related files (owner rule), never the full suite. Never commit
-     `backend/evals/results/after.json` / `after.md`.
+     `backend/evals/results/after.json` / `after.md`. A complete Python 3.11 env: `..\agentos-wt\P2.3\backend\.venv`.
    - **Done today and pushed:** P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b (4ca2e8a), P1.2b (21f150a, parallel
      session), P5.4a Calendar panel + `/calendar/agenda` (4c8e707), P5.4b extension host API D-48 + `calendar` built-in
      (cc3345f).
@@ -115,6 +106,7 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-06 | P5.2a | (next commit) | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
 | 2026-12-06 | P5.4b | cc3345f | Extension → core host API (D-48): `extensions/host_api.py` (per-start tokens, only for mediated permissions, revoked on stop/crash), `host_client.py`, `deps.get_extension_caller`, `routers/ext_host.py` (`/ext-host/calendar/agenda` after `require`), `config.PORT` set by `serve`, `calendar` built-in |
 | 2026-12-06 | P5.4a | 4c8e707 | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
 | 2026-12-06 | P1.2b | 21f150a | Web `frontend/` on the pnpm workspace: `src/lib/api.ts` (one `createApiClient`, 401 → `agentos:logout` except sign-in), ChatPanel = chat-ui `useChatSession` + components (web-only suggestions / quota banner), `shared` brand/tokens/ui + Tailwind `@source`, strict + TS 7 typecheck + vitest (8 tests), `package-lock.json` gone, CI on pnpm, `vercel.json` pinned install, Docker from repo root; Vercel install + build rehearsed in a clean clone |

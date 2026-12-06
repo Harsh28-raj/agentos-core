@@ -1,0 +1,68 @@
+import type { MailDigest, MailItem } from 'api-client'
+
+import { Section } from '../../components/Section'
+import { ui } from '../../components/ui'
+import { OtpCard } from './OtpCard'
+import { useMailDigest } from './queries'
+
+const GROUPS = [
+  { id: 'important', title: 'Important', empty: 'Nothing important.' },
+  { id: 'fyi', title: 'FYI', empty: 'Nothing else.' },
+  { id: 'promo', title: 'Promotions', empty: 'No promotions.' },
+] as const
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+/** The past day's mail by class, with the OTP card on top (SPEC-P5.2a). Read-only. */
+export function MailPanel() {
+  const { data, error, isPending } = useMailDigest()
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+      <h1 className="font-display text-2xl font-semibold">Mail</h1>
+      <OtpCard />
+      {isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
+      {error && <p className={ui.error}>{error.message}</p>}
+      {data && <DigestView digest={data} />}
+    </div>
+  )
+}
+
+function DigestView({ digest }: { digest: MailDigest }) {
+  if (!digest.connected) return <p className={ui.hint}>Google is not connected. Connect it in Settings → Google.</p>
+  const spam = digest.counts.spam ?? 0
+  return (
+    <>
+      <p className="text-sm text-fg-muted">
+        {`${digest.total} messages in the last ${digest.hours} hours`}
+        {spam > 0 && ` (${spam} spam, not shown)`}
+      </p>
+      {GROUPS.map((group) => {
+        const items = digest.messages.filter((m) => m.class === group.id)
+        return (
+          <Section key={group.id} title={`${group.title} (${digest.counts[group.id] ?? 0})`}>
+            {items.length === 0 ? (
+              <p className={ui.hint}>{group.empty}</p>
+            ) : (
+              <ul className="flex flex-col gap-2" aria-label={group.title}>
+                {items.map((item) => <MailRow key={item.id} item={item} />)}
+              </ul>
+            )}
+          </Section>
+        )
+      })}
+    </>
+  )
+}
+
+function MailRow({ item }: { item: MailItem }) {
+  return (
+    <li className="flex gap-3 text-sm">
+      <span className="w-14 shrink-0 tabular-nums text-fg-muted">{time(item.received)}</span>
+      <span className="selectable flex min-w-0 flex-col">
+        <span className="truncate font-medium text-fg">{item.subject}</span>
+        <span className="truncate text-xs text-fg-muted">{item.sender}</span>
+        {item.snippet && <span className="line-clamp-2 text-xs text-fg-subtle">{item.snippet}</span>}
+      </span>
+    </li>
+  )
+}

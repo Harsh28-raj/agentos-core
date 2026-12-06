@@ -127,10 +127,23 @@ free slots of at least 30 min between 09:00 and 18:00, from now for today; all-d
 Not connected (or the token can't be refreshed): `{connected: false, day, events: [], free: []}`. A Google error:
 502 with a fixed message (details only in the log). `day` other than today/tomorrow: 422.
 
+## Mail — `GET /mail/digest?hours=1..72`, `GET /mail/codes`
+Auth required (SPEC-P5.2a). Read-only, the signed-in user's Gmail (metadata: From, Subject, snippet, labels).
+- `GET /mail/digest?hours=24` (both modes) → `{connected: true, hours, total, counts: {important, fyi, promo, spam},
+  messages: [{id, sender, subject, snippet, received, class}]}`: newest first, at most 50, spam only counted. Class
+  from Gmail labels (`SPAM` → spam, `CATEGORY_PROMOTIONS` → promo, `IMPORTANT`/`STARRED` → important, else fyi).
+  Login codes in subject and snippet are `[REDACTED_CODE]`. Not connected → `{connected: false, …, messages: []}`;
+  Google error → 502 with a fixed message; `hours` outside 1..72 → 422.
+- `GET /mail/codes` (**desktop only**, 404 in server mode) → `{connected, codes: [{message_id, sender, code,
+  received, expires_at}]}`: codes from mail of the last 15 min with a code keyword, newest first, at most 3,
+  `expires_at` = received + 10 min. `Cache-Control: no-store`; for the OTP card only, never an agent tool.
+
 ## Extension host API (desktop only, extensions only) — `/ext-host/*`
 Not for the app: callers are running extensions with the `X-Extension-Token` the core issued them (D-48,
 SPEC-P5.4b); unknown token 401, undeclared permission 403, server mode 404. Acts for the local user.
 - `GET /ext-host/calendar/agenda?day=today|tomorrow` (permission `calendar`) → same JSON as `/calendar/agenda`.
+- `GET /ext-host/gmail/digest?hours=1..72` (permission `gmail`) → same JSON as `/mail/digest` (codes redacted). There
+  is no codes endpoint for extensions.
 
 ## App usage (desktop mode only) — `GET /app-usage/summary?period=day|week`
 Auth required; 404 in server mode (SPEC-P6.4). Returns `{available: true, period, timezone, period_start, period_end,

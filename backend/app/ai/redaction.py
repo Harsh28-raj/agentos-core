@@ -29,21 +29,32 @@ def has_code_keyword(text: str) -> bool:
     return bool(text) and bool(_KEYWORD.search(text))
 
 
+def _near_keyword(text: str, context: str):
+    """A predicate for code spans near a keyword in `text` (or anywhere, if `context` has one), or None."""
+    keywords = [m.span() for m in _KEYWORD.finditer(text)]
+    if has_code_keyword(context):
+        keywords.append((0, 0))
+    if not keywords:
+        return None
+    return lambda start, end: any(k_end >= start - KEYWORD_WINDOW and k_start <= end + KEYWORD_WINDOW
+                                  for k_start, k_end in keywords)
+
+
+def find_codes(text: str, context: str = "") -> list[str]:
+    """The codes `redact_codes` would hide, in order (SPEC-P5.2a: the OTP card; never for LLM-bound text)."""
+    near = _near_keyword(text, context) if text else None
+    if near is None:
+        return []
+    return [m.group(0) for m in _CODE.finditer(text) if near(*m.span())]
+
+
 def redact_codes(text: str, context: str = "") -> str:
     """Returns `text` with every OTP-like code near a keyword replaced by [REDACTED_CODE].
 
     `context` is related text (e.g. the subject when redacting a body): a keyword there counts as if it
     stood at the start of `text`, so "Subject: Your login code" + body "Hi,\\n\\n482913" is still caught.
     """
-    if not text:
+    near = _near_keyword(text, context) if text else None
+    if near is None:
         return text
-    keywords = [m.span() for m in _KEYWORD.finditer(text)]
-    if has_code_keyword(context):
-        keywords.append((0, 0))
-    if not keywords:
-        return text
-
-    def near_keyword(start: int, end: int) -> bool:
-        return any(k_end >= start - KEYWORD_WINDOW and k_start <= end + KEYWORD_WINDOW for k_start, k_end in keywords)
-
-    return _CODE.sub(lambda m: REDACTED if near_keyword(*m.span()) else m.group(0), text)
+    return _CODE.sub(lambda m: REDACTED if near(*m.span()) else m.group(0), text)

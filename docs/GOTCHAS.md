@@ -212,6 +212,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   of every new pin against 3.11.
 - **A shell heredoc with an unmatched apostrophe ("system's", "can't") fails to parse in the Bash tool**, even
   with a quoted `<<'EOF'`, and nothing is written. Write such files with the Write tool.
+- **Python `open(p, "w")` on Windows writes CRLF** (text mode translates `\n`): a quick doc-editing script turned
+  LF files into CRLF (git warns "CRLF will be replaced by LF"). Pass `newline=""` when rewriting repo files.
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
 - **Extension children run with `PYTHONNOUSERSITE=1`.** Packages that pip put in the *user* site-packages (the

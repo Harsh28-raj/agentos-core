@@ -9,6 +9,7 @@ import {
   createFastService,
   createSearchService,
   createIntegrationsService,
+  createMailService,
   createSettingsService,
   createSystemService,
 } from './services'
@@ -32,6 +33,7 @@ export function createApiClient(config: ClientConfig) {
     search: createSearchService(http),
     fast: createFastService(http),
     calendar: createCalendarService(http),
+    mail: createMailService(http),
   }
 }
 
