@@ -393,3 +393,15 @@ extensions use the model (MCP sampling or a core endpoint); none can today. (3) 
 trusted to ask for approval itself. The core reviewed and ships the built-ins; it cannot verify a user extension's claim.
 Extensions cannot reach the AI key or the model yet, so there is no model cost to attribute. On a multi-user server,
 one user's local tools must never run for another.
+
+## D-46 Built-ins run on the core runtime (2026-12-06)
+**Decision:** a built-in extension may declare `"server": {"type": "python", "runtime": "core", ...}`. It then runs
+with the core's own interpreter and packages (`python -m <module>` in a checkout, `agentosd ext-run <module>` when
+frozen), with no `uv` environment and no `requirements.txt`. It stays a separate supervised MCP process behind the
+gateway. Only folders in the built-in root may use it (user extensions → a discovery problem). Such built-ins get
+one non-secret JSON context (`<ENV_PREFIX>_EXTENSION_CONTEXT`: local DB URL, local user id, timezone, labels,
+budgets) and never load `config.toml`, `.env` or the keychain. The installer therefore does not bundle `uv`; user
+extensions get it with the registry (P3.3). The core stays the one writer of its database: built-ins read, and the
+core refreshes (e.g. the `usage-refresh` job every 10 min).
+**Why:** built-ins ship and version with the core; a second environment per built-in would add a first-run download
+of Python + packages (network, minutes, ~100 MB each) for code the bundle already contains. SPEC-P2.4.

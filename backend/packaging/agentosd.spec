@@ -23,8 +23,19 @@ def source_files(folder: str, suffixes: tuple[str, ...]) -> list[tuple[str, str]
             if path.is_file() and path.suffix in suffixes and "__pycache__" not in path.parts]
 
 
+def builtin_extensions() -> list[tuple[str, str]]:
+    """The built-in extensions as plain files under `<bundle>/extensions/` (host.default_builtin_dir when frozen).
+    Core-runtime built-ins (D-46) run from this source through `agentosd ext-run`."""
+    root = BACKEND.parent / "extensions"
+    return [(str(path), str(Path("extensions") / path.parent.relative_to(root)))
+            for path in sorted(root.rglob("*"))
+            if path.is_file() and path.suffix in (".py", ".json", ".txt", ".js")
+            and "__pycache__" not in path.parts and ".venv" not in path.parts]
+
+
 # Alembic loads env.py and versions/*.py by file path (app/db/migrate.py), so they ship as source next to the code.
 DATAS = [
+    *builtin_extensions(),
     *source_files("app/db/migrations", (".py", ".mako")),
     (str(BACKEND / "app" / "usage" / "pricing.json"), "app/usage"),
     *copy_metadata(brand.NAME),  # `agentos --version` reads the installed distribution
@@ -35,6 +46,7 @@ DATAS = [
 HIDDEN_IMPORTS = [
     *collect_submodules("app"),
     *collect_submodules("alembic.ddl"),
+    *collect_submodules("mcp.server"),  # built-in extension servers import the MCP server SDK (D-46)
     "alembic.runtime.migration",
     "aiosqlite",
     "sqlalchemy.dialects.sqlite.aiosqlite",

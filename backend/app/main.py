@@ -28,7 +28,7 @@ logger = logging.getLogger(brand.NAME)
 async def lifespan(app: FastAPI):
     await init_db()
     try:
-        jobs = background_jobs() if config.SCHEDULER_ENABLED else nullcontext()
+        jobs = background_jobs(extra_jobs=_app_jobs()) if config.SCHEDULER_ENABLED else nullcontext()
         async with open_checkpointer() as (saver, kind), jobs as background, _extensions() as extensions:
             app.state.checkpointer_kind = kind
             app.state.background = background  # scheduler + collectors, or None when disabled
@@ -39,13 +39,22 @@ async def lifespan(app: FastAPI):
         await optimize_async(engine)  # refresh SQLite planner statistics; no-op on Postgres
 
 
+def _app_jobs():
+    """Scheduler jobs owned by the app (not the collectors package). Desktop only: one local user."""
+    if not config.DESKTOP:
+        return ()
+    from app.core.usage_jobs import usage_refresh_job
+    return (usage_refresh_job(),)
+
+
 def _extensions():
     """Extensions start in the background and stop on shutdown (SPEC-P2.3). Desktop mode only."""
     if not config.EXTENSIONS_ENABLED:
         return nullcontext()
+    from app.core.extension_context import build_context
     from app.extensions import default_roots
     from app.extensions.host import default_builtin_dir, open_extension_host
-    return open_extension_host(default_roots(default_builtin_dir()))
+    return open_extension_host(default_roots(default_builtin_dir()), core_context=build_context)
 
 
 def _build_graph(saver, extensions=None):

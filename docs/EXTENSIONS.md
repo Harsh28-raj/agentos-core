@@ -49,7 +49,7 @@ Unknown fields are rejected everywhere (`extra="forbid"`).
 | `core.min` / `core.max` | min yes | Plain `X.Y.Z`, both **inclusive**, `min ≤ max`; no `max` = no upper bound. Only the release part of the core version is compared, so a `0.1.0.dev0` core accepts `min: 0.1.0` |
 | `permissions` | no | Unique values from `files.read`, `files.write`, `gmail`, `calendar`, `network`, `shell`, `notifications` |
 | `secrets` | no | `[{name, description}]`, names `UPPER_SNAKE` (2-64). **Names only:** a `value`, `default` or `secret` key is rejected. Values live in the OS keychain |
-| `server` | yes | `{"type": "python", "module", "root" = "server", "requirements" = "server/requirements.txt"}` runs `python -m <module>` with `<root>` on the path; `<root>/<module path>.py` or `<root>/<module path>/__main__.py` must exist. Or `{"type": "executable", "path"}` |
+| `server` | yes | `{"type": "python", "module", "root" = "server", "requirements" = "server/requirements.txt", "runtime" = "isolated"}` runs `python -m <module>` with `<root>` on the path; `<root>/<module path>.py` or `<root>/<module path>/__main__.py` must exist. `"runtime": "core"` (built-ins only, no requirements file, see below). Or `{"type": "executable", "path"}` |
 | `ui` | no | `{"module": "*.js" or "*.mjs", "slot": "panel" or "radial"}` |
 | `read_only_tools` | no | Unique MCP tool names (`[A-Za-z0-9_.-]{1,64}`). **A hint only:** the core still pauses for approval unless it can verify a tool is read-only |
 
@@ -110,7 +110,14 @@ await supervisor.stop_all()             # shutdown
   `stop()` closes stdin, waits 2 s, then kills the whole process tree (Job Object on Windows).
 - **Timeouts:** start (spawn + handshake + tool list) 20 s; tool calls 60 s by default (`ToolTimeout`, the server
   keeps running).
-- **Built-in folder:** `<repo>/extensions/` in a checkout, `<bundle>/extensions/` when frozen (wired in P1.9/P2.4).
+- **Built-in folder:** `<repo>/extensions/` in a checkout, `<bundle>/_internal/extensions/` when frozen
+  (`default_builtin_dir()`; `agentosd.spec` ships the folder as data).
+- **Core-runtime built-ins (D-46, [SPEC-P2.4](specs/SPEC-P2.4-ai-usage-extension.md)):** `"runtime": "core"` runs a
+  built-in on the core's own interpreter and packages: `<core python> -m <module>` with
+  `PYTHONPATH=<server root>;<backend>` in a checkout, `agentosd ext-run <module>` when frozen. No `uv`, no
+  requirements file. Refused outside the built-in root. The child gets `<ENV_PREFIX>_EXTENSION_CONTEXT` (JSON:
+  `database_url`, `user_id`, `timezone`, `display_name`, `source_labels`, `usage_budgets`, `claude_code`), built by
+  `app/core/extension_context.py`; it never loads config, `.env` or the keychain. Isolated extensions never get it.
 - The supervisor makes **no approval, redaction or cost decisions**: every call comes through the gateway (below).
 
 ## Gateway and host (P2.3, [spec](specs/SPEC-P2.3-extension-gateway.md))
@@ -130,10 +137,17 @@ Every extension tool call goes through **`Gateway.call(extension_id, tool, argum
    time spent. Never arguments or results.
 
 **Host** (`host.py`): `open_extension_host(default_roots(default_builtin_dir()))` runs in the app lifespan when
-`EXTENSIONS_ENABLED` (desktop mode only): discovery, `start_all` in the background (the app never waits on `uv`),
-`stop_all` on shutdown. The agent graph then gets an **`extensions_agent`** worker with two tools:
+`EXTENSIONS_ENABLED` (desktop mode only): discovery at startup, `start_all` **on first use** (`ensure_started()`, called by
+the agent's extension tools; P2.6's page will call it too), `stop_all` on shutdown. Lazy because every extension is a
+process of its own (the AI Usage built-in costs ~84 MB): an idle app stays within the 200 MB budget (SPEC-P2.4). The agent graph then gets an **`extensions_agent`** worker with two tools:
 `list_extension_tools` (what is running now) and `call_extension_tool` (through the gateway). Its output reaches the
 model marked as data, truncated to 8,000 characters.
+
+## Built-in extensions
+
+| Id | Runtime | Tools | Notes |
+|---|---|---|---|
+| `ai-usage` | core | `usage_summary(period, by)`, `usage_waste(period)` (read-only) | Same JSON as `GET /api/v1/usage/summary` and `/waste`; reads the `ai_usage` table the core refreshes every 10 min (`usage-refresh` job). Desktop panel: `apps/desktop/src/features/usage/` |
 
 ## Coming next
 

@@ -19,14 +19,15 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **20 of 50 steps done** (P1.9 finished). Everything is pushed; every worktree is clean. Check
-CI for the P1.9 commit. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
+State on 2026-12-06: **21 of 50 steps done** (P1.9, P2.4 finished). Everything is pushed; every worktree is clean. Check
+CI for the latest commits. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
 
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
+   **P2.4 is done**: `extensions/ai-usage` is the first built-in; built-ins run on the core runtime (D-46: no `uv` in
+   the installer), extensions start on first use (idle RAM 179 MB), desktop AI Usage panel.
 2. **Next steps, in order** (each in its own worktree, claim first):
-   - **P2.4** AI Usage extension and **P2.5** Health extension (parallel): first built-ins in `extensions/`; they also
-     decide how the installer bundles `extensions/` and `uv` (the P2.3 host loads `default_builtin_dir()`).
+   - **P2.5** Health extension: copy the `extensions/ai-usage` pattern (core runtime, context, read-only tools, panel).
    - **P4.3** embeddings + hybrid ranking: stores P4.2's chunks (`ContentExtractor`) and wires content search into
      the app.
    - **P1.2b** web `frontend/` onto `api-client` + `chat-ui` + `shared/ui` (Vercel preview check).
@@ -36,7 +37,7 @@ CI for the P1.9 commit. Codex and Claude both work on this repo: one agent per s
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
 4. **Not wired yet (by design):** content extraction (P4.3 wires it), extension secrets from the keychain (P3.1),
-   bundling built-in extensions + `uv` in the installer (P2.4/P1.9).
+   `uv` for user extensions (P3.3; built-ins don't need it, D-46).
 5. **Owner decided not to reuse Open Vetta** (Apache-2.0, Electron/TS): at most a design reference for P3.1/P3.3.
 
 ## Ready to start now (deps met)
@@ -65,6 +66,7 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-06 | P2.4 | HASH | AI Usage = first built-in extension: `runtime: core` built-ins (D-46: core interpreter, `agentosd ext-run` when frozen, non-secret JSON context, no `uv`), MCP tools `usage_summary`/`usage_waste` (read-only, same JSON as the API), `usage-refresh` job (10 min), extensions start on first use (tree idle RAM 281 → 179 MB), bundle ships `extensions/`, desktop AI Usage panel; full suite 675 passed on 3.11 |
 | 2026-12-06 | P1.9 | 53be0c3 + ef23ef6 | NSIS installer 65.53 MiB with the one-dir sidecar; installed app: `/health` 200 (39.6 s first start, loaded machine), close-to-tray, tray menu; tray → Quit deadlock fixed (tray label update queued on the main thread), then Quit stops both processes in < 3 s; silent uninstall keeps `~\.agentos`; no installer CI job (owner) |
 | 2026-12-05 | P2.3 | f0fa905 | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |
 | 2026-12-05 | P4.2 | 21b4962 | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |

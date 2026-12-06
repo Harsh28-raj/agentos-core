@@ -5,8 +5,10 @@
     agentos token                          # desktop mode: print the local API token
     agentos keys set|delete <provider>     # store an LLM/API key in the OS keychain (prompted, never echoed)
     agentos keys list                      # which keys are stored (never their values)
+    agentos usage [--period] [--by] [--waste] [--json]
+    agentos ext-run <module>               # internal: a core-runtime built-in extension's server (D-46)
 
-Later releases add `agentos usage` (v0.2), `agentos init` and `agentos wipe` (v1.0) here.
+Later releases add `agentos init` and `agentos wipe` (v1.0) here.
 """
 import argparse
 import os
@@ -102,31 +104,6 @@ def _keys(args: argparse.Namespace) -> int:
     return 0
 
 
-def _local_user_id(session) -> str:
-    """The desktop-mode local user (created the same way as on the first API request)."""
-    import secrets
-
-    from sqlalchemy import select
-    from sqlalchemy.exc import IntegrityError
-
-    from app.core.desktop import LOCAL_USER_EMAIL
-    from app.core.security import get_password_hash
-    from app.db.models import User
-
-    def find():
-        return session.execute(select(User).where(User.email == LOCAL_USER_EMAIL)).scalars().first()
-
-    user = find()
-    if user is None:
-        session.add(User(email=LOCAL_USER_EMAIL, hashed_password=get_password_hash(secrets.token_urlsafe(32))))
-        try:
-            session.commit()
-        except IntegrityError:  # the server created it at the same moment
-            session.rollback()
-        user = find()
-    return str(user.id)
-
-
 def _usage(args: argparse.Namespace) -> int:
     """Reads the local desktop database directly, so it works without the server or UI running."""
     import json
@@ -137,12 +114,13 @@ def _usage(args: argparse.Namespace) -> int:
               "On a server, use GET /api/v1/usage/summary.", file=sys.stderr)
         return 2
     from app.core import usage_sources
+    from app.core.local_user import local_user_id
     from app.db import postgres
     from app.db.migrate import migrate
     with postgres.sync_engine.begin() as conn:
         migrate(conn)
     with postgres.SyncSessionLocal() as session:
-        user_id = _local_user_id(session)
+        user_id = local_user_id(session)
         usage_sources.refresh(session, user_id)
         if args.waste:
             data = usage_sources.waste_summary(session, user_id, args.period)
@@ -150,6 +128,18 @@ def _usage(args: argparse.Namespace) -> int:
             return 0
         data = usage_sources.summary(session, user_id, args.period, args.by)
     print(json.dumps(data, indent=2) if args.json else usage_sources.format_text(data))
+    return 0
+
+
+def _ext_run(args: argparse.Namespace) -> int:
+    """Runs a core-runtime built-in's MCP server (D-46). The frozen sidecar has no `python -m`, so the supervisor
+    starts `agentosd ext-run <module>` and this puts the PYTHONPATH it set (the server root) on `sys.path` first."""
+    import runpy
+
+    for entry in reversed(os.environ.get("PYTHONPATH", "").split(os.pathsep)):
+        if entry and entry not in sys.path:
+            sys.path.insert(0, entry)
+    runpy.run_module(args.module, run_name="__main__", alter_sys=True)
     return 0
 
 
@@ -184,6 +174,10 @@ def build_parser() -> argparse.ArgumentParser:
     usage.add_argument("--waste", action="store_true", help="where you could save (waste insights) instead of totals")
     usage.add_argument("--json", action="store_true", help="machine-readable output")
     usage.set_defaults(func=_usage)
+
+    ext_run = sub.add_parser("ext-run", help="internal: run a built-in extension's MCP server")
+    ext_run.add_argument("module", help="the server module, e.g. ai_usage_ext")
+    ext_run.set_defaults(func=_ext_run)
     return parser
 
 

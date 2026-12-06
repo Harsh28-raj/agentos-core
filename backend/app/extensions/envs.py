@@ -110,9 +110,10 @@ class EnvManager:
         return self._venvs_root / ext.id if self._venvs_root else ext.folder / VENV_DIRNAME
 
     async def ensure(self, ext: LoadedExtension) -> Path | None:
-        """The python that runs `ext`, built or rebuilt only if `requirements.txt` changed; None for executables."""
+        """The python that runs `ext`, built or rebuilt only if `requirements.txt` changed; None for executables
+        and core-runtime built-ins."""
         server = ext.manifest.server
-        if not isinstance(server, PythonServer):
+        if not isinstance(server, PythonServer) or server.uses_core_runtime:  # core runtime: no env (D-46)
             return None
         venv = self.venv_dir(ext)
         async with self._locks.setdefault(venv, asyncio.Lock()):

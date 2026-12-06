@@ -42,7 +42,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P2.1 | Extension manifest schema (`manifest.json`, pydantic) + loader for `~/.<name>/extensions/<id>/` (pure backend code: needs no shell, so it starts early) | P0.1 | `backend/app/extensions/` (`__init__.py`, `manifest.py`, `loader.py`), `backend/tests/test_extension_manifest.py`, `docs/EXTENSIONS.md` | ∥ | | ✅ |
 | P2.2 | MCP runner: stdio MCP client, process supervisor (start/stop/restart, crash isolation), one `uv` env per extension | P2.1 | `backend/app/extensions/runner.py`, `supervisor.py`, `envs.py`, tests, `requirements.txt` (mcp) | ∥ | | ✅ |
 | P2.3 | Core gateway for extension tools: `interrupt()` with full preview before any non-read-only call, OTP redaction on all output, per-extension cost recording | P2.2 | `backend/app/extensions/gateway.py` | | | ✅ f0fa905 |
-| P2.4 | AI Usage → first extension (same package, MCP server entry, desktop panel) | P2.3 | `extensions/ai-usage/`, `apps/desktop/src/features/usage/` | ∥ with P2.5 | | ⬜ |
+| P2.4 | AI Usage → first extension (same package, MCP server entry, desktop panel) | P2.3 | `extensions/ai-usage/`, `apps/desktop/src/features/usage/` | ∥ with P2.5 | | ✅ HASH |
 | P2.5 | Health extension: rules over collector data (disk/RAM > 90 %, CPU hog, startup apps, battery < 80 %) + Windows platform impls + panel | P2.3, P1.8 | `extensions/health/`, `backend/app/platform/windows.py`, `apps/desktop/src/features/health/` | ∥ with P2.4 | | ⬜ |
 | P2.6 | Extensions page (list, enable/disable built-ins, status, logs) | P2.2 | `apps/desktop/src/features/extensions/`, `backend/app/routers/extensions.py` | ∥ | | ⬜ |
 

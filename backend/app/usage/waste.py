@@ -16,13 +16,14 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import pricing
 from .models import AIUsage
+from .report import period_bounds
 
 LEAN_CONTEXT = 100_000          # tokens of context per request considered reasonable for a working session
 BLOATED_MIN_REQUESTS = 20       # a session must be this long before its context counts as bloated
@@ -222,3 +223,14 @@ def detect(session: Session, user_id: str, start: datetime, end: datetime,
         "spent_usd": round(spent, 2),
         "share": round(total / spent, 3) if spent else 0.0,
     }
+
+
+def detect_period(session: Session, user_id: str, period: str = "week", *, now: datetime | None = None,
+                  timezone: str = "UTC", source_labels: Mapping[str, str] | None = None) -> dict:
+    """Insights for the current day / week / month in `timezone` (the shape the API and the extension return)."""
+    start, end = period_bounds(period, now, timezone)
+    return {"period": period, **detect(session, user_id, _naive_utc(start), _naive_utc(end), source_labels)}
+
+
+def _naive_utc(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(tzinfo=None)  # stored timestamps are naive UTC

@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ApiClient } from 'api-client'
 import { newThreadId } from 'chat-ui'
 import { useCallback, useState } from 'react'
 
+import { requireClient } from '../../lib/api/requireClient'
 import { useApi } from '../../lib/api/useApi'
 
 export const threadKeys = { all: ['threads'] as const }
@@ -15,11 +15,6 @@ function readActive(): string {
   } catch {
     return newThreadId()
   }
-}
-
-function requireClient(client: ApiClient | null): ApiClient {
-  if (!client) throw new Error('The assistant is not running yet')
-  return client
 }
 
 /** The conversation list (most recent first, from the server) and the one shown now. */

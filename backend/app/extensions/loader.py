@@ -177,6 +177,8 @@ def _check(folder: Path, builtin: bool, core_version: SemVer | None, cache: Mani
         return Problem(folder.name, folder, f"folder name {folder.name!r} does not match manifest id {manifest.id!r}")
     if core_version is not None and not manifest.core.accepts(core_version):
         return Problem(folder.name, folder, f"needs core {manifest.core.describe()}; this core is {core_version}")
+    if isinstance(manifest.server, PythonServer) and manifest.server.uses_core_runtime and not builtin:
+        return Problem(folder.name, folder, "runtime core is reserved for built-in extensions")
     missing = _missing_file(folder, manifest)
     if missing:
         return Problem(folder.name, folder, missing)
@@ -188,7 +190,9 @@ def _missing_file(folder: Path, manifest: ExtensionManifest) -> str | None:
     server = manifest.server
     required: list[tuple[str, ...]] = []  # each entry: alternatives, at least one must exist
     if isinstance(server, PythonServer):
-        required += [(server.requirements,), server.module_candidates()]
+        if not server.uses_core_runtime:  # core runtime: the core's own packages, no environment to build (D-46)
+            required.append((server.requirements,))
+        required.append(server.module_candidates())
     else:
         required.append((server.path,))
     if manifest.ui:

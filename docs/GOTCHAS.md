@@ -66,6 +66,15 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **The installed app uses the real `~\.agentos` and keychain**, not a test folder: only program files go into the
   install folder.
 
+## Extensions
+- **Every extension is a process, and the idle-RAM budget counts the whole tree**: starting the AI Usage built-in at
+  boot took the frozen sidecar from ~180 to 281 MB (core 195 + extension 84; the core also pays ~18 MB for importing
+  the MCP client). Extensions start on first use (`ExtensionHost.ensure_started()`); keep it that way.
+- **A test or script run from another folder doesn't see `backend/` on `sys.path`** (Python puts the script's own
+  folder first): run scratch scripts with `PYTHONPATH=.` from `backend/`.
+- **The `backend/.venv` here is Python 3.14 and misses runtime packages** (`openai`, `watchdog`): run the full suite
+  with a complete Python 3.11 env (D-43), e.g. a worktree's `.venv`.
+
 ## Search (filename index)
 - **A worker that answers and then exits still looks alive for a moment**: reusing its pipe gives EOF on the next
   request. A worker that must die (after `MemoryError`) answers `fatal`, and the parent disposes it at once.

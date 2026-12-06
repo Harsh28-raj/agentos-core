@@ -15,6 +15,9 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 |---|---|
 | `brand.py` | The product name in one place (D-31): `NAME`, `DISPLAY_NAME`, `ENV_PREFIX` (+ `LEGACY_ENV_PREFIXES` after a rename), `HOME_DIRNAME`, `KEYCHAIN_SERVICE`, `env_names()`. Stored ids (`agentos_new:`, `ai_usage.source`, `local@agentos.desktop`) are deliberately not derived from it |
 | `usage_sources.py` | AgentOS glue for `app/usage`: `sync_agentos()` copies new `turn_metrics` rows into `ai_usage` (source `agentos`, a stored value); `claude_code_enabled()` (desktop mode only, D-28); `refresh()` (sync + Claude Code import, commit; a race on the unique key is rolled back harmlessly); `summary()` / `format_text()` with this app's timezone, budgets and labels; `waste_summary()` / `format_waste_text()`. Used by `routers/usage.py` and `agentos usage [--waste]` |
+| `usage_jobs.py` | `usage_refresh_job()`: scheduler job `usage-refresh` (600 s, desktop): `refresh()` for the local user, in a thread (SPEC-P2.4) |
+| `local_user.py` | `local_user_id(session)`: the desktop-mode local user outside requests (CLI, jobs, extension context), created on first use |
+| `extension_context.py` | `build_context()`: the non-secret JSON for core-runtime built-ins (D-46) |
 | `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
@@ -69,7 +72,8 @@ imported lazily) — no `app.ai`, `app.db`, routers. Exceptions, enforced per fi
 | `gateway.py` | `Gateway(supervisor, lookup).call(ext_id, tool, args)` → `GatewayOutcome(approved, result)`: running tool + bounded JSON args, `interrupt()` with a full preview unless `needs_approval()` is false (built-in, not full trust, declared read-only: D-45), edit = `arguments_json` only, safe `GatewayError`s, filtered result, accounting |
 | `output_filter.py` | `filter_result(ToolResult)`: OTP redaction of every string with result-wide code context, non-text/binary omitted, bounded |
 | `usage.py` | `UsageLedger`: per-extension calls, approvals, denials, tool errors, failures, time spent (no content) |
-| `host.py` | `open_extension_host(roots)`: discovery, background `start_all`, `stop_all` on exit; `ExtensionHost.gateway`, `running()` (extensions with tools), `statuses()`; `default_builtin_dir()` |
+| `host.py` | `open_extension_host(roots, core_context=)`: discovery, background `start_all`, `stop_all` on exit; `ExtensionHost.gateway`, `running()` (extensions with tools), `statuses()`; `default_builtin_dir()` (repo or frozen bundle); builds the `CoreLaunch` only when a built-in needs the core runtime |
+| `core_runtime.py` | `CoreRuntime` (interpreter, frozen?, import root): `module_args()` (`-m` or `ext-run`), `python_path()`; `CONTEXT_ENV` (D-46) |
 
 ### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
 | File | Responsibility |

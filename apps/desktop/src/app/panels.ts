@@ -4,6 +4,7 @@ import type { ComponentType } from 'react'
 import { chatPanel } from '../features/chat/panel'
 import { homePanel } from '../features/home/panel'
 import { settingsPanel } from '../features/settings/panel'
+import { usagePanel } from '../features/usage/panel'
 
 /** A screen in the main window. Features export one `Panel`; adding a feature is one line in `PANELS`
  *  (extensions will register theirs at runtime from Phase 2). */
@@ -14,4 +15,4 @@ export interface Panel {
   Component: ComponentType
 }
 
-export const PANELS: readonly Panel[] = [homePanel, chatPanel, settingsPanel]
+export const PANELS: readonly Panel[] = [homePanel, chatPanel, usagePanel, settingsPanel]

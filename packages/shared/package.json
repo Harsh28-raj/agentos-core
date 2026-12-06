@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./brand": "./src/brand.ts",
+    "./format": "./src/format.ts",
     "./tokens.css": "./src/tokens.css",
     "./ui": "./src/ui.ts"
   }

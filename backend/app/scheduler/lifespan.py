@@ -6,7 +6,7 @@ runs at all is the caller's choice (`config.SCHEDULER_ENABLED` in `main.py`).
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +14,7 @@ from pathlib import Path
 import anyio
 from sqlalchemy import create_engine
 
-from app.collectors import DB_FILENAME, Collector, CollectorsRuntime, ProcessSnapshot, SystemSample
+from app.collectors import DB_FILENAME, Collector, CollectorsRuntime, ProcessSnapshot, ScheduledJob, SystemSample
 from app.db import sqlite_tuning
 from app.scheduler.scheduler import Scheduler
 
@@ -35,15 +35,17 @@ def _default_db_path() -> Path:
 
 @asynccontextmanager
 async def background_jobs(db_path: Path | None = None, *, system: Collector[SystemSample] | None = None,
-                          processes: Collector[ProcessSnapshot] | None = None) -> AsyncIterator[Background]:
-    """Runs the scheduler with the collector jobs until exit. Collectors are injectable for tests."""
+                          processes: Collector[ProcessSnapshot] | None = None,
+                          extra_jobs: Sequence[ScheduledJob] = ()) -> AsyncIterator[Background]:
+    """Runs the scheduler with the collector jobs (plus the app's `extra_jobs`) until exit. Collectors are
+    injectable for tests."""
     path = db_path or await anyio.to_thread.run_sync(_default_db_path)
     engine = create_engine(f"sqlite:///{path.as_posix()}")
     sqlite_tuning.install(engine)
     try:
         collectors = await CollectorsRuntime.open(engine, system=system, processes=processes)
         scheduler = Scheduler()
-        for spec in collectors.jobs():
+        for spec in (*collectors.jobs(), *extra_jobs):
             scheduler.register(spec.name, spec.job, spec.interval_s, spec.jitter_s)
         await scheduler.start()
         try:

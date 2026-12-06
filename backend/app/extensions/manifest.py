@@ -180,6 +180,12 @@ class PythonServer(_Strict):
     module: Annotated[str, Field(pattern=_MODULE, max_length=128)]
     root: RelativePath = "server"
     requirements: RelativePath = "server/requirements.txt"
+    # "core": a built-in that runs on the core's own interpreter and packages, no uv env (D-46, SPEC-P2.4)
+    runtime: Literal["isolated", "core"] = "isolated"
+
+    @property
+    def uses_core_runtime(self) -> bool:
+        return self.runtime == "core"
 
     def module_candidates(self) -> tuple[str, str]:
         """Relative paths that can satisfy `python -m module`: a module file or a package with `__main__.py`."""

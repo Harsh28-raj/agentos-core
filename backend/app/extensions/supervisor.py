@@ -19,7 +19,7 @@ from typing import Any, Protocol
 
 from .envs import EnvError
 from .loader import LoadedExtension
-from .runner import LaunchSpec, McpRunner, NotRunning, StartError, ToolInfo, ToolResult, build_launch
+from .runner import CoreLaunch, LaunchSpec, McpRunner, NotRunning, StartError, ToolInfo, ToolResult, build_launch
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +125,7 @@ class SupervisorOptions:
     policy: BackoffPolicy = field(default_factory=BackoffPolicy)
     max_parallel_starts: int = MAX_PARALLEL_STARTS
     clock: Clock = field(default_factory=SystemClock)
+    core: CoreLaunch | None = None  # how core-runtime built-ins start (D-46); None = they fail to start
 
 
 class Supervisor:
@@ -221,7 +222,7 @@ class Supervisor:
                 python = await self._envs.ensure(ext)
                 secrets = self._secrets(ext)
                 slot.missing_secrets = tuple(s.name for s in ext.manifest.secrets if s.name not in secrets)
-                runner = slot.runner = self._runner_factory(build_launch(ext, python, secrets))
+                runner = slot.runner = self._runner_factory(build_launch(ext, python, secrets, self._options.core))
                 slot.tools = await runner.start()
         except EnvError as e:
             self._fail(slot, str(e))

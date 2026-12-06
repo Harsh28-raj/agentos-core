@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "ai-usage",
+  "name": "AI Usage",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "What your AI tools cost: tokens and dollars by source, model, project and day, budgets, forecast, and where tokens are wasted.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "ai_usage_ext", "root": "server" },
+  "read_only_tools": ["usage_summary", "usage_waste"]
+}

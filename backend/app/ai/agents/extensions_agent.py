@@ -28,6 +28,8 @@ class ExtensionSource(Protocol):
 
     gateway: Gateway
 
+    async def ensure_started(self) -> None: ...
+
     def running(self) -> list[ExtensionTools]: ...
 
 
@@ -56,8 +58,9 @@ def render(tool_name: str, result: ToolResult) -> str:
 
 def extension_tools(source: ExtensionSource) -> list[BaseTool]:
     @tool
-    def list_extension_tools() -> str:
+    async def list_extension_tools() -> str:
         """List the running extensions, their tools, what each tool does and the arguments it expects."""
+        await source.ensure_started()  # extensions start on first use (SPEC-P2.4)
         return describe(source.running())
 
     @tool
@@ -65,6 +68,7 @@ def extension_tools(source: ExtensionSource) -> list[BaseTool]:
         """Call one tool of a running extension. `arguments` must match the tool's arguments from
         list_extension_tools. Tools that can change something pause for the user's approval first."""
         try:
+            await source.ensure_started()
             outcome = await source.gateway.call(extension_id, tool_name, arguments or {})
         except GatewayError as e:
             return f"Error: {e}"

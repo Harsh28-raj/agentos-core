@@ -2,8 +2,6 @@
 desktop-only rule for Claude Code logs (D-28) and the settings the reports need (D-29)."""
 from __future__ import annotations
 
-from datetime import UTC
-
 from sqlalchemy import Integer, cast, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -15,6 +13,7 @@ from app.usage.models import AIUsage
 
 # Stored value of ai_usage.source for AgentOS turns: data, so never derived from brand.py (D-31)
 AGENTOS_SOURCE = "agentos"
+SOURCE_LABELS = {AGENTOS_SOURCE: brand.DISPLAY_NAME}
 _CHUNK = 500
 
 
@@ -69,7 +68,7 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
         session, user_id, period, by, now,
         timezone=config.DEFAULT_TIMEZONE,
         budgets={"week": config.USAGE_BUDGET_WEEKLY_USD, "month": config.USAGE_BUDGET_MONTHLY_USD},
-        source_labels={AGENTOS_SOURCE: brand.DISPLAY_NAME},
+        source_labels=SOURCE_LABELS,
     )
     data["claude_code"] = claude_code_enabled()
     return data
@@ -77,10 +76,9 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
 
 def waste_summary(session: Session, user_id: str, period: str = "week", now=None) -> dict:
     """Waste insights for the current day / week / month in this app's timezone (vision §3.5 Level 2)."""
-    start, end = report.period_bounds(period, now, config.DEFAULT_TIMEZONE)
-    utc = lambda d: d.astimezone(UTC).replace(tzinfo=None)  # noqa: E731
-    data = waste.detect(session, user_id, utc(start), utc(end), source_labels={AGENTOS_SOURCE: brand.DISPLAY_NAME})
-    return {"period": period, **data, "claude_code": claude_code_enabled()}
+    data = waste.detect_period(session, user_id, period, now=now, timezone=config.DEFAULT_TIMEZONE,
+                               source_labels=SOURCE_LABELS)
+    return {**data, "claude_code": claude_code_enabled()}
 
 
 def format_waste_text(data: dict) -> str:

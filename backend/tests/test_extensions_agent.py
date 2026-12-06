@@ -21,6 +21,10 @@ class FakeHost:
         ext = ext or make_ext()
         self.gateway = Gateway(supervisor, lambda ext_id: ext if ext_id == ext.id else None)
         self._supervisor = supervisor
+        self.ensure_calls = 0
+
+    async def ensure_started(self):
+        self.ensure_calls += 1
 
     def running(self):
         return [ExtensionTools("demo-ext", "Demo", "Demo things.", self._supervisor.tools()["demo-ext"])]
@@ -112,6 +116,9 @@ def test_host_discovers_starts_in_background_and_stops(tmp_path):
     async def run():
         async with open_extension_host([ExtensionRoot(tmp_path / "builtin", builtin=True)], supervisor=sup) as host:
             await asyncio.sleep(0.05)
+            assert sup.started == []  # nothing starts until first use (idle RAM, SPEC-P2.4)
+            await host.ensure_started()
+            await host.ensure_started()  # idempotent
             assert sup.started == ["demo-ext"]
             assert [e.id for e in host.running()] == ["demo-ext"]
         assert sup.stopped
@@ -138,3 +145,12 @@ def test_host_with_nothing_installed_starts_nothing():
 
     asyncio.run(run())
     assert sup.stopped
+
+
+def test_agent_tools_start_the_extensions_on_first_use():
+    sup = FakeSupervisor()
+    host = FakeHost(sup)
+    listing, call = extension_tools(host)
+    asyncio.run(listing.ainvoke({}))
+    asyncio.run(call.ainvoke({"extension_id": "nope", "tool_name": "status"}))
+    assert host.ensure_calls == 2

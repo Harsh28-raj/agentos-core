@@ -9,21 +9,27 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Mapping, Sequence
+import sys
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from .core_runtime import CoreRuntime
 from .envs import EnvManager
 from .gateway import Gateway
 from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, current_core_version, discover
-from .runner import ToolInfo
-from .supervisor import ExtensionStatus, Supervisor
+from .manifest import PythonServer
+from .runner import CoreLaunch, ToolInfo
+from .supervisor import ExtensionStatus, Supervisor, SupervisorOptions
 
 logger = logging.getLogger(__name__)
 
 
 def default_builtin_dir() -> Path:
-    """`extensions/` at the repository root (source checkout). The installer bundles it in P2.4 / P1.9."""
+    """`extensions/` at the repository root in a checkout; inside the bundle when frozen (agentosd.spec ships it)."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if getattr(sys, "frozen", False) and bundle:
+        return Path(bundle) / "extensions"
     return Path(__file__).resolve().parents[3] / "extensions"
 
 
@@ -49,9 +55,17 @@ class ExtensionHost:
         self._starting: asyncio.Task[object] | None = None
 
     def start(self) -> None:
+        """Starts every discovered extension in the background (idempotent)."""
         if self._starting is None and self._discovery.extensions:
             self._starting = asyncio.create_task(self._supervisor.start_all(self._discovery.extensions),
                                                  name="extensions-start")
+
+    async def ensure_started(self) -> None:
+        """Starts the extensions on first use and waits until each is running or has failed (SPEC-P2.4: an idle
+        app must stay within its RAM budget, and every extension is a process of its own)."""
+        self.start()
+        if self._starting is not None:
+            await asyncio.shield(self._starting)
 
     async def close(self) -> None:
         if self._starting is not None and not self._starting.done():
@@ -71,13 +85,30 @@ class ExtensionHost:
 
 
 @contextlib.asynccontextmanager
-async def open_extension_host(roots: Sequence[ExtensionRoot], *,
-                              supervisor: Supervisor | None = None) -> AsyncIterator[ExtensionHost]:
+async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Supervisor | None = None,
+                              core_context: Callable[[], str] | None = None) -> AsyncIterator[ExtensionHost]:
+    """`core_context` builds the JSON that core-runtime built-ins receive (D-46); blocking, so run in a thread."""
     discovery = await asyncio.to_thread(discover, roots, core_version=current_core_version())
-    host = ExtensionHost(discovery, supervisor or Supervisor(EnvManager(), _no_secrets))
-    logger.info("Extensions: %d found, %d skipped", len(discovery.extensions), len(discovery.problems))
-    host.start()
+    if supervisor is None:
+        core = await _core_launch(core_context, discovery)
+        supervisor = Supervisor(EnvManager(), _no_secrets, options=SupervisorOptions(core=core))
+    host = ExtensionHost(discovery, supervisor)
+    logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
+                len(discovery.problems))
     try:
         yield host
     finally:
         await host.close()
+
+
+async def _core_launch(core_context: Callable[[], str] | None, discovery: DiscoveryResult) -> CoreLaunch | None:
+    needs_core = any(ext.builtin and isinstance(ext.manifest.server, PythonServer) and ext.manifest.server.uses_core_runtime
+                     for ext in discovery.extensions)
+    if core_context is None or not needs_core:
+        return None
+    try:
+        context = await asyncio.to_thread(core_context)
+    except Exception:  # noqa: BLE001 - without a context the core-runtime built-ins fail; the app must still start
+        logger.exception("Extensions: could not build the core context; core-runtime built-ins will not start")
+        return None
+    return CoreLaunch(CoreRuntime.current(), context)

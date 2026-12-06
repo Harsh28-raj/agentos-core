@@ -1,16 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ApiClient, KeyResult, Provider, SettingsView, SettingValues } from 'api-client'
 
+import { requireClient } from '../../lib/api/requireClient'
 import { useApi } from '../../lib/api/useApi'
 
 export const settingsKeys = { all: ['settings'] as const }
 
 export type SettingsChanges = { [K in keyof SettingValues]?: SettingValues[K] | null }
-
-function requireClient(client: ApiClient | null): ApiClient {
-  if (!client) throw new Error('The assistant is not running yet')
-  return client
-}
 
 /** Desktop settings; disabled until the backend is ready. */
 export function useSettings() {

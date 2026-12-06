@@ -23,6 +23,8 @@ from typing import IO, Any
 
 from app.core import brand
 
+from .core_runtime import CONTEXT_ENV, CoreRuntime
+from .envs import EnvError
 from .loader import LoadedExtension, current_core_version
 from .manifest import ExtensionManifest, PythonServer
 
@@ -84,16 +86,21 @@ class ToolResult:
     is_error: bool
 
 
-def child_env(manifest: ExtensionManifest, folder: Path, secrets: Mapping[str, str]) -> dict[str, str]:
+def child_env(manifest: ExtensionManifest, folder: Path, secrets: Mapping[str, str],
+              core: CoreLaunch | None = None) -> dict[str, str]:
     """Extra variables for the child: Python settings plus the declared secrets that the caller supplied.
 
     Undeclared entries in `secrets` are ignored, and a secret may not override a base variable (PATH, PYTHONPATH…).
+    A core-runtime built-in (D-46) also gets the core's packages on its path and the non-secret context.
     """
     from mcp.client.stdio import DEFAULT_INHERITED_ENV_VARS  # lazy: importing mcp costs ~1.5 s
 
     env = dict(_PYTHON_ENV)
     if isinstance(manifest.server, PythonServer):
-        env["PYTHONPATH"] = str(folder / manifest.server.root)
+        server_root = folder / manifest.server.root
+        env["PYTHONPATH"] = core.runtime.python_path(server_root) if core else str(server_root)
+    if core is not None:
+        env[CONTEXT_ENV] = core.context
     reserved = {name.upper() for name in (*DEFAULT_INHERITED_ENV_VARS, *env)}
     for secret in manifest.secrets:
         value = secrets.get(secret.name)
@@ -106,9 +113,24 @@ def child_env(manifest: ExtensionManifest, folder: Path, secrets: Mapping[str, s
     return env
 
 
-def build_launch(ext: LoadedExtension, python: Path | None, secrets: Mapping[str, str]) -> LaunchSpec:
-    """`python -m <module>` in the extension's env, or its executable; cwd is always the extension folder."""
+@dataclass(frozen=True, slots=True)
+class CoreLaunch:
+    """What a core-runtime built-in needs from the core: how to start its interpreter and the JSON context."""
+
+    runtime: CoreRuntime
+    context: str
+
+
+def build_launch(ext: LoadedExtension, python: Path | None, secrets: Mapping[str, str],
+                 core: CoreLaunch | None = None) -> LaunchSpec:
+    """`python -m <module>` in the extension's env, the core's interpreter for a core-runtime built-in (D-46), or
+    the extension's executable; cwd is always the extension folder."""
     server = ext.manifest.server
+    if isinstance(server, PythonServer) and server.uses_core_runtime:
+        if core is None or not ext.builtin:
+            raise EnvError(f"extension {ext.id} needs the core runtime, which only built-ins get")
+        env = child_env(ext.manifest, ext.folder, secrets, core)
+        return LaunchSpec(str(core.runtime.executable), core.runtime.module_args(server.module), ext.folder, env)
     env = child_env(ext.manifest, ext.folder, secrets)
     if isinstance(server, PythonServer):
         if python is None:
