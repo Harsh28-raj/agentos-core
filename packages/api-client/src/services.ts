@@ -3,6 +3,9 @@ import { readSse } from './sse'
 import type {
   ApprovalAction,
   ChatReply,
+  ExtensionsOverview,
+  ExtensionView,
+  HealthReport,
   HistoryResponse,
   KeyResult,
   LoginResponse,
@@ -74,6 +77,7 @@ export function createSystemService(http: Http) {
     usageSummary: (period: UsagePeriod, by: UsageGroup) =>
       http.get<UsageSummary>(`/usage/summary?period=${period}&by=${by}`),
     usageWaste: (period: UsagePeriod) => http.get<WasteSummary>(`/usage/waste?period=${period}`),
+    healthReport: () => http.get<HealthReport>('/health/report'),
   }
 }
 
@@ -88,6 +92,17 @@ export function createIntegrationsService(http: Http) {
 }
 
 /** Desktop-only settings (SPEC-P1.6). `null` resets a setting to its default. */
+/** The Extensions page (SPEC-P2.6). */
+export function createExtensionsService(http: Http) {
+  const path = (id: string) => `/extensions/${encodeURIComponent(id)}`
+  return {
+    list: () => http.get<ExtensionsOverview>('/extensions'),
+    setEnabled: (id: string, enabled: boolean) => http.put<ExtensionView>(`${path(id)}/enabled`, { enabled }),
+    restart: (id: string) => http.post<ExtensionView>(`${path(id)}/restart`),
+    logs: (id: string) => http.get<{ lines: string[] }>(`${path(id)}/logs`),
+  }
+}
+
 export function createSettingsService(http: Http) {
   return {
     get: () => http.get<SettingsView>('/settings'),

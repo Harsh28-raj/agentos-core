@@ -28,7 +28,8 @@ class Background:
     collectors: CollectorsRuntime
 
 
-def _default_db_path() -> Path:
+def collectors_db_path() -> Path:
+    """`<data dir>/collectors.db` (also read by the Health extension, SPEC-P2.5)."""
     from app.platform import current
     return current().ensure_dirs() / DB_FILENAME
 
@@ -39,7 +40,7 @@ async def background_jobs(db_path: Path | None = None, *, system: Collector[Syst
                           extra_jobs: Sequence[ScheduledJob] = ()) -> AsyncIterator[Background]:
     """Runs the scheduler with the collector jobs (plus the app's `extra_jobs`) until exit. Collectors are
     injectable for tests."""
-    path = db_path or await anyio.to_thread.run_sync(_default_db_path)
+    path = db_path or await anyio.to_thread.run_sync(collectors_db_path)
     engine = create_engine(f"sqlite:///{path.as_posix()}")
     sqlite_tuning.install(engine)
     try:

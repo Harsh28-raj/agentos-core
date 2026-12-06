@@ -149,6 +149,73 @@ export interface WasteSummary {
   share: number
 }
 
+export type HealthStatus = 'ok' | 'info' | 'warning' | 'critical' | 'unknown'
+
+/** One finding of GET /health/report (SPEC-P2.5): what was measured and what to do. */
+export interface HealthFinding {
+  rule: 'disk_full' | 'ram_high' | 'cpu_hog' | 'startup_apps' | 'battery_worn'
+  severity: 'info' | 'warning' | 'critical'
+  title: string
+  evidence: string
+  fix: string
+}
+
+/** GET /health/report: laptop health from the core's collectors (desktop mode only). */
+export interface HealthReport {
+  status: HealthStatus
+  checked_at: string | null
+  metrics: {
+    sampled_at: string
+    cpu_percent: number
+    ram_percent: number
+    ram_used_bytes: number
+    ram_total_bytes: number
+    disks: { mount: string; percent: number; used_bytes: number; total_bytes: number }[]
+    battery_percent: number | null
+    battery_plugged: boolean | null
+    battery_health_percent: number | null
+  } | null
+  top_processes: { name: string; pid: number; cpu_percent: number; rss_bytes: number | null }[]
+  startup_apps: string[] | null
+  findings: HealthFinding[]
+  reason?: string
+}
+
+export type ExtensionState = 'stopped' | 'starting' | 'running' | 'crashed' | 'failed'
+
+/** One extension on the Extensions page (SPEC-P2.6): manifest facts, live state and call counts. */
+export interface ExtensionView {
+  id: string
+  name: string
+  version: string
+  publisher: string
+  description: string
+  builtin: boolean
+  enabled: boolean
+  state: ExtensionState
+  tools: string[]
+  last_error: string | null
+  recent_crashes: number
+  missing_secrets: string[]
+  usage: {
+    calls: number
+    tool_errors: number
+    failures: number
+    denied: number
+    approved: number
+    busy_s: number
+    last_call_at: number | null
+  }
+}
+
+/** GET /extensions: installed extensions and folders that could not be loaded (desktop mode only). */
+export interface ExtensionsOverview {
+  available: boolean
+  reason: string | null
+  extensions: ExtensionView[]
+  problems: { id: string; folder: string; reason: string }[]
+}
+
 export interface ToolInfo {
   name: string
   status: 'ONLINE' | 'OFFLINE'

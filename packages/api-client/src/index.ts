@@ -4,6 +4,7 @@ import { type ClientConfig, createHttp } from './http'
 import {
   createAuthService,
   createChatService,
+  createExtensionsService,
   createIntegrationsService,
   createSettingsService,
   createSystemService,
@@ -24,6 +25,7 @@ export function createApiClient(config: ClientConfig) {
     system: createSystemService(http),
     integrations: createIntegrationsService(http),
     settings: createSettingsService(http),
+    extensions: createExtensionsService(http),
   }
 }
 

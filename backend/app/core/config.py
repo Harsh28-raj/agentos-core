@@ -143,6 +143,11 @@ SCHEDULER_ENABLED = _bool("SCHEDULER_ENABLED", DESKTOP)
 # local tools must never run for another user on a server, so server mode ignores this setting (SPEC-P2.3).
 EXTENSIONS_ENABLED = DESKTOP and _bool("EXTENSIONS_ENABLED", True)
 
+# --- Content search (SPEC-P4.3) ---
+# Local embeddings come from Ollama (not bundled); without it content search is keyword-only.
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
+
 # --- Google OAuth (Gmail + Calendar) ---
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")

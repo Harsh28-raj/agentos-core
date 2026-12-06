@@ -126,6 +126,30 @@ Supported types: `kind_for()` in `files.py` (`.txt .md .csv .json .py .ts ...`, 
 supported: legacy `.doc/.ppt/.xls`, scanned PDFs (no OCR), images, formatting, notes, headers. The `lxml`-based
 Office libraries were not added for license reasons (REFERENCES.md §4).
 
+## Content search (P4.3, [spec](specs/SPEC-P4.3-hybrid-content-search.md))
+
+`app.search.rank` stores the extracted chunks in their own `content.db` and ranks them by words **and** meaning:
+
+```python
+index = ContentIndex(data_dir / "content.db")
+await ContentIndexer(index, source_for, embedder, deny).run(chosen_folders)   # bounded: 500 files / 600 s per run
+hits = await HybridSearch(index, embedder).search("budget for the offsite")    # -> [ContentHit(path, score, snippet, ...)]
+```
+
+| File | Role |
+|---|---|
+| `content_index.py` | `ContentIndex`: `documents`, `chunks`, FTS5 `chunks_fts` (`porter unicode61`, external content + triggers), `vectors` keyed by (text hash, model) so a chunk is embedded once; keyword (BM25) and semantic (cosine) queries; vector matrix cached in memory until the next write |
+| `embedder.py` | `Embedder` protocol; `OllamaEmbedder` (`POST /api/embed`, batches of 32, nomic task prefixes); returns `None` when Ollama is down or the model is missing, never raises |
+| `vectors.py` | float32 BLOB `pack`/`unpack`, `top_k_cosine` (numpy, normalized dot products) |
+| `fusion.py`, `fts.py` | `reciprocal_rank_fusion` (k = 60) and `quote_fts` (each token quoted, OR-ed, max 16): ported from OpenJarvis (NOTICE) |
+| `hybrid.py` | `HybridSearch.search`: BM25 top 200 + vector top 200 → RRF → best chunk per document; `matched_by` says which list found it; keyword-only when the query cannot be embedded |
+| `indexer.py` | `ContentIndexer.run(folders)`: walk (deny-list, supported kinds), skip unchanged (size + mtime), extract, replace chunks, drop vanished files, embed missing chunks; `ContentIndexReport` |
+
+App glue: `app/core/content_search.py` (`ContentSearch`: `content.db`, one extraction worker, Ollama from
+`OLLAMA_BASE_URL` / `EMBEDDING_MODEL`, the `content-index` job every 30 min over `search_folders` in `config.toml`).
+Desktop + scheduler only. Measured: hybrid search over 20,000 chunks × 768-d vectors takes 152 ms (brute-force numpy;
+`sqlite-vec` is not needed below ~100k chunks).
+
 ## Wiring later
 - **P4.1b:** a scheduler job calls `index.scan()` (incremental) on a schedule; `watch.py` (watchdog) applies live
   changes through the same writer ops. Create one `FileIndex` per process and `close()` it in the lifespan.

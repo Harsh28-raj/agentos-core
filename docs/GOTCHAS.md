@@ -101,6 +101,11 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **On Windows watchdog reports a deleted folder as `FileDeletedEvent`** and emits synthetic events for every child of
   a created/moved folder. Reconcile dirty paths with the disk instead of trusting event types.
 
+- **`nomic-embed-text` needs task prefixes**: documents as `search_document: …`, queries as `search_query: …`;
+  without them meaning search ranks noticeably worse. Vectors are cached per model id, so a model change re-embeds.
+- **A Windows path written into TOML with Python `repr` keeps doubled backslashes** (single-quoted TOML strings are
+  literal). Write paths with `json.dumps` (a valid TOML basic string) or forward slashes.
+
 ## Desktop shell (Tauri / Rust / packaging)
 - **`bundle.resources` / `externalBin` in `tauri.conf.json` break every `cargo build` and `tauri dev`** when the files
   don't exist yet: `tauri-build` copies them in its build script and fails on a missing path. Keep the sidecar in

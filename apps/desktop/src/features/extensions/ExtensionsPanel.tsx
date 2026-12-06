@@ -1,0 +1,127 @@
+import type { ExtensionState, ExtensionView, ExtensionsOverview } from 'api-client'
+import { useState } from 'react'
+
+import { Section } from '../../components/Section'
+import { cx, ui } from '../../components/ui'
+import { useExtensionLogs, useExtensions, useRestartExtension, useSetExtensionEnabled } from './queries'
+
+const STATE_TEXT: Record<ExtensionState, string> = {
+  stopped: 'Not running',
+  starting: 'Starting…',
+  running: 'Running',
+  crashed: 'Crashed, restarting',
+  failed: 'Failed',
+}
+
+const NEEDS_RESTART: ReadonlySet<ExtensionState> = new Set(['failed', 'crashed'])
+
+/** Installed extensions (SPEC-P2.6): state, tools, calls; turn on/off, restart, read the log. */
+export function ExtensionsPanel() {
+  const { data, error, isPending } = useExtensions()
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+      <h1 className="font-display text-2xl font-semibold">Extensions</h1>
+      {isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
+      {error && <p className={ui.error}>{error.message}</p>}
+      {data && <Overview overview={data} />}
+    </div>
+  )
+}
+
+function Overview({ overview }: { overview: ExtensionsOverview }) {
+  if (!overview.available) return <p className={ui.hint}>{overview.reason}</p>
+  return (
+    <>
+      <p className={ui.hint}>Extensions start the first time the assistant needs them.</p>
+      {overview.extensions.length === 0 && <p className={ui.hint}>No extensions are installed.</p>}
+      {overview.extensions.map((ext) => <ExtensionCard key={ext.id} ext={ext} />)}
+      {overview.problems.length > 0 && (
+        <Section title="Could not be loaded">
+          <ul className="flex flex-col gap-1 text-sm">
+            {overview.problems.map((p) => (
+              <li key={p.folder}><span className="font-medium">{p.folder}</span>: <span className="text-fg-muted">{p.reason}</span></li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  )
+}
+
+function ExtensionCard({ ext }: { ext: ExtensionView }) {
+  const toggle = useSetExtensionEnabled()
+  const restart = useRestartExtension()
+  const [showLog, setShowLog] = useState(false)
+  const failure = toggle.error ?? restart.error
+  return (
+    <section aria-label={ext.name} className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="flex items-center gap-2 font-display text-base font-semibold">
+            {ext.name}
+            <span className={ui.hint}>v{ext.version}</span>
+            {ext.builtin && <span className="rounded-sm bg-subtle px-1.5 py-0.5 text-xs text-fg-muted">Built-in</span>}
+          </h2>
+          <p className="text-sm text-fg-muted">{ext.description || `By ${ext.publisher}`}</p>
+        </div>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+          <input type="checkbox" role="switch" checked={ext.enabled} disabled={toggle.isPending}
+                 aria-label={`${ext.name} on`}
+                 onChange={(e) => toggle.mutate({ id: ext.id, enabled: e.target.checked })} />
+          {ext.enabled ? 'On' : 'Off'}
+        </label>
+      </header>
+
+      <p className="text-sm" role="status" aria-label={`${ext.name} state`}>
+        <span className={cx('font-medium', NEEDS_RESTART.has(ext.state) && 'text-danger')}>
+          {ext.enabled ? STATE_TEXT[ext.state] : 'Turned off'}
+        </span>
+        {ext.tools.length > 0 && <span className="text-fg-muted"> · tools: {ext.tools.join(', ')}</span>}
+      </p>
+      {ext.last_error && <p className={ui.error}>{ext.last_error}</p>}
+      {ext.missing_secrets.length > 0 && (
+        <p className={ui.error}>Needs: {ext.missing_secrets.join(', ')}</p>
+      )}
+      <Calls usage={ext.usage} />
+
+      <div className="flex items-center gap-2">
+        {ext.enabled && NEEDS_RESTART.has(ext.state) && (
+          <button type="button" className={cx(ui.button, ui.secondary)} disabled={restart.isPending}
+                  onClick={() => restart.mutate(ext.id)}>
+            {restart.isPending ? 'Restarting…' : 'Restart'}
+          </button>
+        )}
+        <button type="button" className={cx(ui.button, ui.secondary)} aria-expanded={showLog}
+                onClick={() => setShowLog((v) => !v)}>
+          {showLog ? 'Hide log' : 'Show log'}
+        </button>
+        {failure && <span className={ui.error}>{failure.message}</span>}
+      </div>
+      {showLog && <Log id={ext.id} />}
+    </section>
+  )
+}
+
+function Calls({ usage }: { usage: ExtensionView['usage'] }) {
+  if (usage.calls === 0 && usage.denied === 0) return <p className={ui.hint}>Not used yet.</p>
+  const parts = [
+    `${usage.calls} ${usage.calls === 1 ? 'call' : 'calls'}`,
+    usage.tool_errors + usage.failures > 0 && `${usage.tool_errors + usage.failures} failed`,
+    usage.denied > 0 && `${usage.denied} declined`,
+    `${usage.busy_s.toFixed(1)} s busy`,
+    usage.last_call_at != null && `last ${new Date(usage.last_call_at * 1000).toLocaleTimeString()}`,
+  ].filter(Boolean)
+  return <p className={ui.hint}>{parts.join(' · ')}</p>
+}
+
+function Log({ id }: { id: string }) {
+  const { data, error, isPending } = useExtensionLogs(id, true)
+  if (isPending) return <p className={ui.hint}>Loading log…</p>
+  if (error) return <p className={ui.error}>{error.message}</p>
+  if (data.lines.length === 0) return <p className={ui.hint}>No log lines yet.</p>
+  return (
+    <pre className="selectable max-h-64 overflow-auto rounded-md bg-canvas p-3 font-mono text-xs text-fg-muted">
+      {data.lines.join('\n')}
+    </pre>
+  )
+}

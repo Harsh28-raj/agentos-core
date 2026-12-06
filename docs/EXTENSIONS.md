@@ -116,7 +116,8 @@ await supervisor.stop_all()             # shutdown
   built-in on the core's own interpreter and packages: `<core python> -m <module>` with
   `PYTHONPATH=<server root>;<backend>` in a checkout, `agentosd ext-run <module>` when frozen. No `uv`, no
   requirements file. Refused outside the built-in root. The child gets `<ENV_PREFIX>_EXTENSION_CONTEXT` (JSON:
-  `database_url`, `user_id`, `timezone`, `display_name`, `source_labels`, `usage_budgets`, `claude_code`), built by
+  `database_url`, `user_id`, `timezone`, `display_name`, `source_labels`, `usage_budgets`, `claude_code`,
+  `collectors_db`), built by
   `app/core/extension_context.py`; it never loads config, `.env` or the keychain. Isolated extensions never get it.
 - The supervisor makes **no approval, redaction or cost decisions**: every call comes through the gateway (below).
 
@@ -147,11 +148,18 @@ model marked as data, truncated to 8,000 characters.
 
 | Id | Runtime | Tools | Notes |
 |---|---|---|---|
+| `health` | core | `health_report()` (read-only) | Same JSON as `GET /api/v1/health/report`: status, metrics, top processes, findings (SPEC-P2.5); reads `collectors.db` (path in the context: `collectors_db`). Panel: `features/health/` |
 | `ai-usage` | core | `usage_summary(period, by)`, `usage_waste(period)` (read-only) | Same JSON as `GET /api/v1/usage/summary` and `/waste`; reads the `ai_usage` table the core refreshes every 10 min (`usage-refresh` job). Desktop panel: `apps/desktop/src/features/usage/` |
+
+## Extensions page (P2.6)
+Desktop panel `features/extensions/` over `routers/extensions.py` (API.md): every extension with state, tools, call
+counts (the gateway's `UsageLedger`) and last error; folders that failed to load; on/off switch (saved as
+`disabled_extensions` in `config.toml`; a turned-off extension never starts and its tools leave the agent at once);
+Restart for `failed`/`crashed`; "Show log" fetches the stderr tail on demand. Host API: `ExtensionHost.overview()`,
+`view(id)`, `problems()`, `disabled()`, `set_enabled(id, on)`, `restart(id)`, `logs(id)` (`views.ExtensionView`).
 
 ## Coming next
 
 | Step | Adds |
 |---|---|
-| P2.6 | Extensions page + `routers/extensions.py`: list, problems, enable/disable built-ins, status, logs |
 | P3.1 / P3.2 | Permission enforcement and secrets handed out only as declared; ed25519 publisher signatures + sha256 |

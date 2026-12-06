@@ -104,6 +104,27 @@ spent_usd, share, claude_code}`, most expensive first (top 10; `more` = how many
 `bloated_context`, `low_cache`, `unused_cache_writes`, `big_model_small_job`. Amounts are **upper-bound** estimates at
 API list prices. Refreshes usage first, like `/usage/summary`. Strictly per user. Terminal: `agentos usage --waste`.
 
+## Laptop health (desktop mode only) — `GET /health/report`
+Auth required; 404 in server mode (SPEC-P2.5). Returns `{status: ok|warning|critical|unknown, checked_at, metrics:
+{sampled_at, cpu_percent, ram_percent, ram_used_bytes, ram_total_bytes, disks: [{mount, percent, used_bytes,
+total_bytes}], battery_percent, battery_plugged, battery_health_percent} | null, top_processes: [{name, pid,
+cpu_percent, rss_bytes}], startup_apps: [str] | null, findings: [{rule, severity, title, evidence, fix}]}`. With
+background collection off: `status: "unknown"` and a `reason`. The Health extension's `health_report` tool returns
+the same JSON.
+
+## Extensions (desktop mode only) — `/extensions`
+Auth required; 404 in server mode (SPEC-P2.6).
+- `GET /extensions` → `{available, reason, extensions: [{id, name, version, publisher, description, builtin, enabled,
+  state: stopped|starting|running|crashed|failed, tools: [str], last_error, recent_crashes, missing_secrets,
+  usage: {calls, tool_errors, failures, denied, approved, busy_s, last_call_at}}], problems: [{id, folder, reason}]}`.
+  `available: false` with a `reason` when `EXTENSIONS_ENABLED=false`. `stopped` also means "not started yet"
+  (extensions start on first use).
+- `PUT /extensions/{id}/enabled` `{"enabled": bool}` → that extension. Saved in `config.toml`
+  (`[app] disabled_extensions`) first, then the extension is stopped (off) or started (on, if extensions already
+  started). 404 unknown id, 409 extensions off.
+- `POST /extensions/{id}/restart` → that extension (clean crash history). 404 unknown, 409 turned off / extensions off.
+- `GET /extensions/{id}/logs` → `{lines: [str]}`: the extension's recent stderr lines (memory only). 404 unknown.
+
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).
 - PDF (≤ 300 pages, parsed with `pypdf`) → text extracted; image → described by `GROQ_VISION_MODEL`, then (only if
@@ -144,7 +165,8 @@ Desktop mode only (404 in server mode); local token required. SPEC-P1.6.
 | DELETE | `/settings/keys/{provider}` | — | same shape |
 
 Settings: `groq_model`, `default_timezone`, `usage_budget_weekly_usd`, `usage_budget_monthly_usd`, `scheduler_enabled`
-(restart needed), `search_folders` (existing absolute folders; no restart).
+(restart needed), `search_folders` (existing absolute folders; no restart), `disabled_extensions` (extension ids;
+normally written by `PUT /extensions/{id}/enabled`).
 
 ## Health
 `GET /` → `{"status": "AgentOS Backend is running smoothly! 🚀"}` (no `/api/v1` prefix, no auth).

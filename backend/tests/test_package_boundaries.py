@@ -13,7 +13,8 @@ PACKAGES = {
     "usage": {"sqlalchemy"},
     "providers": {"langchain_core", "langchain_groq", "langchain_openai", "langchain_anthropic"},
     "collectors": {"sqlalchemy", "anyio", "psutil"},  # the app injects the tuned engine for collectors.db (SPEC-P1.8)
-    "search": {"watchdog", "pypdf"},  # watcher and lazy PDF parser; both are declared runtime dependencies
+    "search": {"watchdog", "pypdf", "numpy", "httpx"},  # watcher, lazy PDF parser, lazy cosine + Ollama client (P4.3)
+    "health": set(),  # rules only: the app passes samples and OS facts in (SPEC-P2.5)
 }
 
 

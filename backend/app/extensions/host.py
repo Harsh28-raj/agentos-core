@@ -10,17 +10,19 @@ import asyncio
 import contextlib
 import logging
 import sys
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from .core_runtime import CoreRuntime
 from .envs import EnvManager
 from .gateway import Gateway
-from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, current_core_version, discover
+from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, Problem, current_core_version, discover
 from .manifest import PythonServer
 from .runner import CoreLaunch, ToolInfo
-from .supervisor import ExtensionStatus, Supervisor, SupervisorOptions
+from .supervisor import ExtensionStatus, Supervisor, SupervisorOptions, UnknownExtension
+from .usage import ExtensionUsage
+from .views import ExtensionView, build_view
 
 logger = logging.getLogger(__name__)
 
@@ -47,18 +49,23 @@ class ExtensionTools:
     tools: tuple[ToolInfo, ...]
 
 
+class ExtensionDisabled(RuntimeError):
+    """The user turned this extension off (SPEC-P2.6)."""
+
+
 class ExtensionHost:
-    def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor) -> None:
+    def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor, *, disabled: Iterable[str] = ()) -> None:
         self._discovery = discovery
         self._supervisor = supervisor
+        self._disabled = set(disabled)
         self.gateway = Gateway(supervisor, discovery.get)
         self._starting: asyncio.Task[object] | None = None
 
     def start(self) -> None:
-        """Starts every discovered extension in the background (idempotent)."""
-        if self._starting is None and self._discovery.extensions:
-            self._starting = asyncio.create_task(self._supervisor.start_all(self._discovery.extensions),
-                                                 name="extensions-start")
+        """Starts every enabled extension in the background (idempotent)."""
+        enabled = [ext for ext in self._discovery.extensions if ext.id not in self._disabled]
+        if self._starting is None and enabled:
+            self._starting = asyncio.create_task(self._supervisor.start_all(enabled), name="extensions-start")
 
     async def ensure_started(self) -> None:
         """Starts the extensions on first use and waits until each is running or has failed (SPEC-P2.4: an idle
@@ -75,24 +82,86 @@ class ExtensionHost:
         await self._supervisor.stop_all()
 
     def running(self) -> list[ExtensionTools]:
-        """Running extensions that offer at least one tool, in discovery order."""
+        """Running, enabled extensions that offer at least one tool, in discovery order."""
         tools = self._supervisor.tools()
         return [ExtensionTools(ext.id, ext.manifest.name, ext.manifest.description, tools[ext.id])
-                for ext in self._discovery.extensions if tools.get(ext.id)]
+                for ext in self._discovery.extensions if tools.get(ext.id) and ext.id not in self._disabled]
 
     def statuses(self) -> dict[str, ExtensionStatus]:
         return self._supervisor.statuses()
 
+    # --- the Extensions page (SPEC-P2.6) ----------------------------------------------------------------------------
+
+    def overview(self) -> list[ExtensionView]:
+        """Every discovered extension, in discovery order: manifest facts, live status and call accounting."""
+        statuses, usage = self._supervisor.statuses(), self.gateway.ledger.snapshot()
+        return [self._view(ext, statuses, usage) for ext in self._discovery.extensions]
+
+    def view(self, extension_id: str) -> ExtensionView:
+        return self._view(self._known(extension_id), self._supervisor.statuses(), self.gateway.ledger.snapshot())
+
+    def problems(self) -> tuple[Problem, ...]:
+        return self._discovery.problems
+
+    def disabled(self) -> list[str]:
+        """Disabled ids in discovery order, then any unknown ones (an extension removed while off stays off)."""
+        known = [ext.id for ext in self._discovery.extensions if ext.id in self._disabled]
+        return known + sorted(self._disabled.difference(known))
+
+    async def set_enabled(self, extension_id: str, enabled: bool) -> ExtensionView:
+        """Off: stopped now. On: started now if extensions already started, else on first use. Raises
+        `UnknownExtension`."""
+        ext = self._known(extension_id)
+        if enabled:
+            self._disabled.discard(extension_id)
+            if self._starting is not None:  # else it starts with the others on first use
+                await self._supervisor.start(ext)
+        else:
+            self._disabled.add(extension_id)
+            if self._supervisor.status(extension_id) is not None:
+                await self._supervisor.stop(extension_id)
+        return self.view(extension_id)
+
+    async def restart(self, extension_id: str) -> ExtensionView:
+        """Stop + start with a clean crash history (the way out of `failed`). Raises `UnknownExtension`,
+        `ExtensionDisabled`."""
+        ext = self._known(extension_id)
+        if extension_id in self._disabled:
+            raise ExtensionDisabled(extension_id)
+        if self._supervisor.status(extension_id) is None:
+            await self._supervisor.start(ext)
+        else:
+            await self._supervisor.restart(extension_id)
+        return self.view(extension_id)
+
+    def logs(self, extension_id: str) -> tuple[str, ...]:
+        """The rolling stderr tail (P2.2), in memory only. Raises `UnknownExtension`."""
+        self._known(extension_id)
+        status = self._supervisor.status(extension_id)
+        return status.stderr_tail if status else ()
+
+    def _known(self, extension_id: str) -> LoadedExtension:
+        ext = self._discovery.get(extension_id)
+        if ext is None:
+            raise UnknownExtension(extension_id)
+        return ext
+
+    def _view(self, ext: LoadedExtension, statuses: Mapping[str, ExtensionStatus],
+              usage: Mapping[str, ExtensionUsage]) -> ExtensionView:
+        return build_view(ext, statuses.get(ext.id), usage.get(ext.id), enabled=ext.id not in self._disabled)
+
 
 @contextlib.asynccontextmanager
 async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Supervisor | None = None,
-                              core_context: Callable[[], str] | None = None) -> AsyncIterator[ExtensionHost]:
-    """`core_context` builds the JSON that core-runtime built-ins receive (D-46); blocking, so run in a thread."""
+                              core_context: Callable[[], str] | None = None,
+                              disabled: Iterable[str] = ()) -> AsyncIterator[ExtensionHost]:
+    """`core_context` builds the JSON that core-runtime built-ins receive (D-46); blocking, so run in a thread.
+    `disabled`: ids the user turned off (SPEC-P2.6); they never start."""
     discovery = await asyncio.to_thread(discover, roots, core_version=current_core_version())
     if supervisor is None:
         core = await _core_launch(core_context, discovery)
         supervisor = Supervisor(EnvManager(), _no_secrets, options=SupervisorOptions(core=core))
-    host = ExtensionHost(discovery, supervisor)
+    host = ExtensionHost(discovery, supervisor, disabled=disabled)
     logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
                 len(discovery.problems))
     try:

@@ -15,8 +15,9 @@ applies to you too.** This file adds the owner's working preferences that were k
 ## Owner preferences
 - **Explain before each task:** a few lines on what the step does, the state before, the state after. Then work.
 - **Branch:** all work lands on `build/desktop-v1`. No pull requests. Never commit to `main`.
-- **One step = one commit, pushed right away** after checks are green: message `P1.5: <what>` with a body (what,
-  why, numbers) ending with an attribution line for the agent that wrote it.
+- **One step = one commit** after checks are green: message `P1.5: <what>` with a body (what, why, numbers)
+  ending with an attribution line for the agent that wrote it. **Push once per batch of steps** (owner, 2026-12-06:
+  CI minutes are limited); never push a hash-only commit alone, put a step's hash in the next commit.
 - **Pull first:** `git pull --rebase --autostash origin build/desktop-v1` before starting and before pushing.
 - **Claim before coding** when other sessions run: add a row to STATUS.md "Claims", set the step to 🔵 in STEPS.md,
   commit + push. Parallel sessions each use their own worktree:

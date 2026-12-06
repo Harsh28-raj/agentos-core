@@ -10,6 +10,7 @@ import json
 from app.core import brand, config, usage_sources
 from app.core.local_user import local_user_id
 from app.db import postgres
+from app.scheduler.lifespan import collectors_db_path
 
 
 def build_context() -> str:
@@ -24,4 +25,5 @@ def build_context() -> str:
         "source_labels": usage_sources.SOURCE_LABELS,
         "usage_budgets": {"week": config.USAGE_BUDGET_WEEKLY_USD, "month": config.USAGE_BUDGET_MONTHLY_USD},
         "claude_code": usage_sources.claude_code_enabled(),
+        "collectors_db": str(collectors_db_path()),
     })

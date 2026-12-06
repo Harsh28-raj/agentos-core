@@ -18,6 +18,8 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `usage_jobs.py` | `usage_refresh_job()`: scheduler job `usage-refresh` (600 s, desktop): `refresh()` for the local user, in a thread (SPEC-P2.4) |
 | `local_user.py` | `local_user_id(session)`: the desktop-mode local user outside requests (CLI, jobs, extension context), created on first use |
 | `extension_context.py` | `build_context()`: the non-secret JSON for core-runtime built-ins (D-46) |
+| `content_search.py` | `ContentSearch` / `open_content_search(platform)`: `content.db`, `ExtractionPool` (1 worker), `OllamaEmbedder`; `search()`, `index_now()`, scheduler job `content-index` (30 min) over `search_folders` (desktop + scheduler, SPEC-P4.3) |
+| `health_sources.py` | `HealthSources(store, platform).report()`: last 30 min of collector data + OS facts (cached 10 min) → `app.health.build_report`. Never imports config (runs in the Health extension too, SPEC-P2.5) |
 | `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
@@ -72,7 +74,8 @@ imported lazily) — no `app.ai`, `app.db`, routers. Exceptions, enforced per fi
 | `gateway.py` | `Gateway(supervisor, lookup).call(ext_id, tool, args)` → `GatewayOutcome(approved, result)`: running tool + bounded JSON args, `interrupt()` with a full preview unless `needs_approval()` is false (built-in, not full trust, declared read-only: D-45), edit = `arguments_json` only, safe `GatewayError`s, filtered result, accounting |
 | `output_filter.py` | `filter_result(ToolResult)`: OTP redaction of every string with result-wide code context, non-text/binary omitted, bounded |
 | `usage.py` | `UsageLedger`: per-extension calls, approvals, denials, tool errors, failures, time spent (no content) |
-| `host.py` | `open_extension_host(roots, core_context=)`: discovery, background `start_all`, `stop_all` on exit; `ExtensionHost.gateway`, `running()` (extensions with tools), `statuses()`; `default_builtin_dir()` (repo or frozen bundle); builds the `CoreLaunch` only when a built-in needs the core runtime |
+| `views.py` | `ExtensionView` + `build_view()`: what the Extensions page shows per extension; `problem_dict()` (folder name only) |
+| `host.py` | `open_extension_host(roots, core_context=, disabled=)`: discovery, `start_all` on first use (`ensure_started`), `stop_all` on exit; `ExtensionHost.gateway`, `running()` (enabled extensions with tools), `statuses()`; Extensions page ops `overview()`, `set_enabled()`, `restart()`, `logs()` (SPEC-P2.6); `default_builtin_dir()` (repo or frozen bundle); builds the `CoreLaunch` only when a built-in needs the core runtime |
 | `core_runtime.py` | `CoreRuntime` (interpreter, frozen?, import root): `module_args()` (`-m` or `ext-run`), `python_path()`; `CONTEXT_ENV` (D-46) |
 
 ### `app/platform/` — every OS-specific call (vision §4.1.8, §4.2)
@@ -80,7 +83,8 @@ imported lazily) — no `app.ai`, `app.db`, routers. Exceptions, enforced per fi
 |---|---|
 | `__init__.py` | `current()` → the `Platform` for this OS (cached); `for_os(sys_platform)` |
 | `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); stubs for autostart, startup apps, OS updates, foreground app, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
-| `windows.py` / `macos.py` / `linux.py` | Per-OS subclasses (filled in v0.3 / v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
+| `windows.py` | `startup_apps()` (Run keys + Startup folders, minus Task-Manager-disabled entries) and `battery_health()` (`powercfg /batteryreport`, full-charge / design %); helpers `parse_battery_report`, `is_disabled_flag` (SPEC-P2.5) |
+| `macos.py` / `linux.py` | Per-OS subclasses (filled in v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
 
 ### `app/providers/` — LLM providers with fallback, backoff and a circuit breaker (vision §4.3, D-17, D-27)
 Not wired into the agents yet: `app/ai/llm.py` still builds `ChatGroq` directly. Wiring follows the `create_agent` migration, with an eval run.
@@ -107,6 +111,9 @@ in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/us
 | `claude_code.py` | `import_claude_code(session, user_id, root)`: reads `root/**/*.jsonl` (default `~/.claude/projects`) incrementally (bytes read per file in `ai_usage_files.bytes_read`, complete lines only, truncated files re-read without duplicates). Keeps model, tokens, timestamp, session id, project (`cwd`) and message id only; one row per API reply with its final counts; skips `<synthetic>` and API-error lines |
 | `report.py` | `summary(session, user_id, period, by, now, *, timezone, budgets, source_labels)` (totals, breakdown, cache savings, linear forecast, budget status) and `format_text(data, empty_note)` |
 | `waste.py` | Waste detector (D-35): `detect(session, user_id, start, end, source_labels, limit)` runs `bloated_context` (sessions resending > 100k tokens of context per request), `low_cache` (≥ 4k-token prompts with < 30% cache hits), `unused_cache_writes` (cache writes read back < 2×), `big_model_small_job` (≤ 30k in / ≤ 100 out on a model whose `pricing.json` entry names a `cheaper` one); each insight = detector, title, evidence, tokens and USD wasted (upper bound), fix |
+
+### `app/health/` — laptop health rules: a self-contained package (FINAL_PLAN §6.2, D-33, SPEC-P2.5)
+Stdlib only. `rules.py`: `disks_full`, `ram_high` (15-min average), `cpu_hogs` (same process ≥ 25 % for ≥ 5 min), `startup_heavy` (> 8), `battery_worn` (< 80 %) → `Finding(rule, severity, title, evidence, fix)`; inputs are structural `Protocol`s. `report.py`: `HealthInputs` → `build_report()` (status, metrics, top processes, findings). AgentOS's glue is `app/core/health_sources.py`.
 
 ### `app/scheduler/` — the one core scheduler per process (SPEC-P1.8)
 | File | Responsibility |
@@ -140,6 +147,8 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `writer.py` | `BatchWriter`: the single writer thread; bounded queue of ordered ops (upsert, delete path/subtree, dir/root done), commits every N rows or T seconds, failure surfaces in the producers |
 | `query.py` | `search()`: tiers exact name → name prefix → name contains (FTS) → path contains (matching folders' subtrees), bm25 on capped rows only, recency tiebreak, time budget; `SearchResult` with highlights + snippet |
 | `denylist.py` | `DenyList` (names, path globs, file patterns; `extended()`), `DEFAULT_DENYLIST`: FINAL_PLAN §6.3 secrets + system/noise folders |
+| `extract/` | Content extraction of chosen folders (P4.2), see SEARCH.md |
+| `rank/` | Content index (`content.db`), Ollama embedder, BM25 + cosine + RRF hybrid search, bounded indexer (SPEC-P4.3); stdlib + numpy + httpx |
 | `drives.py` | `discover_roots(list_drives=None)` (Windows fixed drives via `os.listdrives`/`GetLogicalDrives`, else `/`), `normalize_root()` |
 
 ### `app/routers/`
@@ -151,6 +160,8 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
 | `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |
+| `extensions.py` | Extensions page (desktop only, SPEC-P2.6): `GET /api/v1/extensions`, `PUT /extensions/{id}/enabled`, `POST /extensions/{id}/restart`, `GET /extensions/{id}/logs`; on/off saved to `config.toml` before the host acts |
+| `health.py` | `GET /api/v1/health/report` (desktop only, SPEC-P2.5): `app.state.health.report()` in a thread, or `status: unknown` with a reason when collection is off |
 | `usage.py` | `GET /api/v1/usage/summary` (usage report) and `GET /api/v1/usage/waste` (waste insights) for the caller, run in a thread on the sync session |
 | `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
 

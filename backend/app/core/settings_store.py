@@ -18,9 +18,12 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.extensions.manifest import validate_extension_id
+
 APP_TABLE = "app"
 MAX_KEY_LENGTH = 512
 MAX_SEARCH_FOLDERS = 50
+MAX_DISABLED_EXTENSIONS = 200
 _SECRET_WORDS = ("KEY", "SECRET", "TOKEN", "PASSWORD")
 
 
@@ -75,6 +78,22 @@ def _folders(value: Any) -> list[str]:
     return folders
 
 
+def _extension_ids(value: Any) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_DISABLED_EXTENSIONS:
+        raise SettingError(f"must be a list of up to {MAX_DISABLED_EXTENSIONS} extension ids")
+    ids: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise SettingError("must be a list of extension ids")
+        try:
+            validate_extension_id(item)
+        except ValueError as e:
+            raise SettingError(str(e)) from None
+        if item not in ids:
+            ids.append(item)
+    return ids
+
+
 @dataclass(frozen=True, slots=True)
 class Setting:
     key: str
@@ -94,6 +113,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("usage_budget_monthly_usd", _non_negative, env="USAGE_BUDGET_MONTHLY_USD"),
     Setting("scheduler_enabled", _boolean, env="SCHEDULER_ENABLED"),
     Setting("search_folders", _folders, default=[]),
+    Setting("disabled_extensions", _extension_ids, default=[]),  # written by the Extensions page (SPEC-P2.6)
 )
 FIRST_RUN_KEY = "first_run_complete"
 _BY_KEY = {setting.key: setting for setting in SETTINGS}
@@ -128,6 +148,19 @@ def effective(path: Path, running: Mapping[str, Any]) -> dict[str, Any]:
     from the file or their default."""
     current = values(path)
     return {s.key: running.get(s.env) if s.env else current.get(s.key, s.default) for s in SETTINGS}
+
+
+def app_setting(path: Path, key: str) -> Any:
+    """One app setting from config.toml, validated; its default when unset or invalid (a hand-edited file must not
+    stop the app from starting)."""
+    setting = _BY_KEY[key]
+    raw = values(path).get(key)
+    if raw is None:
+        return setting.default
+    try:
+        return setting.parse(raw)
+    except SettingError:
+        return setting.default
 
 
 def update(path: Path, changes: Mapping[str, Any]) -> bool:

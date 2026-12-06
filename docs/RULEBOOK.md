@@ -122,7 +122,8 @@ The exact layout and runtime model is [specs/SPEC-000-desktop-architecture.md](s
   is merged into `main` only when the owner says so.
 - **Pull first, always:** `git pull --rebase --autostash origin build/desktop-v1` before starting and again before
   pushing.
-- **One step (or sub-step) = one commit**, pushed right after local checks are green. Message:
+- **One step (or sub-step) = one commit** after local checks are green; push once per batch of steps (CI
+  minutes are limited, owner 2026-12-06), never a hash-only commit alone. Message:
   `P1.3: sidecar lifecycle - start, health wait, process-tree kill` + body (what, why, numbers) + attribution line.
 - **Checks before every commit: test what changed, not everything** (user rule, 2026-12-02):
   - Lint/typecheck always run on the touched project (`python -m ruff check .`; `pnpm --filter desktop lint` +

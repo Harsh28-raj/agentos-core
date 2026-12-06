@@ -84,7 +84,8 @@ def _plain_release(value: str) -> str:
     return value
 
 
-def _extension_id(value: str) -> str:
+def validate_extension_id(value: str) -> str:
+    """Returns `value` if it is a valid extension id; raises ValueError otherwise."""
     if not _ID.match(value):
         raise ValueError("id must be 3-64 characters of a-z, 0-9 and '-', starting and ending with a letter or digit")
     if value in _WINDOWS_DEVICES:
@@ -114,7 +115,7 @@ def _js_module(value: str) -> str:
 
 SemVerStr = Annotated[str, AfterValidator(_semver)]
 CoreVersion = Annotated[str, AfterValidator(_plain_release)]
-ExtensionId = Annotated[str, AfterValidator(_extension_id)]
+ExtensionId = Annotated[str, AfterValidator(validate_extension_id)]
 Label = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_not_blank)]
 RelativePath = Annotated[str, Field(min_length=1, max_length=255), AfterValidator(_relative_path)]
 ToolName = Annotated[str, Field(pattern=_TOOL_NAME)]

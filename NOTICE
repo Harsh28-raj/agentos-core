@@ -45,4 +45,8 @@ Ported files (source path @ 2e3203b -> path in this repository):
          try_wait() for an early exit; stop the boot task before killing children)
    src/openjarvis/connectors/chunker.py
       -> backend/app/search/extract/chunking.py (adapted: bounded document chunks with source offsets)
+   src/openjarvis/tools/storage/hybrid.py (reciprocal_rank_fusion)
+      -> backend/app/search/rank/fusion.py (adapted: generic keys, reports which lists found each key)
+   src/openjarvis/connectors/hybrid_search.py (_quote_fts)
+      -> backend/app/search/rank/fts.py (adapted: term cap)
 -------------------------------------------------------------------------------

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "health",
+  "name": "Health",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "Your laptop's health: disk and memory pressure, CPU hogs, heavy startup, battery wear, and the processes using the most CPU.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "health_ext", "root": "server" },
+  "read_only_tools": ["health_report"]
+}
