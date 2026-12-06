@@ -59,6 +59,13 @@ describe('createApiClient', () => {
     expect(calls[0]?.init?.method).toBe('POST')
   })
 
+  it('asks for the calendar agenda of a day', async () => {
+    const { calls, fetchImpl } = fakeFetch([json(200, { connected: false, day: 'tomorrow', events: [], free: [] })])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    await client.calendar.agenda('tomorrow')
+    expect(calls[0]?.url).toBe('http://h/api/v1/calendar/agenda?day=tomorrow')
+  })
+
   it('turns FastAPI errors into ApiError with the server message', async () => {
     const { fetchImpl } = fakeFetch([json(409, { detail: 'busy' }), json(422, { detail: [{ msg: 'Value error, bad title' }] })])
     const client = createApiClient({ baseUrl: () => 'http://h', token: () => null, fetch: fetchImpl })

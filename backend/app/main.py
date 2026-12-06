@@ -12,6 +12,7 @@ from app.db.postgres import engine, init_db
 from app.db.sqlite_tuning import optimize_async
 from app.routers.app_usage import router as app_usage_router
 from app.routers.auth import router as auth_router
+from app.routers.calendar import router as calendar_router
 from app.routers.chat import router as chat_router
 from app.routers.extensions import router as extensions_router
 from app.routers.fast import router as fast_router
@@ -176,6 +177,7 @@ app.include_router(health_router)
 app.include_router(extensions_router)
 app.include_router(search_router)
 app.include_router(app_usage_router)
+app.include_router(calendar_router)
 app.include_router(fast_router)
 app.include_router(google_desktop_router)
 

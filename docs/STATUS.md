@@ -16,10 +16,11 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
+| P5.4b → P5.2 (extension host API + calendar extension, mail) | Claude main session | `e:\agentos-core` (`build/desktop-v1`) | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **35 of 52 steps done** (P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+State on 2026-12-06: **36 of 54 steps done** (P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
@@ -34,7 +35,9 @@ never two on the same worktree. **Tests: run only the changed / related test fil
      `config.toml`, secret in Settings → "Google client secret"), restart, Connect once by hand; install Ollama +
      `ollama pull nomic-embed-text`, then `python -m evals.search.run --ollama --out evals/results/search.md`; check
      Screen time / Search Open / `agentosd doctor` in a rebuilt installer.
-   - Next steps: **P5.2 Mail / P5.4 Calendar** (deps met now), P7.2b uninstaller hook, P0.6,
+   - **P5.4a is done** (local commit, pushed with the next batch): Calendar panel + `/calendar/agenda`.
+   - Next steps: **P5.4b** extension → core host API (`require(ext, permission)`) + `calendar` extension, then
+     **P5.2 Mail** over the same API; P7.2b uninstaller hook, P0.6,
      P6.1 radial (needs a by-hand look: no windows popped automatically).
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
@@ -98,6 +101,7 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-06 | P5.4a | HASH | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
 | 2026-12-06 | P1.2b | 21f150a | Web `frontend/` on the pnpm workspace: `src/lib/api.ts` (one `createApiClient`, 401 → `agentos:logout` except sign-in), ChatPanel = chat-ui `useChatSession` + components (web-only suggestions / quota banner), `shared` brand/tokens/ui + Tailwind `@source`, strict + TS 7 typecheck + vitest (8 tests), `package-lock.json` gone, CI on pnpm, `vercel.json` pinned install, Docker from repo root; Vercel install + build rehearsed in a clean clone |
 | 2026-12-06 | P5.1b | 4ca2e8a | Desktop Google sign-in: `core/google_desktop_auth.py` (`DesktopSignIn`: 32-byte single-use state, PKCE S256, 10 min, 5 pending), `routers/google_desktop.py` (`/desktop/start` opens only Google's URL via `Platform.open_url`, loopback `/desktop/callback` saves to the keychain, fixed pages), `google` provider (`google_client_secret`), desktop-aware `/status`, api-client `googleDesktopStart`, desktop `GoogleSection` |
 | 2026-12-06 | P6.3 | 4ca2e8a | Command palette + fast commands: `app/fast/` (safe `ast` math, Start Menu `AppCatalog`, `parse`), `core/fast_commands.py`, `routers/fast.py` (`/fast/parse`, `/fast/open-app` by id), `Platform.start_menu_shortcuts` (Windows), api-client `fast`, desktop `features/palette/` (Ctrl+K) + `lib/chatDraft.ts`; P6.1 dependency dropped (in-app palette first) |

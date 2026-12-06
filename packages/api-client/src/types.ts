@@ -333,6 +333,26 @@ export interface KeyResult {
   restart_required: boolean
 }
 
+/** One event of the day (SPEC-P5.4a); times are ISO strings in the user's timezone. */
+export interface AgendaEvent {
+  title: string
+  start: string
+  end: string
+  all_day: boolean
+  location: string | null
+}
+
+export interface FreeSlot {
+  start: string
+  end: string
+  minutes: number
+}
+
+/** `GET /calendar/agenda`: today / tomorrow from the primary Google Calendar. */
+export type CalendarAgenda =
+  | { connected: true; day: 'today' | 'tomorrow'; date: string; timezone: string; events: AgendaEvent[]; free: FreeSlot[] }
+  | { connected: false; day: 'today' | 'tomorrow'; events: []; free: [] }
+
 /** Google connection state (`/integrations/google/status`). */
 export interface GoogleStatus {
   configured: boolean

@@ -3,6 +3,7 @@
 import { type ClientConfig, createHttp } from './http'
 import {
   createAuthService,
+  createCalendarService,
   createChatService,
   createExtensionsService,
   createFastService,
@@ -30,6 +31,7 @@ export function createApiClient(config: ClientConfig) {
     extensions: createExtensionsService(http),
     search: createSearchService(http),
     fast: createFastService(http),
+    calendar: createCalendarService(http),
   }
 }
 

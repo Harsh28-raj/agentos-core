@@ -3,6 +3,7 @@ import { readSse } from './sse'
 import type {
   ApprovalAction,
   AppUsageSummary,
+  CalendarAgenda,
   ChatReply,
   ContentResult,
   ExtensionsOverview,
@@ -115,6 +116,13 @@ export function createSearchService(http: Http) {
     open: async (path: string, action: 'open' | 'reveal'): Promise<void> => {
       await http.send('POST', '/search/open', { path, action })
     },
+  }
+}
+
+/** Calendar agenda (SPEC-P5.4a): events and free slots for today or tomorrow. */
+export function createCalendarService(http: Http) {
+  return {
+    agenda: (day: 'today' | 'tomorrow' = 'today') => http.get<CalendarAgenda>(`/calendar/agenda?day=${day}`),
   }
 }
 

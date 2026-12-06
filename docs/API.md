@@ -119,6 +119,14 @@ Auth required; 404 in server mode (SPEC-P6.3). No model, no key.
 - `POST /fast/open-app` `{id}` → 204: opens that Start Menu shortcut. Ids come from `/fast/parse`; paths are never
   accepted. 404 unknown id, 501 on an OS without support. The user's own action: no approval, not an agent tool.
 
+## Calendar — `GET /calendar/agenda?day=today|tomorrow`
+Auth required; both modes (SPEC-P5.4a). Read-only, primary Google Calendar of the signed-in user, in
+`DEFAULT_TIMEZONE`: `{connected: true, day, date, timezone, events: [{title, start, end, all_day, location}],
+free: [{start, end, minutes}]}` (ISO times with offset; all-day events first; cancelled and declined events left out;
+free slots of at least 30 min between 09:00 and 18:00, from now for today; all-day and "free" events don't block).
+Not connected (or the token can't be refreshed): `{connected: false, day, events: [], free: []}`. A Google error:
+502 with a fixed message (details only in the log). `day` other than today/tomorrow: 422.
+
 ## App usage (desktop mode only) — `GET /app-usage/summary?period=day|week`
 Auth required; 404 in server mode (SPEC-P6.4). Returns `{available: true, period, timezone, period_start, period_end,
 screen_time_s, apps: [{app, seconds, share, sessions}], days: [{date, seconds}]}`: today, or the last 7 days, in the
