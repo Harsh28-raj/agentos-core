@@ -388,7 +388,11 @@ _BRIDGE_IMPORTS = {
     "output_filter.py": {("app.ai.redaction", ("REDACTED", "has_code_keyword", "redact_codes"))},
 }
 # Third-party libraries one file may use, beyond pydantic and the MCP SDK.
-_FILE_LIBRARIES = {"signing.py": {"cryptography"}}  # ed25519 release signatures (SPEC-P3.2)
+_FILE_LIBRARIES = {
+    "signing.py": {"cryptography"},  # ed25519 release signatures (SPEC-P3.2)
+    "registry.py": {"httpx"},        # registry index + release downloads, imported lazily (SPEC-P3.3)
+    "host_client.py": {"httpx"},     # extension side of the core host API, runs in the extension (SPEC-P5.4b)
+}
 
 
 def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool, bridge: set,

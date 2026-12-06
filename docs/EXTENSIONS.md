@@ -194,6 +194,28 @@ only, revoked on stop/crash; `HostTokens`). It sends the token as `X-Extension-T
 `GET /calendar/agenda?day=` (P5.4b, `calendar`), `GET /gmail/digest?hours=` (P5.2a, `gmail`; codes redacted, no
 codes endpoint), `GET /gmail/triage?hours=` (P5.2b, `gmail`).
 
+## Registry and install (P3.3, [spec](specs/SPEC-P3.3-extension-registry.md), D-49)
+The registry is the GitHub repo `<name>-extensions`; `EXTENSIONS_REGISTRY_URL` points at its `index.json`:
+```json
+{"format": 1, "extensions": [{"id": "notes", "name": "Notes", "version": "1.0.0", "publisher": "agentos",
+  "description": "...", "url": "https://github.com/.../notes-1.0.0.zip", "sha256": "<64 hex>", "signature": "<b64>",
+  "permissions": ["files.read"], "full_trust": false, "size": 12345}]}
+```
+`id`, `version`, `publisher`, `sha256`, `signature` come from `agentos ext-sign` (P3.2); `permissions` / `full_trust`
+are what the install prompt shows. The release zip has `manifest.json` at its root (no `.venv`, no symlinks).
+
+`app/extensions/installer.py` (`ExtensionInstaller`), one operation at a time:
+- **install:** fresh index → the approved version must still be offered → download into
+  `~/.<name>/extensions/.staging-<random>/` → `verify_release` with the shipped keys (signature, then sha256) →
+  `safe_extract` → the loader's checks as a user extension (so `runtime: core` is refused) → the manifest's id, version
+  and publisher must equal the signed ones and its permissions must be a subset of the approved ones (full trust only
+  if approved) → move to `<id>/` → `uv` env (`default_uv()`: bundled next to `agentosd`, else PATH) → host `reload()` +
+  `load(id)` (starts now unless turned off). Any failure leaves no folder behind.
+- **update:** the same, staged while the old version runs; then stop, old folder to `.trash-<random>/`, new folder in,
+  env; any failure puts the old folder back and starts it again.
+- **uninstall:** stop, move to `.trash-*` (gone from discovery at once), delete, delete its declared keychain secrets;
+  the router drops it from `disabled_extensions`. Built-ins cannot be uninstalled or updated.
+
 ## Coming next
 
 | Step | Adds |

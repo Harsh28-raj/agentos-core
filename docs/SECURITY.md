@@ -35,6 +35,12 @@
   `mail_digest` tool, extension output) runs through `redact_codes`. Mail triage (SPEC-P5.2b) builds its prompt
   only from that redacted digest, tells the model that message text is untrusted data, and re-redacts the summary;
   the eval includes a prompt-injection newsletter (classed correctly).
+- **Extension installs** (SPEC-P3.3, D-47, D-49): only releases whose signature verifies against a publisher key
+  shipped with the app (`trusted_keys.json`), then whose sha256 matches; https only (also after redirects), bounded
+  downloads, a zip unpacked defensively (no traversal, symlinks, `.venv`, zip bombs) into a dot-folder that discovery
+  ignores. The signed manifest is the authority: an install is refused when it asks for a permission or full trust the
+  user did not accept. Installed extensions are user extensions: every tool asks for approval, no core context, a
+  host-API token only with a mediated permission, only declared secrets. Uninstall deletes their keychain entries.
 - **Desktop OAuth** (SPEC-P5.1b): installed-app flow with PKCE (S256) and a loopback redirect to
   `127.0.0.1:<port>`. The state is 32 random bytes, kept in memory, single use, 10 minutes, at most 5 pending, bound
   to the user who called `start`; the callback needs no token because only that state proves the flow. The backend

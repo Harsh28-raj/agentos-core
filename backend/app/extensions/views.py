@@ -6,7 +6,9 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from .loader import LoadedExtension, Problem
-from .permissions import describe
+from .manifest import SemVer
+from .permissions import describe, describe_permissions
+from .registry import RegistryEntry
 from .supervisor import ExtensionState, ExtensionStatus
 from .usage import ExtensionUsage
 
@@ -61,3 +63,18 @@ def build_view(ext: LoadedExtension, status: ExtensionStatus | None, usage: Exte
 def problem_dict(problem: Problem) -> dict[str, str]:
     """Folder name only, not the full path: the page needs to say which folder, not where the user's home is."""
     return {"id": problem.id, "folder": problem.folder.name, "reason": problem.reason}
+
+
+def registry_entry_dict(entry: RegistryEntry, installed: LoadedExtension | None) -> dict[str, Any]:
+    """One registry entry for the install prompt (SPEC-P3.3): what it asks for and how it relates to what is here."""
+    installed_version = installed.manifest.version if installed else None
+    return {
+        "id": entry.id, "name": entry.name, "version": entry.version, "publisher": entry.publisher,
+        "description": entry.description, "size": entry.size,
+        "permissions": describe_permissions(entry.permissions, full_trust=entry.full_trust),
+        "full_trust": entry.full_trust,
+        "installed_version": installed_version,
+        "builtin": bool(installed and installed.builtin),
+        "update_available": bool(installed and not installed.builtin
+                                 and entry.semver() > SemVer.parse(installed.manifest.version)),
+    }

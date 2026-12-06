@@ -67,6 +67,12 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   install folder.
 
 ## Extensions
+- **Python's `zipfile` on Windows turns `\` in entry names into `/`, when writing and when reading** (`ZipInfo`
+  uses `os.sep`). A zip-slip test with `a\b.py` passes on Linux and fails on Windows; test `..\evil.py`, which
+  every OS must refuse (SPEC-P3.3).
+- **A new third-party import in `app/extensions/` fails `test_extension_manifest.py`'s boundary test** (CI went red
+  on cc3345f for `httpx` in `host_client.py`). Add the file to `_FILE_LIBRARIES` with a reason, and run that test
+  whenever the package changes.
 - **Every extension is a process, and the idle-RAM budget counts the whole tree**: starting the AI Usage built-in at
   boot took the frozen sidecar from ~180 to 281 MB (core 195 + extension 84; the core also pays ~18 MB for importing
   the MCP client). Extensions start on first use (`ExtensionHost.ensure_started()`); keep it that way.

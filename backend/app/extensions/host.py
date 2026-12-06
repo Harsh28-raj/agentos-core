@@ -17,7 +17,7 @@ from pathlib import Path
 from app.platform import current
 
 from .core_runtime import CoreRuntime
-from .envs import EnvManager
+from .envs import EnvManager, default_uv
 from .gateway import Gateway
 from .host_api import HostAccess
 from .loader import DiscoveryResult, ExtensionRoot, LoadedExtension, Problem, current_core_version, discover
@@ -55,12 +55,15 @@ class ExtensionDisabled(RuntimeError):
 
 class ExtensionHost:
     def __init__(self, discovery: DiscoveryResult, supervisor: Supervisor, *, disabled: Iterable[str] = (),
-                 secrets: KeychainSecrets | None = None) -> None:
+                 secrets: KeychainSecrets | None = None,
+                 rediscover: Callable[[], DiscoveryResult] | None = None) -> None:
+        """`rediscover` (blocking) re-reads the extension folders after an install or uninstall (SPEC-P3.3)."""
         self._discovery = discovery
         self._supervisor = supervisor
         self._disabled = set(disabled)
         self._secrets = secrets
-        self.gateway = Gateway(supervisor, discovery.get)
+        self._rediscover = rediscover
+        self.gateway = Gateway(supervisor, self.installed)
         self._starting: asyncio.Task[object] | None = None
 
     def start(self) -> None:
@@ -91,6 +94,27 @@ class ExtensionHost:
 
     def statuses(self) -> dict[str, ExtensionStatus]:
         return self._supervisor.statuses()
+
+    # --- install / uninstall (SPEC-P3.3): the installer's `HostControl` -----------------------------------------------
+
+    def installed(self, extension_id: str) -> LoadedExtension | None:
+        return self._discovery.get(extension_id)
+
+    async def reload(self) -> None:
+        """Re-reads the extension folders; running extensions keep running."""
+        if self._rediscover is not None:
+            self._discovery = await asyncio.to_thread(self._rediscover)
+
+    async def unload(self, extension_id: str) -> None:
+        """Stops the extension if it ever started (before its folder is replaced or deleted)."""
+        if self._supervisor.status(extension_id) is not None:
+            await self._supervisor.stop(extension_id)
+
+    async def load(self, extension_id: str) -> None:
+        """Starts a newly installed or updated extension now, unless the user turned it off."""
+        ext = self._known(extension_id)
+        if extension_id not in self._disabled:
+            await self._supervisor.start(ext)
 
     # --- the Extensions page (SPEC-P2.6) ----------------------------------------------------------------------------
 
@@ -195,8 +219,9 @@ async def open_extension_host(roots: Sequence[ExtensionRoot], *, supervisor: Sup
     if supervisor is None:
         core = await _core_launch(core_context, discovery)
         secrets = secrets or KeychainSecrets(current())
-        supervisor = Supervisor(EnvManager(), secrets, options=SupervisorOptions(core=core, host=host_access))
-    host = ExtensionHost(discovery, supervisor, disabled=disabled, secrets=secrets)
+        supervisor = Supervisor(EnvManager(default_uv()), secrets, options=SupervisorOptions(core=core, host=host_access))
+    host = ExtensionHost(discovery, supervisor, disabled=disabled, secrets=secrets,
+                         rediscover=lambda: discover(roots, core_version=current_core_version()))
     logger.info("Extensions: %d found, %d skipped; they start on first use", len(discovery.extensions),
                 len(discovery.problems))
     try:

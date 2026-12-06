@@ -11,6 +11,8 @@ import asyncio
 import hashlib
 import logging
 import os
+import shutil
+import sys
 import sysconfig
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -77,6 +79,17 @@ async def run_command(argv: Sequence[str], *, cwd: Path, timeout_s: float) -> Co
         await process.wait()
         raise EnvError(f"{Path(argv[0]).name} did not finish within {timeout_s:.0f} s") from None
     return CommandResult(process.returncode or 0, tail.decode("utf-8", errors="replace"))
+
+
+def default_uv() -> str:
+    """`uv` next to the frozen `agentosd` (an installer that bundles it), else the one on PATH, else plain "uv" (the
+    env build then fails with a clear "cannot run uv" error)."""
+    exe = f"uv{sysconfig.get_config_var('EXE') or ''}"
+    if getattr(sys, "frozen", False):
+        bundled = Path(sys.executable).with_name(exe)
+        if bundled.is_file():
+            return str(bundled)
+    return shutil.which("uv") or "uv"
 
 
 def requirements_hash(path: Path) -> str:

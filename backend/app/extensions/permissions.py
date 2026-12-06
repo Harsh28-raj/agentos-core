@@ -7,7 +7,7 @@ extensions install. Secrets come from the OS keychain, one namespace per extensi
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -45,9 +45,14 @@ FULL_TRUST = PermissionInfo(
 
 
 def describe(manifest: ExtensionManifest) -> list[dict[str, Any]]:
-    """What the Extensions page shows (and the install prompt in P3.5), most important first."""
-    items = [{"id": "full_trust", **_info(FULL_TRUST)}] if manifest.full_trust else []
-    items += [{"id": str(p), **_info(PERMISSION_INFO[p])} for p in manifest.permissions]
+    """What the Extensions page shows, most important first."""
+    return describe_permissions(manifest.permissions, full_trust=manifest.full_trust)
+
+
+def describe_permissions(permissions: Iterable[Permission], *, full_trust: bool) -> list[dict[str, Any]]:
+    """The same list for a registry entry before it is downloaded (the install prompt, SPEC-P3.3 / P3.5)."""
+    items = [{"id": "full_trust", **_info(FULL_TRUST)}] if full_trust else []
+    items += [{"id": str(p), **_info(PERMISSION_INFO[p])} for p in permissions]
     return items
 
 

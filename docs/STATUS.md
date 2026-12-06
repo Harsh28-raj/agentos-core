@@ -80,8 +80,10 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
-4. **Not wired yet (by design):** `uv` for user extensions and the registry install flow (P3.3; built-ins don't
-   need it, D-46); P3.3 also needs the real publisher key (P3.2 owner action).
+4. **P3.3 is done** (registry install / update / uninstall API). Still open: the installer does not ship `uv.exe`
+   (`envs.default_uv()` looks next to `agentosd`, then PATH; without it a Python extension install answers 503), the
+   `<name>-extensions` registry repo does not exist yet, and nothing verifies until the owner adds the real publisher
+   key (P3.2 owner action).
 5. **Owner decided not to reuse Open Vetta** (Apache-2.0, Electron/TS): at most a design reference for P3.1/P3.3.
 
 ## Ready to start now (deps met)
@@ -112,6 +114,7 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 |---|---|---|---|
 | 2026-12-06 | P5.2b | (next commit) | Mail triage: `core/mail_triage.py` (one JSON-mode call per digest: Important / FYI only for uncategorised, unstarred mail, `source: model`; 2-5 sentence summary capped + re-redacted; failure → label digest, `triaged: false`; 15 min cache), `core/ttl_cache.py`, `mail_digest` `is_uncategorised` + `source` + 60 s cache, `llm.get_json_llm/ask_json`, `GET /mail/triage`, `GET /ext-host/gmail/triage`, `mail_summary` tool, desktop Summary + "AI" mark; eval `evals/mail` 97.5 % (40 cases) in the README |
 | 2026-12-06 | P5.2a | f68982d | Mail digest + OTP card: `redaction.find_codes`, `core/mail_digest.py` (classes from Gmail labels, newest 50, spam only counted, codes redacted; `.codes()` last 15 min, keyword needed, 10 min expiry), `GET /mail/digest`, desktop-only `GET /mail/codes` (`no-store`), `GET /ext-host/gmail/digest` (permission `gmail`), `mail` built-in, api-client `mail`, desktop Mail panel (OTP card polls 15 s, Copy, hides at expiry, `gcTime 0`) |
+| 2026-12-06 | P3.3 | (next commit) | Registry + install / update / uninstall: `registry.py` (index format 1, bad entries skipped, 10 min cache, https-only capped `HttpxFetcher`), `archive.py` (safe unzip), `installer.py` (stage → shipped-key signature + sha256 → unzip → loader checks → signed manifest within the approved permissions, D-49 → swap → `uv` env → start; update rollback; uninstall deletes folder + secrets), `ExtensionHost.reload/load/unload`, `GET /extensions/registry`, `POST /extensions/install`, `POST /extensions/{id}/update`, `DELETE /extensions/{id}`, `EXTENSIONS_REGISTRY_URL`; 63 tests. Also fixes the red CI of cc3345f (`host_client.py` httpx in the boundary test) |
 | 2026-12-06 | P5.4b | cc3345f | Extension → core host API (D-48): `extensions/host_api.py` (per-start tokens, only for mediated permissions, revoked on stop/crash), `host_client.py`, `deps.get_extension_caller`, `routers/ext_host.py` (`/ext-host/calendar/agenda` after `require`), `config.PORT` set by `serve`, `calendar` built-in |
 | 2026-12-06 | P5.4a | 4c8e707 | Calendar agenda: `core/calendar_agenda.py` (parse, free slots 09-18 ≥ 30 min, today from now), `GET /api/v1/calendar/agenda`, api-client `calendar.agenda`, desktop Calendar panel; P5.4 split (extension over a permission-checked host API = P5.4b, which Mail P5.2 needs too) |
 | 2026-12-06 | P1.2b | 21f150a | Web `frontend/` on the pnpm workspace: `src/lib/api.ts` (one `createApiClient`, 401 → `agentos:logout` except sign-in), ChatPanel = chat-ui `useChatSession` + components (web-only suggestions / quota banner), `shared` brand/tokens/ui + Tailwind `@source`, strict + TS 7 typecheck + vitest (8 tests), `package-lock.json` gone, CI on pnpm, `vercel.json` pinned install, Docker from repo root; Vercel install + build rehearsed in a clean clone |

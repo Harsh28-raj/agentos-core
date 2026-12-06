@@ -187,6 +187,17 @@ Auth required; 404 in server mode (SPEC-P2.6).
   keychain and restarts the extension if it runs. `DELETE` same path removes it. 400 undeclared name, 404 unknown
   extension, 503 keychain unavailable. Values are never returned. Each extension also lists `full_trust`,
   `permissions: [{id, label, description, risk}]` and `secrets: [{name, description, set}]` (SPEC-P3.1).
+- **Registry (SPEC-P3.3):** `GET /extensions/registry?refresh=false` → `{available, reason, entries: [{id, name, version,
+  publisher, description, size, permissions: [{id, label, description, risk}], full_trust, installed_version, builtin,
+  update_available}]}`; the index is cached 10 min (`refresh=true` re-reads it); an unreachable or malformed registry
+  answers 200 with `available: false` and a reason.
+- `POST /extensions/install` `{id, version, permissions: [..], full_trust}` (exactly what the prompt showed) → 201 +
+  that extension. `POST /extensions/{id}/update` `{version, permissions, full_trust}` → 200 + that extension.
+  `DELETE /extensions/{id}` → 204 (stops it, deletes its folder and keychain secrets, drops it from
+  `disabled_extensions`). Errors: 404 not in the registry / not installed, 409 built-in, already installed, not newer,
+  registry now offers another version, or the release asks for a permission / full trust not approved, 400 signature,
+  checksum, archive or manifest check failed, 502 registry or download failed, 503 `uv` missing or the env build
+  failed, 500 the extensions folder could not be changed, 422 bad body.
 
 ## Upload — `POST /upload`
 `multipart/form-data` field `file`: `.pdf`, `.png`, `.jpg`, `.jpeg`, `.webp`, max `MAX_UPLOAD_MB` (10).

@@ -426,3 +426,12 @@ only. This is the one documented exception to CLAUDE.md rule 1: the identity com
 **Why:** permissions are enforced where the core mediates (FINAL_PLAN §5, SPEC-P3.1), and Google credentials stay in
 one process. Alternatives rejected: built-ins reading the keychain directly (no enforcement), keeping Mail/Calendar in
 the core (FINAL_PLAN wants them as extensions). SPEC-P5.4b.
+
+## D-49 The signed manifest decides an extension's permissions; installs need the user's exact approval (2026-12-06)
+**Decision:** the registry's `permissions` / `full_trust` fields are only what the install prompt shows; they are not
+signed. The install request carries the version, permissions and full-trust flag the user accepted. After the release
+verifies (D-47) and unpacks, its `manifest.json` (covered by the signed sha256) must ask for no permission outside that
+set and may be full trust only if that was accepted; it may ask for less. The registry must still offer the accepted
+version, or the user reviews it again. An update goes through the same prompt.
+**Why:** the signature covers the file, not the index, so a tampered or stale index could show fewer permissions than
+the extension declares. Checking the signed manifest against what the user saw makes the prompt binding. SPEC-P3.3.

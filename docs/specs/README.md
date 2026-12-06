@@ -27,6 +27,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P4.1c-search-cleanup.md](SPEC-P4.1c-search-cleanup.md) | P4.1c | done |
 | [SPEC-P2.2-mcp-runner.md](SPEC-P2.2-mcp-runner.md) | P2.2 | done |
 | [SPEC-P2.3-extension-gateway.md](SPEC-P2.3-extension-gateway.md) | P2.3 | done |
+| [SPEC-P3.3-extension-registry.md](SPEC-P3.3-extension-registry.md) | P3.3 | done |
 | [SPEC-P4.1-filename-index.md](SPEC-P4.1-filename-index.md) | P4.1 | done |
 
 ## Template
