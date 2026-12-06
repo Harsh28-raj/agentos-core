@@ -157,3 +157,8 @@ starts the watcher, runs a first scan when the index is empty and registers the 
 results (never programs or scripts, never deny-listed paths). The `search` built-in extension gives the agent
 `search_files` / `search_content` over the same databases (read-only), and the desktop Search panel shows results as
 you type.
+
+## Eval (P4.6, [spec](specs/SPEC-P4.6-search-eval.md))
+`backend/evals/search/`: 47 queries over a generated 705-file tree (look-alike distractors), real filename index +
+content pipeline. Keyword-only: files hit@5 97 %, content 100 %, overall 98 % (target 80 %). Meaning cases need
+Ollama (`--ollama`). Run: `cd backend && python -m evals.search.run --out evals/results/search.md`.

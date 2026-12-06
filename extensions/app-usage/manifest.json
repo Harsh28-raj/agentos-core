@@ -1,0 +1,11 @@
+{
+  "manifest_version": 1,
+  "id": "app-usage",
+  "name": "App Usage",
+  "version": "1.0.0",
+  "publisher": "agentos",
+  "description": "Screen time: how long you used each app today or this week, and time per day. Window titles are never stored.",
+  "core": { "min": "0.1.0" },
+  "server": { "type": "python", "runtime": "core", "module": "app_usage_ext", "root": "server" },
+  "read_only_tools": ["app_usage_summary"]
+}

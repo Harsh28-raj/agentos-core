@@ -26,3 +26,11 @@ export function formatBytes(bytes: number): string {
   }
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
 }
+
+/** `3725` → `1 h 2 min`; under a minute → `< 1 min` (screen time). */
+export function formatDuration(seconds: number): string {
+  if (seconds < 60) return '< 1 min'
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return hours ? `${hours} h ${minutes} min` : `${minutes} min`
+}

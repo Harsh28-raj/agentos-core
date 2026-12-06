@@ -17,12 +17,14 @@ import anyio
 from sqlalchemy import Table, delete, func, insert, select, text
 from sqlalchemy.engine import Engine
 
+from .app_usage import MAX_INTERVAL_S, AppInterval, intervals_from_rows
 from .models import (
     TABLES,
     DiskUsage,
     ProcessSnapshot,
     ProcessUsage,
     SystemSample,
+    app_usage,
     metadata,
     process_samples,
     system_samples,
@@ -81,6 +83,11 @@ class CollectorStore:
     async def insert_process_snapshots(self, snapshots: Sequence[ProcessSnapshot]) -> None:
         rows = [{"ts": _epoch(snap.ts), **asdict(p)} for snap in snapshots for p in snap.processes]
         await self._write([(insert(process_samples), rows)])
+
+    async def insert_app_intervals(self, intervals: Sequence[AppInterval]) -> None:
+        rows = [{"ts": _epoch(i.start), "end_ts": _epoch(i.end), "app": i.app[:260], "title_hash": i.title_hash}
+                for i in intervals]
+        await self._write([(insert(app_usage), rows)])
 
     async def purge_older_than(self, cutoff: datetime, batch_rows: int = PURGE_BATCH_ROWS) -> int:
         """Deletes samples older than `cutoff` from every table in bounded batches; returns how many rows."""
@@ -143,3 +150,12 @@ class CollectorStore:
                  .order_by(process_samples.c.ts, process_samples.c.id))
         with self.engine.connect() as conn:
             return _snapshots(conn.execute(query).all())
+
+    def app_intervals_between(self, start: datetime, end: datetime) -> list[AppInterval]:
+        """Intervals that overlap [start, end), oldest first (not clipped; `summarize` clips)."""
+        lower = _epoch(start) - int(MAX_INTERVAL_S) - 1  # no interval is longer, so the ts index bounds the scan
+        query = (select(app_usage).where(app_usage.c.ts >= lower, app_usage.c.ts < _epoch(end),
+                                         app_usage.c.end_ts > _epoch(start))
+                 .order_by(app_usage.c.ts, app_usage.c.id))
+        with self.engine.connect() as conn:
+            return intervals_from_rows(conn.execute(query).all())

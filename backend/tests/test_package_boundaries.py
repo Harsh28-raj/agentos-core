@@ -15,6 +15,7 @@ PACKAGES = {
     "collectors": {"sqlalchemy", "anyio", "psutil"},  # the app injects the tuned engine for collectors.db (SPEC-P1.8)
     "search": {"watchdog", "pypdf", "numpy", "httpx"},  # watcher, lazy PDF parser, lazy cosine + Ollama client (P4.3)
     "health": set(),  # rules only: the app passes samples and OS facts in (SPEC-P2.5)
+    "fast": set(),  # math + app matching; the app passes the Start Menu shortcut paths in (SPEC-P6.3)
 }
 
 

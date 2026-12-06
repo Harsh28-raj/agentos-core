@@ -43,14 +43,18 @@ class BatchWriter(Generic[T]):
         return len(self._items)
 
     async def add(self, item: T) -> None:
+        self.buffer(item)
+        is_full = len(self._items) >= self._policy.max_rows
+        if is_full or self._clock() - self._oldest_at >= self._policy.max_age_s:
+            await self.flush()
+
+    def buffer(self, item: T) -> None:
+        """Adds without flushing (shutdown: `flush()` follows)."""
         if len(self._items) == self._policy.max_buffered:
             logger.warning("collector buffer full (%d); dropping the oldest sample", len(self._items))
         self._items.append(item)
         if self._oldest_at is None:
             self._oldest_at = self._clock()
-        is_full = len(self._items) >= self._policy.max_rows
-        if is_full or self._clock() - self._oldest_at >= self._policy.max_age_s:
-            await self.flush()
 
     async def flush(self) -> None:
         if not self._items:

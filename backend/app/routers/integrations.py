@@ -1,4 +1,5 @@
-"""Per-user Google OAuth (Gmail + Calendar). Tokens are stored Fernet-encrypted in user_tokens.
+"""Per-user Google OAuth (Gmail + Calendar). Tokens go to `token_store()`: the OS keychain in desktop mode,
+Fernet-encrypted `user_tokens` on a server (SPEC-P5.1).
 
 Flow (bound to the browser that finishes it, so a consent link cannot be planted on someone else):
   1. POST /authorize (authenticated) -> Google consent URL with a signed `state` naming the user.
@@ -20,13 +21,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
 
 from app.ai.tools.google_auth import is_connected
 from app.core import brand, config
 from app.core.deps import CurrentUser, get_current_user
-from app.core.security import create_access_token, decode_token, encrypt_token
-from app.db.models import UserToken
+from app.core.google_tokens import TokenStoreUnavailable, token_store
+from app.core.security import create_access_token, decode_token
 from app.db.postgres import AsyncSessionLocal
 
 logger = logging.getLogger(__name__)
@@ -62,6 +62,9 @@ def _flow():
 @router.get("/status")
 async def google_status(user: CurrentUser = Depends(get_current_user)):
     connected = await run_in_threadpool(is_connected, user.id)
+    if config.DESKTOP:  # the desktop app connects through /desktop/start (SPEC-P5.1b)
+        from app.routers.google_desktop import desktop_configured
+        return {"configured": desktop_configured(), "connected": connected}
     return {"configured": oauth_configured(), "connected": connected}
 
 
@@ -115,27 +118,21 @@ async def google_complete(request: CompleteRequest, user: CurrentUser = Depends(
     try:
         flow = _flow()
         await run_in_threadpool(flow.fetch_token, code=request.code)
-        encrypted = encrypt_token(json.loads(flow.credentials.to_json()))
+        info = json.loads(flow.credentials.to_json())
     except Exception:
         logger.exception("Google OAuth token exchange failed")
         raise HTTPException(status_code=400, detail="Google sign-in failed. Please try again.") from None
-    async with AsyncSessionLocal() as session:
-        record = (await session.execute(
-            select(UserToken).where(UserToken.user_id == user.id, UserToken.service_name == "google")
-        )).scalars().first()
-        if record:
-            record.encrypted_data = encrypted
-        else:
-            session.add(UserToken(user_id=user.id, service_name="google", encrypted_data=encrypted))
-        await session.commit()
+    try:
+        await run_in_threadpool(token_store().save, user.id, info)
+    except TokenStoreUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
     return {"connected": True}
 
 
 @router.delete("")
 async def google_disconnect(user: CurrentUser = Depends(get_current_user)):
-    if not AsyncSessionLocal:
-        raise HTTPException(status_code=503, detail="Database not configured.")
-    async with AsyncSessionLocal() as session:
-        await session.execute(delete(UserToken).where(UserToken.user_id == user.id, UserToken.service_name == "google"))
-        await session.commit()
+    try:
+        await run_in_threadpool(token_store().delete, user.id)
+    except TokenStoreUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from None
     return {"connected": False}

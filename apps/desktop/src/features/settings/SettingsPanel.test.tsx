@@ -5,7 +5,7 @@ import { SettingsPanel } from './SettingsPanel'
 
 describe('SettingsPanel', () => {
   it('shows key status and where data lives', async () => {
-    const { client } = fakeClient(settingsView({ keys: { groq: 'set', tavily: 'not_set', openai: 'not_set', anthropic: 'unavailable' } }))
+    const { client } = fakeClient(settingsView({ keys: { groq: 'set', tavily: 'not_set', openai: 'not_set', anthropic: 'unavailable', google: 'not_set' } }))
     renderWithApi(<SettingsPanel />, client)
     expect(await screen.findByText('C:\\Users\\me\\.agentos\\data')).toBeInTheDocument()
     expect(screen.getAllByText('Saved')).toHaveLength(1)

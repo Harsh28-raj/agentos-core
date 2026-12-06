@@ -2,6 +2,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import { BRAND } from 'shared/brand'
 
+import { CommandPalette } from '../features/palette/CommandPalette'
 import { useDarkTheme } from '../theme/useDarkTheme'
 import { type Panel, PANELS } from './panels'
 
@@ -9,7 +10,8 @@ interface AppProps {
   panels?: readonly Panel[]
 }
 
-/** Shell: HUD sidebar (labelled nav, animated active marker) + the active panel with a short fade/slide.
+/** Shell: HUD sidebar (labelled nav, animated active marker) + the active panel with a short fade/slide, and the
+ *  Ctrl+K command palette (SPEC-P6.3).
  *  Motion respects the OS reduced-motion setting (`reducedMotion="user"`). */
 export function App({ panels = PANELS }: AppProps) {
   useDarkTheme()
@@ -63,6 +65,7 @@ export function App({ panels = PANELS }: AppProps) {
             )}
           </AnimatePresence>
         </main>
+        <CommandPalette panels={panels} onNavigate={setActiveId} />
       </div>
     </MotionConfig>
   )

@@ -51,6 +51,14 @@ describe('createApiClient', () => {
     expect(calls.map((c) => new Headers(c.init?.headers).get('Authorization'))).toEqual(['Bearer first', 'Bearer second'])
   })
 
+  it('starts the desktop Google sign-in with a POST', async () => {
+    const { calls, fetchImpl } = fakeFetch([json(200, { url: 'https://accounts.google.com/x', opened: true })])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    await expect(client.integrations.googleDesktopStart()).resolves.toEqual({ url: 'https://accounts.google.com/x', opened: true })
+    expect(calls[0]?.url).toBe('http://h/api/v1/integrations/google/desktop/start')
+    expect(calls[0]?.init?.method).toBe('POST')
+  })
+
   it('turns FastAPI errors into ApiError with the server message', async () => {
     const { fetchImpl } = fakeFetch([json(409, { detail: 'busy' }), json(422, { detail: [{ msg: 'Value error, bad title' }] })])
     const client = createApiClient({ baseUrl: () => 'http://h', token: () => null, fetch: fetchImpl })
@@ -108,5 +116,17 @@ describe('settings service', () => {
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ values: { groq_model: 'x', search_folders: null } })
     expect(calls[1]?.url).toBe('http://h/settings/keys/groq')
     expect(calls[1]?.init?.method).toBe('PUT')
+  })
+})
+
+describe('fast service', () => {
+  it('parses text and opens an app by id (204, no body)', async () => {
+    const answer = { math: { expression: '6*7', display: '42' }, apps: [] }
+    const { calls, fetchImpl } = fakeFetch([json(200, answer), new Response(null, { status: 204 })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => 't', fetch: fetchImpl })
+    await expect(client.fast.parse('6*7')).resolves.toEqual(answer)
+    await expect(client.fast.openApp('abc123')).resolves.toBeUndefined()
+    expect(calls[0]?.url).toBe('http://h/fast/parse')
+    expect(JSON.parse(String(calls[1]?.init?.body))).toEqual({ id: 'abc123' })
   })
 })

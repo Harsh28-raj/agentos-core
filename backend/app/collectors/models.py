@@ -37,7 +37,18 @@ process_samples = Table(
     Index("ix_process_samples_ts", "ts"),
 )
 
-TABLES = (system_samples, process_samples)
+# One row per stretch of time one app (and one window title) was in front (SPEC-P6.4); titles only as keyed hashes
+app_usage = Table(
+    "app_usage", metadata,
+    Column("id", Integer, primary_key=True),
+    Column("ts", Integer, nullable=False),  # start, Unix seconds UTC (named ts so the retention job covers it)
+    Column("end_ts", Integer, nullable=False),
+    Column("app", String(260), nullable=False),
+    Column("title_hash", String(32), nullable=False),
+    Index("ix_app_usage_ts", "ts"),
+)
+
+TABLES = (system_samples, process_samples, app_usage)
 
 
 @dataclass(frozen=True, slots=True)

@@ -3,6 +3,7 @@
 A self-contained package (D-33): it imports only itself, the standard library, SQLAlchemy, anyio and psutil. The app
 creates and tunes the SQLite engine and passes it in; this package never imports `app.*`.
 """
+from .app_usage import AppInterval, AppSampler, AppUsageCollector, hash_title, summarize
 from .base import Collector, ScheduledJob
 from .jobs import CollectJob, CollectorOptions, CollectorsRuntime, RetentionJob
 from .models import DiskUsage, ProcessSnapshot, ProcessUsage, SystemSample
@@ -13,7 +14,8 @@ from .writer import BatchPolicy, BatchWriter
 DB_FILENAME = "collectors.db"
 
 __all__ = [
-    "DB_FILENAME", "BatchPolicy", "BatchWriter", "CollectJob", "Collector", "CollectorOptions", "CollectorStore",
+    "DB_FILENAME", "AppInterval", "AppSampler", "AppUsageCollector", "BatchPolicy", "BatchWriter", "CollectJob",
+    "Collector", "CollectorOptions", "CollectorStore",
     "CollectorsRuntime", "DiskUsage", "ProcessCollector", "ProcessSnapshot", "ProcessUsage", "RetentionJob",
-    "ScheduledJob", "SystemCollector", "SystemSample",
+    "ScheduledJob", "SystemCollector", "SystemSample", "hash_title", "summarize",
 ]

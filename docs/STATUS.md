@@ -19,9 +19,23 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-06: **27 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1 finished today). Pushed up to 4b92c45
-(P3.2); later commits may be local only (pushes are batched) (pushes are batched to save CI minutes); check `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
+State on 2026-12-06: **34 of 52 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
+`git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
+never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
+(1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
+0. **Batch committed** (P6.4, P7.3, P7.2, P4.6, P5.1, P6.3, P5.1b) in one commit; hashes filled in by the next one.
+   Check CI: `gh run list --branch build/desktop-v1 --limit 3`; fix any red first.
+   - **P5.1b is done**: Settings → Google (Connect opens the browser, polls status 2 s / up to 10 min, Disconnect),
+     `POST /integrations/google/desktop/start` + loopback `callback`, PKCE, tokens in the keychain.
+   - Never commit `backend/evals/results/after.json` / `after.md` (P0.2 state).
+   - Owner actions from this batch: create a Google Cloud "Desktop app" OAuth client (`google_client_id` in
+     `config.toml`, secret in Settings → "Google client secret"), restart, Connect once by hand; install Ollama +
+     `ollama pull nomic-embed-text`, then `python -m evals.search.run --ollama --out evals/results/search.md`; check
+     Screen time / Search Open / `agentosd doctor` in a rebuilt installer.
+   - Next steps: **P5.2 Mail / P5.4 Calendar** (deps met now), P7.2b uninstaller hook, P1.2b (Vercel check), P0.6,
+     P6.1 radial (needs a by-hand look: no windows popped automatically).
 1. **P1.9 is done**: installer built, installed, tray → Quit stops shell + backend (after fixing a Quit deadlock,
    GOTCHAS), uninstall keeps `~\.agentos`. The NSIS license review (item 3) is still open before shipping.
    **P2.4 is done**: `extensions/ai-usage` is the first built-in; built-ins run on the core runtime (D-46: no `uv` in
@@ -33,12 +47,22 @@ State on 2026-12-06: **27 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6, P4.5
    **P4.5 is done**: filename index wired (all drives, watcher, first scan, rescan job), `/api/v1/search/*`,
    `search` built-in, Search panel. Check Open / Show in folder once by hand in the installed app.
    **P3.1 is done**: permissions shown + `require()` check, declared secrets from the keychain, set on the page.
+   **P6.3 is done**: Ctrl+K command palette + `app/fast` (math, Start Menu apps by id, panels, hand-off to Chat).
+   **P5.1 is done**: Google tokens in the keychain on desktop (`app/core/google_tokens.py`), server unchanged.
+   **P5.1b is done**: desktop OAuth flow (loopback + PKCE); P5.2 / P5.4 (Mail, Calendar extensions) can start.
+   **P4.6 is done**: search eval, 98 % top-5 keyword-only (`evals/results/search.md`); the 5 meaning cases need
+   Ollama (owner: install it, `ollama pull nomic-embed-text`, rerun with `--ollama`).
+   **P7.3 is done**: `agentos doctor [--json]` (10 checks, no daemon needed, paste-safe output).
+   **P7.2 is done**: `agentos wipe` (data folder, shell WebView data, keychain entries; refuses while the app runs).
+   The uninstaller option that calls it is **P7.2b** (needs an installer build and a by-hand uninstall).
+   **P6.4 is done**: App Usage collector (5 s, titles only as keyed hashes, idle excluded) + `app-usage` built-in +
+   Screen time panel. Check it once in the installed app after rebuilding the sidecar.
    **P3.2 is done**: release signing + `ext-keygen` / `ext-sign`. **Owner action:** create the real publisher key
    (`agentos ext-keygen`, keep it offline) and add its public key to `app/extensions/trusted_keys.json`.
 2. **Next steps, in order** (each in its own worktree, claim first):
    - **P1.2b** web `frontend/` onto `api-client` + `chat-ui` + `shared/ui` (Vercel preview check).
    - **P0.6** non-LLM dependency refresh (any time, alone: touches `requirements.txt`).
-   - **P4.4** plain-language filters (needs P0.5) and **P4.6** search eval set (30–50 queries, top-5 ≥ 80 %).
+   - **P4.4** plain-language filters (needs P0.5).
 3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
@@ -48,8 +72,8 @@ State on 2026-12-06: **27 of 50 steps done** (P1.9, P2.4, P2.5, P4.3, P2.6, P4.5
 
 ## Ready to start now (deps met)
 
-P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pushed:
-`requirements.txt` is free).
+P5.2 Mail · P5.4 Calendar · P7.2b uninstaller hook · P1.2b frontend on pnpm + api-client · P0.6 non-LLM
+dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 ## Blocked
 
@@ -72,7 +96,14 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-06 | P3.1 | HASH | Extension permissions and secrets: plain-language permissions + Full trust on the Extensions page, `require()` for core-mediated APIs, declared secrets from per-extension keychain entries (`ext.<id>.<NAME>`) set from the page (`PUT/DELETE /extensions/{id}/secrets/{name}`, restart to apply) |
+| 2026-12-06 | P5.1b | HASH | Desktop Google sign-in: `core/google_desktop_auth.py` (`DesktopSignIn`: 32-byte single-use state, PKCE S256, 10 min, 5 pending), `routers/google_desktop.py` (`/desktop/start` opens only Google's URL via `Platform.open_url`, loopback `/desktop/callback` saves to the keychain, fixed pages), `google` provider (`google_client_secret`), desktop-aware `/status`, api-client `googleDesktopStart`, desktop `GoogleSection` |
+| 2026-12-06 | P6.3 | HASH | Command palette + fast commands: `app/fast/` (safe `ast` math, Start Menu `AppCatalog`, `parse`), `core/fast_commands.py`, `routers/fast.py` (`/fast/parse`, `/fast/open-app` by id), `Platform.start_menu_shortcuts` (Windows), api-client `fast`, desktop `features/palette/` (Ctrl+K) + `lib/chatDraft.ts`; P6.1 dependency dropped (in-app palette first) |
+| 2026-12-06 | P5.1 | HASH | Google tokens: `core/google_tokens.py` (`DatabaseTokenStore` for servers, `KeychainTokenStore` for desktop: `google_token.<user id>`, user fields only, Windows length cap, old rows migrate then are deleted), `google_auth` + `/integrations/google/complete|DELETE` through `token_store()`, `wipe` deletes the Google entries |
+| 2026-12-06 | P4.6 | HASH | Search eval: `evals/search/` (generated 705-file corpus with look-alikes, 47 cases + 5 meaning cases, real FileIndex + content pipeline), hit@5 files 97 % / content 100 % / overall 98 % keyword-only; CI gates the filename part |
+| 2026-12-06 | P7.2 | HASH | `agentos wipe [--yes] [--dry-run]`: `app/wipe.py` (plan computed first incl. extension secret names; `~/.agentos` moved aside first so a running app stops it with nothing changed; keychain entries by name; WebView data via `Platform.shell_data_dirs`), `brand.APP_IDENTIFIER` (= Tauri identifier, test-enforced); uninstaller hook split off as P7.2b |
+| 2026-12-06 | P7.3 | HASH | `agentos doctor [--json]`: `app/doctor.py` (10 checks: python, data folder, config, keychain, AI keys, databases, migrations, Ollama on loopback only, extensions, OS features; parallel; home shown as `~`; never imports config) |
+| 2026-12-06 | P6.4 | HASH | App Usage: `Platform.foreground_window/idle_seconds` (Windows ctypes), `collectors/app_usage.py` (`AppUsageCollector`, intervals, keyed title hash, `summarize`), `app_usage` table, job `app.usage` (5 s), `core/app_usage_sources.py`, `GET /api/v1/app-usage/summary`, `app-usage` core-runtime built-in, desktop Screen time panel |
+| 2026-12-06 | P3.1 | e0012ed | Extension permissions and secrets: plain-language permissions + Full trust on the Extensions page, `require()` for core-mediated APIs, declared secrets from per-extension keychain entries (`ext.<id>.<NAME>`) set from the page (`PUT/DELETE /extensions/{id}/secrets/{name}`, restart to apply) |
 | 2026-12-06 | P3.2 | 4b92c45 | Extension signing: ed25519 over the canonical `{format, id, version, publisher, sha256}` statement, verified only against shipped `trusted_keys.json` (empty: fail closed until the owner adds the real key), then the zip's sha256; `agentos ext-keygen` / `ext-sign`; D-47 |
 | 2026-12-06 | P4.5 | 33d1485 | Search in the app: `app/core/file_search.py` (all fixed drives, watcher, first scan, `search.rescan` job), `routers/search.py` (files, content with `keyword_only`, status, open/reveal that never runs programs or opens deny-listed paths), `Platform.open_path/reveal_path` (Windows), `search` core-runtime built-in (`search_files`, `search_content`), api-client `search` service, desktop Search panel (debounced, Files/Contents) |
 | 2026-12-06 | P2.6 | 7d43e50 | Extensions page: `disabled_extensions` setting, `ExtensionHost.overview/set_enabled/restart/logs` (`views.ExtensionView`), `routers/extensions.py` (list, PUT enabled, POST restart, GET logs; desktop only), api-client `extensions` service, desktop Extensions panel; verified with the real built-ins. Same commit as P2.5 + P4.3 |

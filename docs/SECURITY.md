@@ -15,13 +15,20 @@
   (desktop mode), always through `get_current_user`, and is used for:
   thread keys (`agentos_new:<uid>_<thread>`), audit-log rows, vector-memory metadata filters, upload folders,
   Google token rows, and `RunnableConfig.configurable.user_id` that tools read. Tests cover cross-user access.
-- **Secrets**: only from environment variables. Google tokens are Fernet-encrypted at rest (`ENCRYPTION_KEY`).
+- **Secrets**: only from environment variables. Google tokens are Fernet-encrypted at rest (`ENCRYPTION_KEY`) on a
+  server; in desktop mode they live in the OS keychain (`google_token.<user id>`: refresh token, scopes, access token;
+  never the client secret), and an older database row moves there on first use (SPEC-P5.1).
   No hardcoded fallback JWT secret: an unset `JWT_SECRET_KEY` produces a random per-process key.
 - **CORS**: `CORS_ORIGINS` (default `*`) with `allow_credentials=False`; auth never uses cookies.
 - **OAuth state**: a 10-minute JWT `{uid, purpose: "google_oauth"}`. The callback stores nothing; the signed-in
   dashboard posts the code to `/integrations/google/complete`, which stores tokens only when the JWT user equals
   `state.uid`. (Storing in the callback let an attacker send a victim their own consent link and receive the victim's
   Google access.) The code travels in the URL fragment, which is not sent to servers or in `Referer`.
+- **Desktop OAuth** (SPEC-P5.1b): installed-app flow with PKCE (S256) and a loopback redirect to
+  `127.0.0.1:<port>`. The state is 32 random bytes, kept in memory, single use, 10 minutes, at most 5 pending, bound
+  to the user who called `start`; the callback needs no token because only that state proves the flow. The backend
+  opens only `https://accounts.google.com/` URLs; the callback pages echo nothing; tokens go to the keychain. The
+  client secret lives in the keychain (`google_client_secret`), never in `config.toml`.
 - **Google scopes** are least-privilege: `gmail.readonly`, `gmail.compose`, `calendar.events`, `calendar.freebusy`
   (no full-mailbox `https://mail.google.com/`, which also allows permanent deletion).
 - **Login timing**: an unknown email still runs one bcrypt check, so response time does not reveal registered emails.

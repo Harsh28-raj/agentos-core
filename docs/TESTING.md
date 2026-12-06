@@ -72,6 +72,11 @@ python -m evals.run_evals --only gmail   # cases whose id or category contains "
 python -m evals.run_evals --run baseline --pin-primary   # resumable, primary model only (see below)
 ```
 
+**Search eval** (SPEC-P4.6, no model, no key): `python -m evals.search.run [--ollama] [--out evals/results/search.md]`
+builds a generated tree (705 files), indexes it with the real filename index and content pipeline and scores 47
+queries (+ 5 meaning cases with `--ollama`) by hit@1 / hit@5 / MRR; target top-5 ≥ 80 %. CI runs the filename part
+(`tests/test_search_eval.py`). Latest numbers: `evals/results/search.md`.
+
 **Works without an LLM key** (`tests/test_no_key.py`, vision §3.6): a fresh process starts the real app with
 `GROQ_API_KEY=""` and checks that auth, threads, metrics, status and logs work, the LLM shows OFFLINE, and chat/stream
 return a clear 503. Extend it whenever a keyless feature ships (usage tracker, health, search).

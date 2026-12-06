@@ -181,6 +181,22 @@ export interface HealthReport {
   reason?: string
 }
 
+/** GET /app-usage/summary (SPEC-P6.4): screen time from the foreground-window collector. Titles are never stored. */
+export interface AppUsageSummary {
+  available: boolean
+  reason: string | null
+  period: 'day' | 'week'
+  screen_time_s: number
+  apps: { app: string; seconds: number; share: number; sessions: number }[]
+  days: { date: string; seconds: number }[]
+}
+
+/** POST /fast/parse (SPEC-P6.3): answers that need no model. App ids are opaque (never paths). */
+export interface FastAnswer {
+  math: { expression: string; display: string } | null
+  apps: { id: string; name: string }[]
+}
+
 /** One filename hit of GET /search/files (SPEC-P4.5). `highlights` are [start, end) spans of `path`. */
 export interface FileResult {
   path: string
@@ -290,7 +306,7 @@ export interface LoginResponse {
 
 /** Desktop settings (SPEC-P1.6). `values` = set in config.toml, `effective` = in use now. */
 export type KeyStatus = 'set' | 'not_set' | 'unavailable'
-export type Provider = 'groq' | 'tavily' | 'openai' | 'anthropic'
+export type Provider = 'groq' | 'tavily' | 'openai' | 'anthropic' | 'google'
 
 export interface SettingValues {
   groq_model: string
@@ -315,4 +331,16 @@ export interface KeyResult {
   provider: Provider
   status: KeyStatus
   restart_required: boolean
+}
+
+/** Google connection state (`/integrations/google/status`). */
+export interface GoogleStatus {
+  configured: boolean
+  connected: boolean
+}
+
+/** Desktop Google sign-in started (SPEC-P5.1b): the consent URL and whether the backend opened the browser. */
+export interface GoogleDesktopStart {
+  url: string
+  opened: boolean
 }

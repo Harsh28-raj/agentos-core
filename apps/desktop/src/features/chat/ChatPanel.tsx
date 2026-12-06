@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BRAND } from 'shared/brand'
 
 import { useApi } from '../../lib/api/useApi'
+import { takeChatDraft } from '../../lib/chatDraft'
 import { confirmAction } from '../../lib/tauri'
 import { BackendStatusCard } from '../backend/BackendStatusCard'
 import { useThreads } from './threads'
@@ -20,7 +21,7 @@ export function ChatPanel() {
   const { client, status } = useApi()
   const threads = useThreads()
   const session = useChatSession({ chat: client?.chat ?? null, threadId: threads.activeId, onActivity: threads.refresh })
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(takeChatDraft)  // text from the command palette, if any
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

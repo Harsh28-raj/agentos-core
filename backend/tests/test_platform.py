@@ -88,12 +88,11 @@ def test_no_keychain_backend_is_unsupported_not_a_crash():
 
 
 def test_unimplemented_features_return_unsupported():
-    for result in (current().foreground_app(), current().pending_os_updates(),
-                   current().enable_autostart(["agentos", "serve"])):
+    for result in (current().pending_os_updates(), current().enable_autostart(["agentos", "serve"])):
         assert isinstance(result, Unsupported) and not result
         assert current().name in str(result)
-    base = Platform()  # startup apps and battery health exist on Windows (SPEC-P2.5), not in the base class
-    for result in (base.battery_health(), base.startup_apps()):
+    base = Platform()  # these exist on Windows (SPEC-P2.5, P6.4), not in the base class
+    for result in (base.battery_health(), base.startup_apps(), base.foreground_window(), base.idle_seconds()):
         assert isinstance(result, Unsupported) and not result
 
 

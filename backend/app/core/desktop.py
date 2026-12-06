@@ -27,11 +27,12 @@ LOCAL_USER_EMAIL = "local@agentos.desktop"  # stored identity: never derived fro
 LOCAL_TOKEN_SECRET = "local_token"
 # environment variable -> keychain entry (looked up only when the variable is not set)
 KEYCHAIN_SECRETS = {"GROQ_API_KEY": "groq_api_key", "TAVILY_API_KEY": "tavily_api_key",
-                    "OPENAI_API_KEY": "openai_api_key", "ANTHROPIC_API_KEY": "anthropic_api_key"}
+                    "OPENAI_API_KEY": "openai_api_key", "ANTHROPIC_API_KEY": "anthropic_api_key",
+                    "GOOGLE_CLIENT_SECRET": "google_client_secret"}  # Desktop app OAuth client (SPEC-P5.1b)
 # generated on first start if missing, then reused from the keychain
 GENERATED_SECRETS = {"JWT_SECRET_KEY": "jwt_secret_key", "ENCRYPTION_KEY": "encryption_key"}
 PROVIDERS = {"groq": "groq_api_key", "tavily": "tavily_api_key", "openai": "openai_api_key",
-             "anthropic": "anthropic_api_key"}
+             "anthropic": "anthropic_api_key", "google": "google_client_secret"}
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _SECRET_WORDS = ("KEY", "SECRET", "TOKEN", "PASSWORD")
 

@@ -6,9 +6,11 @@
     agentos keys set|delete <provider>     # store an LLM/API key in the OS keychain (prompted, never echoed)
     agentos keys list                      # which keys are stored (never their values)
     agentos usage [--period] [--by] [--waste] [--json]
+    agentos doctor [--json]                # diagnostics, works without the daemon (SPEC-P7.3)
+    agentos wipe [--yes] [--dry-run]       # delete all local data + keychain entries (SPEC-P7.2)
     agentos ext-run <module>               # internal: a core-runtime built-in extension's server (D-46)
 
-Later releases add `agentos init` and `agentos wipe` (v1.0) here.
+Later releases add `agentos init` here.
 """
 import argparse
 import json
@@ -130,6 +132,55 @@ def _usage(args: argparse.Namespace) -> int:
     return 0
 
 
+def _doctor(args: argparse.Namespace) -> int:
+    """Checks the install without the daemon (SPEC-P7.3); exit code 1 only when a check fails."""
+    from app import doctor
+
+    env = doctor.default_env()
+    results = doctor.run_checks(doctor.CHECKS, env)
+    print(doctor.as_json(results) if args.json else doctor.render_text(results))
+    return doctor.exit_code(results)
+
+
+def _wipe(args: argparse.Namespace) -> int:
+    """Deletes everything this app stored locally (SPEC-P7.2), after showing the plan and asking."""
+    from app import wipe
+    from app.doctor import tidy_home
+    from app.extensions import current_core_version, default_roots, discover
+    from app.extensions.host import default_builtin_dir
+    from app.platform import current
+
+    platform = current()
+    extensions = discover(default_roots(default_builtin_dir(), platform), core_version=current_core_version()).extensions
+    users = wipe.local_user_ids(platform.data_dir() / f"{brand.NAME}.db")
+    plan = wipe.plan(platform, extensions, users)
+    print("This deletes, for good:")
+    for path in [p for p in [plan.home] if p] + list(plan.shell_dirs):
+        print(f"  {tidy_home(str(path))}")
+    print(f"  {len(plan.secrets)} keychain entries (API keys, the local token, Google, extension secrets)")
+    if args.dry_run:
+        print("Dry run: nothing deleted.")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("error: no terminal to confirm in; pass --yes to wipe without asking", file=sys.stderr)
+            return 2
+        if input("Type wipe to continue: ").strip() != "wipe":
+            print("Nothing deleted.")
+            return 2
+    try:
+        report = wipe.execute(plan, platform)
+    except wipe.AppRunning as e:
+        print(f"error: {tidy_home(str(e))}. Quit {brand.DISPLAY_NAME} first (tray icon -> Quit), then run this again.",
+              file=sys.stderr)
+        return 1
+    for item in report.removed:
+        print(f"removed: {tidy_home(item)}")
+    for item in report.failed:
+        print(f"could not remove: {tidy_home(item)}", file=sys.stderr)
+    return 1 if report.failed else 0
+
+
 def _ext_run(args: argparse.Namespace) -> int:
     """Runs a core-runtime built-in's MCP server (D-46). The frozen sidecar has no `python -m`, so the supervisor
     starts `agentosd ext-run <module>` and this puts the PYTHONPATH it set (the server root) on `sys.path` first."""
@@ -205,6 +256,15 @@ def build_parser() -> argparse.ArgumentParser:
     usage.add_argument("--waste", action="store_true", help="where you could save (waste insights) instead of totals")
     usage.add_argument("--json", action="store_true", help="machine-readable output")
     usage.set_defaults(func=_usage)
+
+    doctor = sub.add_parser("doctor", help="check the install and print a fix for each problem")
+    doctor.add_argument("--json", action="store_true", help="machine-readable output")
+    doctor.set_defaults(func=_doctor)
+
+    wipe = sub.add_parser("wipe", help="delete all local data and keychain entries (asks first)")
+    wipe.add_argument("--yes", action="store_true", help="don't ask (for scripts and the uninstaller)")
+    wipe.add_argument("--dry-run", action="store_true", help="only show what would be deleted")
+    wipe.set_defaults(func=_wipe)
 
     ext_run = sub.add_parser("ext-run", help="internal: run a built-in extension's MCP server")
     ext_run.add_argument("module", help="the server module, e.g. ai_usage_ext")

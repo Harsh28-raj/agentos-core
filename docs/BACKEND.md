@@ -7,7 +7,9 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 ### `app/`
 | File | Responsibility |
 |---|---|
-| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload] [--handshake] [--exit-with-parent]` (the last two make it the desktop shell's sidecar, SPEC-P1.3; no access log then), `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required). Later: `init`, `wipe` |
+| `cli.py` | The `agentos` command: `--version`, `serve [--host 127.0.0.1] [--port] [--reload] [--handshake] [--exit-with-parent]` (the last two make it the desktop shell's sidecar, SPEC-P1.3; no access log then), `token`, `keys`, `usage [--period] [--by] [--json]` (desktop mode: migrates and reads the local database directly, creates the local user if needed, no server required), `doctor [--json]` (SPEC-P7.3), `wipe [--yes] [--dry-run]` (SPEC-P7.2), `ext-keygen` / `ext-sign` (SPEC-P3.2). Later: `init` |
+| `wipe.py` | `agentos wipe` (SPEC-P7.2): `plan(platform, extensions)` → `WipePlan(home, shell_dirs, secrets)` (core keychain names + each extension's declared secrets, computed before deleting); `execute()` moves `~/.agentos` aside first (`AppRunning` while the app holds a file, nothing changed), deletes keychain entries by name, removes the folders → `WipeReport(removed, failed)` |
+| `doctor.py` | `agentos doctor` (SPEC-P7.3): `CheckResult`, `DoctorEnv` (injected platform, paths, probes; `default_env()` reads env + `config.toml` defaults, never `app.core.config`), 10 checks in `CHECKS` (python, data folder, config, keychain, AI keys, databases, migrations, Ollama on loopback only, extensions, OS features), `run_checks` (parallel, a crash or timeout fails only that check), `render_text` / `as_json` (home shown as `~`), `exit_code` |
 | `main.py` | Creates the app, CORS, includes routers, `GET /health` (liveness for the desktop shell). Lifespan: `init_db()`, opens the checkpointer and `background_jobs()` (`app.state.background`: scheduler + collectors, or None when `SCHEDULER_ENABLED` is off), builds `app.state.graph` (None → chat endpoints return 503) |
 
 ### `app/core/` — cross-cutting
@@ -21,9 +23,13 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `file_search.py` | `FileSearch` / `open_file_search(platform)`: `search.db` over every fixed drive (registered once), `IndexWatcher` live updates, a first scan when empty (cancelled on shutdown), `search.rescan` job (6 h, full weekly); `search()`, `status()` (desktop + scheduler, SPEC-P4.5) |
 | `search_paths.py` | `SEARCH_DB`, `CONTENT_DB`, `search_db_path()`, `content_db_path()`: shared by the core and the extension context |
 | `content_search.py` | `ContentSearch` / `open_content_search(platform)`: `content.db`, `ExtractionPool` (1 worker), `OllamaEmbedder`; `search()`, `index_now()`, scheduler job `content-index` (30 min) over `search_folders` (desktop + scheduler, SPEC-P4.3) |
+| `app_usage_sources.py` | `PlatformSampler` (adapts `app.platform` to `AppSampler`), `title_key(data_dir)` (`app-usage.key`, 32 random bytes, created once), `app_usage_collector(platform)` (None where unsupported), `AppUsageSources(store, timezone).summary(day|week)`. Never imports config (runs in the `app-usage` extension too, SPEC-P6.4) |
 | `health_sources.py` | `HealthSources(store, platform).report()`: last 30 min of collector data + OS facts (cached 10 min) → `app.health.build_report`. Never imports config (runs in the Health extension too, SPEC-P2.5) |
 | `pricing.py` | Re-exports `app/usage/pricing.py` (prices live in the usage package, D-33) |
 | `config.py` | **Every** environment variable, parsed once. Import `from app.core import config` |
+| `fast_commands.py` | `FastCommands(platform)` (SPEC-P6.3): Start Menu catalog cached 10 min, `parse(text)`, `open_app(id)` (catalog ids only → `platform.open_path`; `KeyError` unknown, `AppsUnsupported`) |
+| `google_desktop_auth.py` | Desktop Google sign-in (SPEC-P5.1b): `DesktopSignIn(make_flow, clock)`: `start(user_id, redirect_uri)` (32-byte state, PKCE S256, `access_type=offline`, at most 5 pending, 10 min) and `finish(state, code)` (single use; `SignInExpired`) → `(user_id, token info)`; `google_flow_factory` (installed-app client) |
+| `google_tokens.py` | Google token storage (SPEC-P5.1): `GoogleTokenStore` (`load`, `save`, `delete`, `exists`), `DatabaseTokenStore` (server: Fernet rows in `user_tokens`), `KeychainTokenStore` (desktop: `google_token.<user id>`, user fields only, length-capped for Windows, migrates old rows), `token_store()` per mode |
 | `security.py` | bcrypt hashing, JWT create/decode (random secret if `JWT_SECRET_KEY` unset), Fernet encrypt/decrypt for Google tokens |
 | `deps.py` | `get_db`, `get_current_user` → `CurrentUser(id: str, email)`. The only source of user identity In desktop mode the local token (not a JWT) resolves to the one local user. |
 | `settings_store.py` | Desktop settings (SPEC-P1.6): `SETTINGS` registry (one entry per setting: parser, env name or `[app]` table), `values` / `effective` / `update` (validated, atomic write, unknown keys kept, `restart_required`), `first_run_complete`, minimal `toml_dumps` (refuses secret-looking keys), keychain `key_status` / `set_key` / `delete_key` via an injected platform |
@@ -54,7 +60,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact` (approval), `recall_fact` (user-scoped), re-exports calculator/weather |
 | `tools/gmail.py` | `search_emails`, `read_email_content` (both redact one-time codes in subject/snippet/body), `draft_email`, `send_email` (**interrupt**), `extract_body()` |
 | `tools/calendar_tools.py` | `check_calendar_availability`, `create_calendar_event` (**interrupt**) |
-| `tools/google_auth.py` | Loads/refreshes a user's encrypted Google credentials; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
+| `tools/google_auth.py` | Loads/refreshes a user's Google credentials through `core/google_tokens.token_store()`; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
 | `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; approval of the exact code, no secrets in env, rlimits incl. process count, capped output files, process-group kill |
 | `tools/vision.py` | `analyze_image(file_name)` — only files in `UPLOAD_DIR/<user_id>/`; `describe_image_bytes()` |
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
@@ -86,8 +92,8 @@ imported lazily) — no `app.ai`, `app.db`, routers. Exceptions, enforced per fi
 | File | Responsibility |
 |---|---|
 | `__init__.py` | `current()` → the `Platform` for this OS (cached); `for_os(sys_platform)` |
-| `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); stubs for autostart, startup apps, OS updates, foreground app, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
-| `windows.py` | `startup_apps()` (Run keys + Startup folders, minus Task-Manager-disabled entries) and `battery_health()` (`powercfg /batteryreport`, full-charge / design %); helpers `parse_battery_report`, `is_disabled_flag` (SPEC-P2.5) |
+| `base.py` | `Platform`: `home_dir()` (`~/.agentos`), `data_dir()`, `config_file()`, `ensure_dirs()`; OS keychain `get_secret` / `set_secret` / `delete_secret` (service `agentos`, via `keyring`); `foreground_window()` → `ForegroundWindow(app, title)` and `idle_seconds()` (SPEC-P6.4); `shell_data_dirs()` (the shell's WebView folders, for `wipe`); `start_menu_shortcuts()` (SPEC-P6.3); `open_url(url)` (SPEC-P5.1b; Windows `os.startfile`); stubs for autostart, startup apps, OS updates, battery health. Anything not supported returns `Unsupported` (falsy), never raises |
+| `windows.py` | `startup_apps()` (Run keys + Startup folders, minus Task-Manager-disabled entries) and `battery_health()` (`powercfg /batteryreport`, full-charge / design %); helpers `parse_battery_report`, `is_disabled_flag` (SPEC-P2.5); `shell_data_dirs()` (`%LOCALAPPDATA%` / `%APPDATA%` + `brand.APP_IDENTIFIER`); `start_menu_shortcuts()` (`.lnk` / `.url` in the user's then the machine's Start Menu); `foreground_window()` (`GetForegroundWindow` + psutil process name) and `idle_seconds()` (`GetLastInputInfo`, tick wrap handled) (SPEC-P6.4) |
 | `macos.py` / `linux.py` | Per-OS subclasses (filled in v1.2 / v1.3). `tests/test_platform.py` fails if OS-specific modules (`winreg`, `win32*`, `AppKit`, `dbus`, …) are imported anywhere else in `app/` |
 
 ### `app/providers/` — LLM providers with fallback, backoff and a circuit breaker (vision §4.3, D-17, D-27)
@@ -116,6 +122,13 @@ in as arguments. Published on its own after v1.0. AgentOS's glue is `app/core/us
 | `report.py` | `summary(session, user_id, period, by, now, *, timezone, budgets, source_labels)` (totals, breakdown, cache savings, linear forecast, budget status) and `format_text(data, empty_note)` |
 | `waste.py` | Waste detector (D-35): `detect(session, user_id, start, end, source_labels, limit)` runs `bloated_context` (sessions resending > 100k tokens of context per request), `low_cache` (≥ 4k-token prompts with < 30% cache hits), `unused_cache_writes` (cache writes read back < 2×), `big_model_small_job` (≤ 30k in / ≤ 100 out on a model whose `pricing.json` entry names a `cheaper` one); each insight = detector, title, evidence, tokens and USD wasted (upper bound), fix |
 
+### `app/fast/` — fast commands without AI: a self-contained package (FINAL_PLAN §2, D-33, SPEC-P6.3)
+Standard library only. `math_expr.py`: `evaluate(text) -> MathAnswer | None` (`ast` allow-list, never `eval`; percent
+forms, `^`, grouping commas; exponent ≤ 1000 and |result| ≤ 1e100). `apps.py`: `AppCatalog.from_paths(shortcuts)`
+(uninstallers, help and manual links left out), `match()` (exact > prefix > word prefix > substring), ids = sha256 of
+the path. `commands.py`: `parse(text, catalog) -> FastResult(math, apps)` (`open|launch|start|run <app>`). The app's
+glue is `app/core/fast_commands.py`.
+
 ### `app/health/` — laptop health rules: a self-contained package (FINAL_PLAN §6.2, D-33, SPEC-P2.5)
 Stdlib only. `rules.py`: `disks_full`, `ram_high` (15-min average), `cpu_hogs` (same process ≥ 25 % for ≥ 5 min), `startup_heavy` (> 8), `battery_worn` (< 80 %) → `Finding(rule, severity, title, evidence, fix)`; inputs are structural `Protocol`s. `report.py`: `HealthInputs` → `build_report()` (status, metrics, top processes, findings). AgentOS's glue is `app/core/health_sources.py`.
 
@@ -132,11 +145,12 @@ Imports only itself, the standard library, SQLAlchemy, anyio and psutil (`tests/
 | File | Responsibility |
 |---|---|
 | `base.py` | `Collector` Protocol (`name`, `async collect() -> T | None`), `ScheduledJob(name, job, interval_s, jitter_s)` (what the host schedules) |
-| `models.py` | Tables `system_samples` and `process_samples` (both indexed on `ts`, Unix seconds UTC); dataclasses `SystemSample`, `DiskUsage`, `ProcessSnapshot`, `ProcessUsage` |
+| `models.py` | Tables `system_samples`, `process_samples` and `app_usage` (`ts`, `end_ts`, `app`, `title_hash`; all indexed on `ts`, Unix seconds UTC); dataclasses `SystemSample`, `DiskUsage`, `ProcessSnapshot`, `ProcessUsage` |
 | `system.py` | `SystemCollector` (CPU, RAM, fixed drives, battery) and `ProcessCollector` (top N by CPU ∪ top N by memory, CPU normalised to the machine). psutil injected or lazily imported, read in `anyio.to_thread`; the first call only primes the CPU counters (returns None) |
+| `app_usage.py` | `AppUsageCollector(sampler, key)`: every 5 s, foreground app + keyed title hash (HMAC-SHA256, 16 hex) merged into `AppInterval`s; idle ≥ 5 min or no window closes the interval, intervals close after 5 min; `summarize(intervals, start, end, tz)` (screen time, top apps with share and sessions, per-day totals; SPEC-P6.4) |
 | `writer.py` | `BatchPolicy(max_rows, max_age_s, max_buffered)`, `BatchWriter(sink, policy, clock)`: flush at N items or when the oldest is T s old; keeps items on failure (bounded, oldest dropped) |
-| `store.py` | `CollectorStore(engine)`: writes serialised by one lock in a thread (`insert_system_samples`, `insert_process_snapshots`, `purge_older_than` in batches of 5,000, `optimize`); blocking reads `latest_system_sample`, `system_samples_between`, `latest_process_snapshot`, `process_snapshots_between` (half-open, oldest first) |
-| `jobs.py` | `CollectorOptions`, `CollectJob`, `RetentionJob`, `CollectorsRuntime.open(engine, *, system, processes, options)`: jobs `system.sample` (30 s), `system.processes` (5 min), `collectors.retention` (daily, 30 days); `aclose()` flushes |
+| `store.py` | `CollectorStore(engine)`: writes serialised by one lock in a thread (`insert_system_samples`, `insert_process_snapshots`, `purge_older_than` in batches of 5,000, `optimize`); blocking reads `latest_system_sample`, `system_samples_between`, `latest_process_snapshot`, `process_snapshots_between` (half-open, oldest first); `insert_app_intervals`, `app_intervals_between` |
+| `jobs.py` | `CollectorOptions`, `CollectJob`, `RetentionJob`, `CollectorsRuntime.open(engine, *, system, processes, options, app_usage=None)`: jobs `system.sample` (30 s), `system.processes` (5 min), `app.usage` (5 s, when given), `collectors.retention` (daily, 30 days); `aclose()` writes the open app interval, then flushes |
 
 ### `app/search/` — filename + path index of whole drives: a self-contained package (FINAL_PLAN §6.3, D-33, SPEC-P4.1)
 Imports only itself and the standard library (`tests/test_package_boundaries.py`); the host injects the `search.db`
@@ -167,9 +181,12 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |
 | `search.py` | Search (desktop only, SPEC-P4.5): `GET /api/v1/search/files`, `/content`, `/status`, `POST /search/open` (open / reveal; never programs, never deny-listed paths; `get_denylist` dependency) |
 | `extensions.py` | Extensions page (desktop only, SPEC-P2.6): `GET /api/v1/extensions`, `PUT /extensions/{id}/enabled`, `POST /extensions/{id}/restart`, `GET /extensions/{id}/logs`; on/off saved to `config.toml` before the host acts |
+| `fast.py` | Fast commands (desktop only, SPEC-P6.3): `POST /api/v1/fast/parse` `{text}` → math + app matches, `POST /fast/open-app` `{id}` → 204; `get_fast_commands` dependency; not an agent tool |
+| `app_usage.py` | `GET /api/v1/app-usage/summary?period=day|week` (desktop only, SPEC-P6.4): `app.state.app_usage.summary()` in a thread, or `available: false` with a reason when collection is off |
 | `health.py` | `GET /api/v1/health/report` (desktop only, SPEC-P2.5): `app.state.health.report()` in a thread, or `status: unknown` with a reason when collection is off |
 | `usage.py` | `GET /api/v1/usage/summary` (usage report) and `GET /api/v1/usage/waste` (waste insights) for the caller, run in a thread on the sync session |
-| `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google` |
+| `integrations.py` | Google OAuth: `GET /integrations/google/status`, `POST .../authorize`, `GET .../callback` (stores nothing), `POST .../complete` (stores tokens for the signed-in user who started the flow), `DELETE /integrations/google`; desktop `/status` reports the desktop client |
+| `google_desktop.py` | Desktop only (SPEC-P5.1b): `POST /integrations/google/desktop/start` (opens Google's URL via `Platform.open_url`), `GET .../callback` (no auth; single-use state → tokens saved with `token_store()`, fixed HTML page) |
 
 ### Other
 | File | Purpose |

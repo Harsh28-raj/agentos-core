@@ -112,6 +112,21 @@ cpu_percent, rss_bytes}], startup_apps: [str] | null, findings: [{rule, severity
 background collection off: `status: "unknown"` and a `reason`. The Health extension's `health_report` tool returns
 the same JSON.
 
+## Fast commands (desktop mode only) — `/fast`
+Auth required; 404 in server mode (SPEC-P6.3). No model, no key.
+- `POST /fast/parse` `{text}` (1–200 chars) → `{math: {expression, display} | null, apps: [{id, name}]}`: arithmetic
+  (`15% of 2400`, `sqrt(2)*3`, `2^10`) and Start Menu apps matching the text (`open <app>` searches apps only).
+- `POST /fast/open-app` `{id}` → 204: opens that Start Menu shortcut. Ids come from `/fast/parse`; paths are never
+  accepted. 404 unknown id, 501 on an OS without support. The user's own action: no approval, not an agent tool.
+
+## App usage (desktop mode only) — `GET /app-usage/summary?period=day|week`
+Auth required; 404 in server mode (SPEC-P6.4). Returns `{available: true, period, timezone, period_start, period_end,
+screen_time_s, apps: [{app, seconds, share, sessions}], days: [{date, seconds}]}`: today, or the last 7 days, in the
+user's timezone; top 20 apps by time. Only process names and times are stored (window titles as a keyed hash, never
+returned); idle time (no input for 5 min) is not counted. With background collection off, or on an OS where the
+foreground window can't be read: `{available: false, reason}`. The `app-usage` extension's `app_usage_summary` tool
+returns the same JSON.
+
 ## Search (desktop mode only) — `/search`
 Auth required; 404 in server mode (SPEC-P4.5). With background jobs off every answer has `available: false` + `reason`.
 - `GET /search/files?q=&limit=50&ext=pdf` (q 1–200 chars, limit ≤ 200) → `{available, reason, results: [{path, name,
@@ -166,7 +181,9 @@ Legacy alias: `GET /api/logs/{thread_id}` (no `/v1`).
 | POST | `/integrations/google/authorize` | `{url}` → frontend sets `window.location` to it; `503` if OAuth not configured |
 | GET | `/integrations/google/callback` | Google redirects here (no JWT). Stores **nothing**: redirects to `FRONTEND_URL/dashboard#google_code=…&google_state=…` (or `?google=error`) |
 | POST | `/integrations/google/complete` | `{code, state}` with the user's JWT. Stores the encrypted token only if the JWT user is the user in `state` (`403` otherwise, `400` expired/failed) → `{connected: true}` |
-| DELETE | `/integrations/google` | Removes the stored token |
+| DELETE | `/integrations/google` | Removes the stored token (desktop: the keychain entry) |
+| POST | `/integrations/google/desktop/start` | **Desktop only** (SPEC-P5.1b). Creates a single-use 10-minute state + PKCE verifier, opens Google's consent page in the default browser (only `https://accounts.google.com/` URLs) → `{url, opened}`; `503` when `google_client_id` / the `google` keychain secret are missing. On desktop, `/status` `configured` means this client is set |
+| GET | `/integrations/google/desktop/callback` | **Desktop only**, no token (the browser has none): the pending state is the proof. Exchanges the code with the same verifier and saves the tokens in the keychain for the user who started the flow → a fixed HTML page ("connected" / "failed or expired"), nothing from the request echoed |
 
 ## Settings (desktop mode only) — `/settings`
 Desktop mode only (404 in server mode); local token required. SPEC-P1.6.

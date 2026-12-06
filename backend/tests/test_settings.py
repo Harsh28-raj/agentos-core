@@ -146,7 +146,8 @@ def test_needs_the_local_token(api):
 def test_read_and_update(api, tmp_path):
     view = api.get("/api/v1/settings", headers=AUTH).json()
     assert view["values"] == {} and view["first_run_complete"] is False
-    assert view["keys"] == {"groq": "not_set", "tavily": "not_set", "openai": "not_set", "anthropic": "not_set"}
+    assert view["keys"] == {"groq": "not_set", "tavily": "not_set", "openai": "not_set", "anthropic": "not_set",
+                            "google": "not_set"}
     assert view["effective"]["groq_model"] == config.GROQ_MODEL
 
     patched = api.patch("/api/v1/settings", headers=AUTH, json={"values": {"search_folders": [str(tmp_path)]}})

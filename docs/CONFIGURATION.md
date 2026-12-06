@@ -20,7 +20,7 @@ Template: `backend/.env.example`.
 | `REDIS_URL` | — | | Only for `CHECKPOINTER=redis` (needs Redis Stack) |
 | `CORS_ORIGINS` | `*` | | Comma-separated allowed origins, e.g. `https://app.vercel.app,http://localhost:5173`. Credentials are never allowed |
 | `FRONTEND_URL` | `http://localhost:5173` | for OAuth | Where the Google callback redirects (`/dashboard#google_code=…`, or `?google=error`); the dashboard then finishes the connection |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client (server). Desktop: a Google Cloud "Desktop app" client: `google_client_id` in `config.toml`, the secret in the keychain (`agentos keys set google` or Settings → "Google client secret", entry `google_client_secret`); no redirect URI needed (loopback, SPEC-P5.1b) |
 | `GOOGLE_REDIRECT_URI` | — | for Google | `https://<backend>/api/v1/integrations/google/callback` (must match Google console) |
 | `DEFAULT_TIMEZONE` | `UTC` | | IANA zone for "today/tomorrow", calendar events and free/busy (e.g. `Asia/Kolkata`). An invalid name logs a warning and falls back to `UTC` everywhere |
 | `ENABLE_CODE_INTERPRETER` | `false` | | Let the coder agent run Python on the server. Read [SECURITY.md](SECURITY.md) first |

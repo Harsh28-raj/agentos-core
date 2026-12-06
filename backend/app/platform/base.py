@@ -28,6 +28,14 @@ class Unsupported:
     def __bool__(self) -> bool:
         return False
 
+
+@dataclass(frozen=True, slots=True)
+class ForegroundWindow:
+    """The window the user is looking at: its process name (e.g. `chrome.exe`) and its title (SPEC-P6.4: callers
+    hash the title; it is never stored)."""
+    app: str
+    title: str
+
     def __str__(self) -> str:
         return f"{self.feature} is not available on {self.os}: {self.reason}"
 
@@ -104,8 +112,17 @@ class Platform:
     def pending_os_updates(self) -> int | Unsupported:  # v0.3 Windows
         return Unsupported("OS update check", self.name)
 
-    def foreground_app(self) -> str | Unsupported:  # v0.4 Windows
+    def foreground_window(self) -> ForegroundWindow | None | Unsupported:  # Windows (SPEC-P6.4); None = no window
         return Unsupported("foreground app", self.name)
+
+    def idle_seconds(self) -> float | Unsupported:  # Windows: seconds since the last keyboard or mouse input
+        return Unsupported("idle time", self.name)
+
+    def start_menu_shortcuts(self) -> list[Path] | Unsupported:  # Windows: apps for "open <app>" (SPEC-P6.3)
+        return Unsupported("start_menu_shortcuts", self.name)
+
+    def shell_data_dirs(self) -> list[Path]:  # the desktop shell's own folders (WebView data); `wipe` removes them
+        return []
 
     def battery_health(self) -> float | Unsupported:  # v0.4 Windows: full-charge / design capacity
         return Unsupported("battery health", self.name)
@@ -114,6 +131,10 @@ class Platform:
     def open_path(self, path: str) -> None | Unsupported:
         """Opens a document with its default app (never called for programs or scripts)."""
         return Unsupported("opening files", self.name)
+
+    def open_url(self, url: str) -> None | Unsupported:
+        """Opens a web address in the default browser (callers check the address first, SPEC-P5.1b)."""
+        return Unsupported("opening web pages", self.name)
 
     def reveal_path(self, path: str) -> None | Unsupported:
         """Shows the file selected in the OS file manager."""

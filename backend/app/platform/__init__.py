@@ -2,9 +2,9 @@
 import sys
 from functools import lru_cache
 
-from app.platform.base import Platform, Unsupported
+from app.platform.base import ForegroundWindow, Platform, Unsupported
 
-__all__ = ["Platform", "Unsupported", "current", "for_os"]
+__all__ = ["ForegroundWindow", "Platform", "Unsupported", "current", "for_os"]
 
 
 def for_os(sys_platform: str) -> Platform:

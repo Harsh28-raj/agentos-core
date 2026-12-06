@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
-import type { ApiClient, SettingsView } from 'api-client'
+import type { ApiClient, GoogleStatus, SettingsView } from 'api-client'
 import type { ReactElement } from 'react'
 import { vi } from 'vitest'
 
@@ -17,7 +17,7 @@ export function settingsView(overrides: Partial<SettingsView> = {}): SettingsVie
       scheduler_enabled: true,
       search_folders: [],
     },
-    keys: { groq: 'not_set', tavily: 'not_set', openai: 'not_set', anthropic: 'not_set' },
+    keys: { groq: 'not_set', tavily: 'not_set', openai: 'not_set', anthropic: 'not_set', google: 'not_set' },
     first_run_complete: true,
     data_dir: 'C:\\Users\\me\\.agentos\\data',
     config_file: 'C:\\Users\\me\\.agentos\\config.toml',
@@ -26,8 +26,8 @@ export function settingsView(overrides: Partial<SettingsView> = {}): SettingsVie
   }
 }
 
-/** A fake API client whose settings service answers from `view`; other services are unused in these tests. */
-export function fakeClient(view: SettingsView = settingsView()) {
+/** A fake API client whose settings service answers from `view` and whose Google status is `google`. */
+export function fakeClient(view: SettingsView = settingsView(), google: GoogleStatus = { configured: false, connected: false }) {
   const settings = {
     get: vi.fn(async () => view),
     update: vi.fn(async (values: Record<string, unknown>) => ({
@@ -39,7 +39,12 @@ export function fakeClient(view: SettingsView = settingsView()) {
     setKey: vi.fn(async (provider: string) => ({ provider, status: 'set', restart_required: true })),
     deleteKey: vi.fn(async (provider: string) => ({ provider, status: 'not_set', restart_required: true })),
   }
-  return { client: { settings } as unknown as ApiClient, settings }
+  const integrations = {
+    googleStatus: vi.fn(async () => google),
+    googleDesktopStart: vi.fn(async () => ({ url: 'https://accounts.google.com/o/oauth2/auth?x', opened: true })),
+    googleDisconnect: vi.fn(async () => ({ connected: false })),
+  }
+  return { client: { settings, integrations } as unknown as ApiClient, settings, integrations }
 }
 
 /** Renders with a fresh query cache and the given client as if the backend were ready. */

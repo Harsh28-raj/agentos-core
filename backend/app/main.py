@@ -10,9 +10,12 @@ from app.ai.checkpointer import open_checkpointer
 from app.core import brand, config
 from app.db.postgres import engine, init_db
 from app.db.sqlite_tuning import optimize_async
+from app.routers.app_usage import router as app_usage_router
 from app.routers.auth import router as auth_router
 from app.routers.chat import router as chat_router
 from app.routers.extensions import router as extensions_router
+from app.routers.fast import router as fast_router
+from app.routers.google_desktop import router as google_desktop_router
 from app.routers.health import router as health_router
 from app.routers.integrations import router as integrations_router
 from app.routers.logs import router as logs_router
@@ -33,11 +36,13 @@ async def lifespan(app: FastAPI):
     try:
         async with _content_search() as content_search, _file_search() as file_search:
             app_jobs = _app_jobs(content_search, file_search)
-            jobs = background_jobs(extra_jobs=app_jobs) if config.SCHEDULER_ENABLED else nullcontext()
+            jobs = (background_jobs(extra_jobs=app_jobs, app_usage=_app_usage_collector())
+                    if config.SCHEDULER_ENABLED else nullcontext())
             async with open_checkpointer() as (saver, kind), jobs as background, _extensions() as extensions:
                 app.state.checkpointer_kind = kind
                 app.state.background = background  # scheduler + collectors, or None when disabled
                 app.state.health = _health(background)  # health report sources (SPEC-P2.5), or None
+                app.state.app_usage = _app_usage(background)  # screen time (SPEC-P6.4), or None
                 app.state.content_search = content_search  # SPEC-P4.3 (desktop + scheduler), or None
                 app.state.file_search = file_search  # SPEC-P4.5 (desktop + scheduler), or None
                 app.state.extensions = extensions  # ExtensionHost (desktop mode), or None
@@ -66,6 +71,22 @@ def _file_search():
         return nullcontext()
     from app.core.file_search import open_file_search
     return open_file_search()
+
+
+def _app_usage_collector():
+    """Foreground-window sampling (SPEC-P6.4): desktop mode only, never on a server."""
+    if not config.DESKTOP:
+        return None
+    from app.core.app_usage_sources import app_usage_collector
+    from app.platform import current
+    return app_usage_collector(current())
+
+
+def _app_usage(background):
+    if background is None:
+        return None
+    from app.core.app_usage_sources import AppUsageSources
+    return AppUsageSources(background.collectors.store, config.DEFAULT_TIMEZONE)
 
 
 def _health(background):
@@ -154,6 +175,9 @@ app.include_router(settings_router)
 app.include_router(health_router)
 app.include_router(extensions_router)
 app.include_router(search_router)
+app.include_router(app_usage_router)
+app.include_router(fast_router)
+app.include_router(google_desktop_router)
 
 
 @app.get("/health")

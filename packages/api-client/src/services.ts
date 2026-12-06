@@ -2,11 +2,15 @@ import type { Http } from './http'
 import { readSse } from './sse'
 import type {
   ApprovalAction,
+  AppUsageSummary,
   ChatReply,
   ContentResult,
   ExtensionsOverview,
   ExtensionView,
+  FastAnswer,
   FileResult,
+  GoogleDesktopStart,
+  GoogleStatus,
   HealthReport,
   HistoryResponse,
   KeyResult,
@@ -82,16 +86,19 @@ export function createSystemService(http: Http) {
       http.get<UsageSummary>(`/usage/summary?period=${period}&by=${by}`),
     usageWaste: (period: UsagePeriod) => http.get<WasteSummary>(`/usage/waste?period=${period}`),
     healthReport: () => http.get<HealthReport>('/health/report'),
+    appUsage: (period: 'day' | 'week') => http.get<AppUsageSummary>(`/app-usage/summary?period=${period}`),
   }
 }
 
 export function createIntegrationsService(http: Http) {
   return {
-    googleStatus: () => http.get<{ configured: boolean; connected: boolean }>('/integrations/google/status'),
+    googleStatus: () => http.get<GoogleStatus>('/integrations/google/status'),
     googleAuthorize: () => http.post<{ url: string }>('/integrations/google/authorize'),
     googleComplete: (code: string, state: string) =>
       http.post<{ connected: boolean }>('/integrations/google/complete', { code, state }),
     googleDisconnect: () => http.delete<{ connected: boolean }>('/integrations/google'),
+    /** Desktop only (SPEC-P5.1b): opens Google's consent page in the default browser; poll `googleStatus` after. */
+    googleDesktopStart: () => http.post<GoogleDesktopStart>('/integrations/google/desktop/start'),
   }
 }
 
@@ -107,6 +114,17 @@ export function createSearchService(http: Http) {
     /** 204 without a body: `send`, not the JSON helpers. */
     open: async (path: string, action: 'open' | 'reveal'): Promise<void> => {
       await http.send('POST', '/search/open', { path, action })
+    },
+  }
+}
+
+/** Fast commands for the command palette (SPEC-P6.3): math and Start Menu apps, no model. */
+export function createFastService(http: Http) {
+  return {
+    parse: (text: string) => http.post<FastAnswer>('/fast/parse', { text }),
+    /** 204 without a body: `send`, not the JSON helpers. */
+    openApp: async (id: string): Promise<void> => {
+      await http.send('POST', '/fast/open-app', { id })
     },
   }
 }

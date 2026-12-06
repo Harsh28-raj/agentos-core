@@ -5,6 +5,7 @@ import {
   createAuthService,
   createChatService,
   createExtensionsService,
+  createFastService,
   createSearchService,
   createIntegrationsService,
   createSettingsService,
@@ -28,6 +29,7 @@ export function createApiClient(config: ClientConfig) {
     settings: createSettingsService(http),
     extensions: createExtensionsService(http),
     search: createSearchService(http),
+    fast: createFastService(http),
   }
 }
 

@@ -1,4 +1,4 @@
-"""Windows (ships first). P2.5: startup apps and battery health; later: autostart, OS updates, foreground app."""
+"""Windows (ships first). P2.5: startup apps and battery health; P4.5: open/reveal; P6.4: foreground window, idle."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,8 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 
-from app.platform.base import Platform, Unsupported
+from app.core import brand
+from app.platform.base import ForegroundWindow, Platform, Unsupported
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +24,63 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 class WindowsPlatform(Platform):
     name = "windows"
 
+    def foreground_window(self) -> ForegroundWindow | None:
+        import ctypes
+        from ctypes import wintypes
+
+        import psutil
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None  # the desktop, a locked screen or a window that is closing
+        length = user32.GetWindowTextLengthW(hwnd)
+        buffer = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, buffer, length + 1)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        try:
+            app = psutil.Process(pid.value).name()
+        except (psutil.Error, ValueError):
+            app = "unknown"  # an elevated or exiting process
+        return ForegroundWindow(app, buffer.value)
+
+    def idle_seconds(self) -> float:
+        import ctypes
+        from ctypes import wintypes
+
+        class LastInputInfo(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+        info = LastInputInfo(ctypes.sizeof(LastInputInfo), 0)
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        if not user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0.0
+        kernel32.GetTickCount.restype = wintypes.DWORD
+        return ((kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000.0  # both wrap every 49.7 days
+
+    def start_menu_shortcuts(self) -> list[Path]:
+        """`.lnk` / `.url` files in the user's Start Menu, then the machine-wide one (the user's copy wins)."""
+        roots = [(os.environ.get("APPDATA"), "Microsoft/Windows/Start Menu/Programs"),
+                 (os.environ.get("PROGRAMDATA"), "Microsoft/Windows/Start Menu/Programs")]
+        found: list[Path] = []
+        for base, rel in roots:
+            folder = Path(base) / rel if base else None
+            if folder and folder.is_dir():
+                found += sorted(p for p in folder.rglob("*") if p.suffix.lower() in {".lnk", ".url"})
+        return found
+
+    def shell_data_dirs(self) -> list[Path]:
+        """Tauri keeps its WebView data under the bundle identifier in both AppData folders (SPEC-P7.2)."""
+        roots = (os.environ.get("LOCALAPPDATA"), os.environ.get("APPDATA"))
+        return [Path(root) / brand.APP_IDENTIFIER for root in roots if root]
+
     def open_path(self, path: str) -> None:
         os.startfile(path)  # type: ignore[attr-defined]  # Windows only; the "open" verb of the file's default app
+
+    def open_url(self, url: str) -> None:
+        os.startfile(url)  # type: ignore[attr-defined]  # the default browser; callers allow only known https URLs
 
     def reveal_path(self, path: str) -> None:
         # One argument, no shell: explorer parses "/select,<path>" itself. Explorer's exit code is meaningless.

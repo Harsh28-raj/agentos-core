@@ -1,12 +1,13 @@
 import { useState } from 'react'
 
 import { ui } from '../../components/ui'
+import { GoogleSection } from './GoogleSection'
 import { KeysSection } from './KeysSection'
 import { PreferencesForm } from './PreferencesForm'
 import { useSettings } from './queries'
 import { RestartBanner } from './RestartBanner'
 
-/** Desktop settings (SPEC-P1.6): keys, preferences, where data lives. */
+/** Desktop settings (SPEC-P1.6): keys, Google, preferences, where data lives. */
 export function SettingsPanel() {
   const { data, error, isPending } = useSettings()
   const [restartNeeded, setRestartNeeded] = useState(false)
@@ -21,6 +22,7 @@ export function SettingsPanel() {
       {data && (
         <>
           <KeysSection keys={data.keys} onRestartNeeded={needRestart} />
+          <GoogleSection />
           <PreferencesForm key={JSON.stringify(data.effective)} effective={data.effective} onRestartNeeded={needRestart} />
           <p className={ui.hint}>
             Data folder: <span className="selectable font-mono">{data.data_dir}</span>

@@ -229,8 +229,10 @@ def test_53_completion_by_another_user_is_refused(client, make_user, monkeypatch
     flow = MagicMock()
     flow.credentials.to_json.return_value = json.dumps({"token": "t", "refresh_token": "r"})
     monkeypatch.setattr("app.routers.integrations._flow", lambda: flow)
-    monkeypatch.setattr("app.routers.integrations.encrypt_token", lambda data: json.dumps(data))
-    monkeypatch.setattr("app.ai.tools.google_auth.SyncSessionLocal", None)
+    saved = {}
+    store = MagicMock()
+    store.save.side_effect = lambda uid, info: saved.update({uid: info})
+    monkeypatch.setattr("app.routers.integrations.token_store", lambda: store)  # SPEC-P5.1: storage behind a store
     attacker, victim = make_user(), make_user()
     state = create_access_token({"uid": attacker["id"], "purpose": "google_oauth"}, expires_delta=timedelta(minutes=5))
 
@@ -243,6 +245,7 @@ def test_53_completion_by_another_user_is_refused(client, make_user, monkeypatch
                      headers=attacker["headers"])
     assert ok.status_code == 200 and ok.json() == {"connected": True}
     flow.fetch_token.assert_called_once_with(code="c")
+    assert saved == {attacker["id"]: {"token": "t", "refresh_token": "r"}}  # stored for the user who started it
 
 
 # ------------------------------------------------------------ #54 code interpreter
