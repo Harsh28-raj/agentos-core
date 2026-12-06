@@ -11,6 +11,7 @@
 Later releases add `agentos init` and `agentos wipe` (v1.0) here.
 """
 import argparse
+import json
 import os
 import sys
 from importlib import metadata
@@ -106,8 +107,6 @@ def _keys(args: argparse.Namespace) -> int:
 
 def _usage(args: argparse.Namespace) -> int:
     """Reads the local desktop database directly, so it works without the server or UI running."""
-    import json
-
     from app.core import config
     if not config.DESKTOP:
         print(f"error: `{brand.NAME} usage` reads the local desktop database; run it with {brand.ENV_PREFIX}_MODE=desktop. "
@@ -140,6 +139,38 @@ def _ext_run(args: argparse.Namespace) -> int:
         if entry and entry not in sys.path:
             sys.path.insert(0, entry)
     runpy.run_module(args.module, run_name="__main__", alter_sys=True)
+    return 0
+
+
+def _ext_keygen(args: argparse.Namespace) -> int:
+    """Creates a publisher key pair (SPEC-P3.2). The private key stays with the publisher, never in the repo."""
+    from app.extensions.signing import generate_keypair, write_private_key
+
+    pem, public = generate_keypair()
+    try:
+        write_private_key(args.private_key, pem)
+    except FileExistsError:
+        print(f"{args.private_key} already exists; not overwriting a key.", file=sys.stderr)
+        return 1
+    print(f"Private key written to {args.private_key}: keep it offline and out of the repository.")
+    print("Public key (add it to app/extensions/trusted_keys.json under your publisher name):")
+    print(public)
+    return 0
+
+
+def _ext_sign(args: argparse.Namespace) -> int:
+    """Signs one release zip and prints the registry entry fields (SPEC-P3.2)."""
+    from pathlib import Path
+
+    from app.extensions.signing import ReleaseStatement, SignatureError, registry_fields, sha256_file, sign_statement
+
+    try:
+        statement = ReleaseStatement(args.id, args.version, args.publisher, sha256_file(args.archive))
+        signature = sign_statement(statement, Path(args.key).read_bytes())
+    except (SignatureError, OSError) as e:
+        print(f"Cannot sign: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(registry_fields(statement, signature), indent=2))
     return 0
 
 
@@ -178,6 +209,18 @@ def build_parser() -> argparse.ArgumentParser:
     ext_run = sub.add_parser("ext-run", help="internal: run a built-in extension's MCP server")
     ext_run.add_argument("module", help="the server module, e.g. ai_usage_ext")
     ext_run.set_defaults(func=_ext_run)
+
+    keygen = sub.add_parser("ext-keygen", help="publishers: create an extension signing key pair")
+    keygen.add_argument("private_key", help="file to create for the private key (never overwritten)")
+    keygen.set_defaults(func=_ext_keygen)
+
+    sign = sub.add_parser("ext-sign", help="publishers: sign an extension release zip")
+    sign.add_argument("archive", help="the release zip")
+    sign.add_argument("--key", required=True, help="the private key file from ext-keygen")
+    sign.add_argument("--id", required=True)
+    sign.add_argument("--version", required=True)
+    sign.add_argument("--publisher", required=True)
+    sign.set_defaults(func=_ext_sign)
     return parser
 
 

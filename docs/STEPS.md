@@ -51,7 +51,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
 | P3.1 | Permissions: declared, shown, enforced on core-mediated APIs; secrets only as declared | P2.6 | `backend/app/extensions/permissions.py` | | | ⬜ |
-| P3.2 | Signing: ed25519 publisher signature + sha256, public key shipped with the app | P2.6 | `backend/app/extensions/signing.py` | ∥ | | ⬜ |
+| P3.2 | Signing: ed25519 publisher signature + sha256, public key shipped with the app | P2.6 | `backend/app/extensions/signing.py` | ∥ | | ✅ HASH |
 | P3.3 | Registry `index.json` + install / uninstall / update (download → verify → unpack → uv env → start) | P3.1, P3.2 | `backend/app/extensions/registry.py` | | | ⬜ |
 | P3.4 | Windows code sandbox (Job Objects, low privilege, no network, timeout) → re-enable coder agent on desktop | P1.9 | `backend/app/platform/windows.py`, `backend/app/ai/tools/code_interpreter.py` | ∥ | | ⬜ |
 | P3.5 | Extensions page: install / uninstall flow with permission prompt | P3.3 | `apps/desktop/src/features/extensions/` | | | ⬜ |
@@ -66,7 +66,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P4.2 | Content extraction + chunking for chosen folders (PDF, DOCX, PPTX, XLSX, TXT, MD, code) in worker processes, content-hash cache | P4.1 | `backend/app/search/extract/` | | | ✅ 21b4962 |
 | P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ✅ 7d43e50 |
 | P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/search/nlq.py` | | | ⬜ |
-| P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ✅ HASH |
+| P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ✅ 33d1485 |
 | P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ⬜ |
 
 ## Phase 5: Mail suite

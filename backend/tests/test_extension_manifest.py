@@ -387,10 +387,15 @@ _BRIDGE_IMPORTS = {
     "gateway.py": {("langgraph.types", ("interrupt",)), ("app.core.hitl", ("resolve_approval",))},
     "output_filter.py": {("app.ai.redaction", ("REDACTED", "has_code_keyword", "redact_codes"))},
 }
+# Third-party libraries one file may use, beyond pydantic and the MCP SDK.
+_FILE_LIBRARIES = {"signing.py": {"cryptography"}}  # ed25519 release signatures (SPEC-P3.2)
 
 
-def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool, bridge: set) -> bool:
+def _allowed(module: str, names: tuple[str, ...], *, app_modules: bool, bridge: set,
+             libraries: set | frozenset = frozenset()) -> bool:
     top = module.split(".")[0]
+    if top in libraries:
+        return True
     if top in ("__future__", "pydantic") or top in sys.stdlib_module_names:
         return True
     if not app_modules:
@@ -409,5 +414,6 @@ def test_extensions_import_only_platform_brand_stdlib_pydantic_and_the_mcp_sdk()
         pure = path.name == "manifest.py"  # the schema imports nothing from the app at all
         bridge = _BRIDGE_IMPORTS.get(path.name, set())
         offenders += [f"{path.name}: {module}" for module, names in _absolute_imports(path)
-                      if not _allowed(module, names, app_modules=not pure, bridge=bridge)]
+                      if not _allowed(module, names, app_modules=not pure, bridge=bridge,
+                                          libraries=_FILE_LIBRARIES.get(path.name, set()))]
     assert not offenders, "app/extensions must not depend on app.ai, app.db or routers:\n" + "\n".join(offenders)

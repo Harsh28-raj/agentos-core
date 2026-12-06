@@ -405,3 +405,13 @@ extensions get it with the registry (P3.3). The core stays the one writer of its
 core refreshes (e.g. the `usage-refresh` job every 10 min).
 **Why:** built-ins ship and version with the core; a second environment per built-in would add a first-run download
 of Python + packages (network, minutes, ~100 MB each) for code the bundle already contains. SPEC-P2.4.
+
+## D-47 Extension releases are signed statements, verified only against shipped keys (2026-12-06)
+**Decision:** a publisher signs (ed25519) the canonical JSON `{"format": 1, "id", "version", "publisher",
+"sha256"}` of one release zip, not the zip alone. The core verifies it only against the public keys in
+`app/extensions/trusted_keys.json` (shipped with the app; several per publisher for rotation), then the sha256 of the
+downloaded file. The repository ships the file without keys, so nothing verifies until the owner creates the real
+key (`agentos ext-keygen`), keeps the private key offline and adds the public key. A compromised key is removed in the
+next app release (no revocation list in v1).
+**Why:** signing id, version and publisher with the hash stops a valid signature from being replayed for another
+extension or version; keys from the registry would let whoever controls the registry sign anything. SPEC-P3.2.

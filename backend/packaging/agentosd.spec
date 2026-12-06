@@ -38,6 +38,7 @@ DATAS = [
     *builtin_extensions(),
     *source_files("app/db/migrations", (".py", ".mako")),
     (str(BACKEND / "app" / "usage" / "pricing.json"), "app/usage"),
+    (str(BACKEND / "app" / "extensions" / "trusted_keys.json"), "app/extensions"),  # publisher keys (SPEC-P3.2)
     *copy_metadata(brand.NAME),  # `agentos --version` reads the installed distribution
 ]
 

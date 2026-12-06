@@ -159,8 +159,20 @@ counts (the gateway's `UsageLedger`) and last error; folders that failed to load
 Restart for `failed`/`crashed`; "Show log" fetches the stderr tail on demand. Host API: `ExtensionHost.overview()`,
 `view(id)`, `problems()`, `disabled()`, `set_enabled(id, on)`, `restart(id)`, `logs(id)` (`views.ExtensionView`).
 
+## Signing (P3.2, [spec](specs/SPEC-P3.2-extension-signing.md), D-47)
+`app/extensions/signing.py`: a release is the `ReleaseStatement(id, version, publisher, sha256)`; the publisher signs
+its canonical JSON with ed25519. `verify_release(statement, signature, zip, TrustedKeys.shipped())` checks the
+signature against `app/extensions/trusted_keys.json` (shipped, `{"format": 1, "publishers": {name: [base64 key]}}`),
+then the zip's sha256; any failure raises `SignatureError` with a user-safe reason. The file ships **without keys**
+(fail closed). Publisher tooling:
+```
+agentos ext-keygen publisher.pem          # creates the private key (never overwrites), prints the public key
+agentos ext-sign ai-usage-1.0.0.zip --key publisher.pem --id ai-usage --version 1.0.0 --publisher agentos
+                                          # prints {id, version, publisher, sha256, signature} for index.json
+```
+
 ## Coming next
 
 | Step | Adds |
 |---|---|
-| P3.1 / P3.2 | Permission enforcement and secrets handed out only as declared; ed25519 publisher signatures + sha256 |
+| P3.1 | Permission enforcement and secrets handed out only as declared |
