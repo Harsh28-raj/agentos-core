@@ -1,6 +1,6 @@
 # SPEC-P1.2b: web frontend on the pnpm workspace packages
 
-**Step:** P1.2b · **Status:** adopted · **FINAL_PLAN:** §3 (one shared client for both apps) · **Decisions:** D-31
+**Step:** P1.2b · **Status:** done (21f150a) · **FINAL_PLAN:** §3 (one shared client for both apps) · **Decisions:** D-31
 
 ## Goal
 The web demo (`frontend/`, Vercel) uses the same TypeScript code as the desktop app: `api-client` for every request,
@@ -75,11 +75,12 @@ React elements only (no raw HTML, no `javascript:` links).
   same install + build commands pass in a clean clone.
 
 ## Acceptance criteria
-- [ ] `frontend/src` has no `services/`, `types/`, `brand.ts`, `components/common/ui.ts`,
+- [x] `frontend/src` has no `services/`, `types/`, `brand.ts`, `components/common/ui.ts`,
       `components/dashboard/{ApprovalCard,Markdown,ThreadSidebar}.tsx`; nothing imports them.
-- [ ] Every request goes through `api-client`; 401 handling as in flow 2 (tests).
-- [ ] ChatPanel uses `useChatSession` + chat-ui components; quota banner and suggestions still work (tests).
-- [ ] `cd frontend && npm run check`, `pnpm --filter api-client check`, `pnpm --filter chat-ui check`,
+- [x] Every request goes through `api-client`; 401 handling as in flow 2 (tests).
+- [x] ChatPanel uses `useChatSession` + chat-ui components; quota banner and suggestions still work (tests).
+- [x] `cd frontend && npm run check`, `pnpm --filter api-client check`, `pnpm --filter chat-ui check`,
       `pnpm --filter desktop check` green.
-- [ ] Clean-clone Vercel install + build passes; Vercel preview of the pushed commit is green.
-- [ ] FRONTEND.md, STEPS, STATUS updated.
+- [x] Clean-clone Vercel install + build passes.
+- [ ] Vercel preview of the pushed commit is green (checked after the push).
+- [x] FRONTEND.md, STEPS, STATUS updated.
