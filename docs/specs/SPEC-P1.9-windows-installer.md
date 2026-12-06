@@ -35,7 +35,8 @@ pricing. Record the installer size and installed startup measurements when a rea
 - 2026-12-06 rebuild (with P2.3, P4.2): sidecar 142.1 MB / 968 files, smoke test `/health` 13.6 s cold on a loaded
   machine, 177 MB idle (budget 200), exit 0.71 s; NSIS installer 65.53 MiB; silent install launches the shell with
   its window and the bundled backend. The tray icon now has a tooltip (product name) for hover, screen readers and UI
-  automation. Quit from the tray menu is still to be verified (automation found and opened the icon, not the menu).
+  automation. Installed app (2026-12-06): `/health` answers, window opens, close keeps it in the tray with the
+  backend running, tray menu shows "Backend: ready". Quit from the tray menu: to be clicked by hand (GOTCHAS).
 - NSIS installer: 62.96 MiB. Silent installation into an isolated test folder succeeded; its bundled sidecar
   passed handshake, health and shutdown checks (10.17 s startup, 167 MiB idle, 0.70 s shutdown).
 - The test installation was uninstalled without the data-deletion option; the generated installer remains available.

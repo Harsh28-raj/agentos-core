@@ -16,24 +16,39 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P1.9 | Claude (part 1 pushed; tray quit check left) | `E:\agentos-wt\P1.9` | 2026-12-06 |
+| P1.9 | open: part 2 = tray Quit check + uninstall (Hand-off 1) | `E:\agentos-wt\P1.9` | 2026-12-06 |
 
 ## Hand-off (next session starts here)
 
-1. **CI:** the first full run with the desktop jobs is for 8eb077b. Check `gh run list --branch build/desktop-v1` and
-   fix anything red first (likely suspects: Playwright on Linux CI, `pnpm install --frozen-lockfile` with the
-   `minimumReleaseAgeExclude` list).
-2. **P1.7 done:** desktop chat on the shared `packages/chat-ui`. The web `frontend/` still has its own copies until
-   P1.2b moves it onto `api-client` + `chat-ui` + `shared/ui`.
-3. **Search:** P4.2 is done: `ContentExtractor` (chosen folders → isolated workers → cached text → chunks), not wired
-   into the app yet. Next: P4.3 stores and ranks the chunks (embeddings + BM25 + RRF) and owns the wiring.
-3b. **Extensions:** P2.3 is done: gateway + host + `extensions_agent` (desktop mode). Next: P2.4 / P2.5 build the first
-   built-ins in `extensions/` (they also decide how the installer bundles `extensions/` and `uv`), P2.6 the page.
-4. **After P1.7/P1.5:** P1.2b (frontend onto pnpm + api-client + chat-ui, with a Vercel preview check), P1.9 installer (P1.4 sidecar is done: build it with `backend/scripts/build_sidecar.py`, bundle with
-   `tauri build --config src-tauri/tauri.sidecar.conf.json`, DESKTOP.md).
-5. **P1.4 follow-ups:** (a) uploads and (b) `pricing.json` packaging are fixed in P1.9 part 1. (c) Owner call: move the
-   CI test matrix from 3.13 to 3.11 (D-43).
-6. The P0.2 eval still waits for Groq quota.
+State on 2026-12-06: **19 of 50 steps done** (+ P1.9 half done). Everything is pushed; every worktree is clean. CI is
+green up to 53be0c3. Codex and Claude both work on this repo: one agent per step, never two on the same worktree.
+
+1. **Finish P1.9 (part 2), owner + agent, ~10 min.** Verified on the installed app (silent install of
+   `AgentOS_0.1.0_x64-setup.exe` into `E:\agentos-installtest\AgentOS`): backend starts and answers `/health`, window
+   opens, closing the window keeps the app in the tray with the backend running, tray tooltip "AgentOS", tray menu
+   shows "Show AgentOS / Backend: ready / Launch at login / Quit". **Left:** (a) the owner clicks tray → Quit once;
+   check that `desktop.exe` and `agentosd.exe` from `E:\agentos-installtest` are both gone
+   (`Get-Process | ? Path -like 'E:\agentos-installtest\*'`). If the test copy is no longer running, reinstall it
+   (`AgentOS_0.1.0_x64-setup.exe /S /D=E:\agentos-installtest\AgentOS`, built in
+   `E:\agentos-wt\P1.9\apps\desktop\src-tauri\target\release\bundle\nsis\`) and launch it first. (b) Uninstall:
+   `E:\agentos-installtest\AgentOS\uninstall.exe /S`; user data in `~\.agentos` must stay. (c) Record results in
+   SPEC-P1.9 "Local results", tick its last acceptance box, STEPS ✅, Done-log row, remove the claim. Do **not**
+   automate the tray menu (GOTCHAS: it moves the owner's mouse and is flaky). No installer CI job: the owner asked
+   to save CI minutes.
+2. **Next steps, in order** (each in its own worktree, claim first):
+   - **P2.4** AI Usage extension and **P2.5** Health extension (parallel): first built-ins in `extensions/`; they also
+     decide how the installer bundles `extensions/` and `uv` (the P2.3 host loads `default_builtin_dir()`).
+   - **P4.3** embeddings + hybrid ranking: stores P4.2's chunks (`ContentExtractor`) and wires content search into
+     the app.
+   - **P1.2b** web `frontend/` onto `api-client` + `chat-ui` + `shared/ui` (Vercel preview check).
+   - **P2.6** Extensions page (uses `ExtensionHost.statuses()` and `gateway.ledger.snapshot()`).
+   - **P0.6** non-LLM dependency refresh (any time, alone: touches `requirements.txt`).
+3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
+   pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
+   extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
+4. **Not wired yet (by design):** content extraction (P4.3 wires it), extension secrets from the keychain (P3.1),
+   bundling built-in extensions + `uv` in the installer (P2.4/P1.9).
+5. **Owner decided not to reuse Open Vetta** (Apache-2.0, Electron/TS): at most a design reference for P3.1/P3.3.
 
 ## Ready to start now (deps met)
 
@@ -61,10 +76,10 @@ P1.2b frontend on pnpm + api-client · P0.6 non-LLM dependency refresh (P1.8 pus
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-05 | P2.3 | this commit | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |
-| 2026-12-05 | P4.2 | this commit | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |
-| 2026-12-05 | P4.1c | this commit | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
-| 2026-12-02 | P1.5 | this commit | Global `Ctrl+Shift+Space`, status-aware tray, close-to-tray, native launch-at-login and typed IPC; 20 Rust tests + Clippy + desktop check green |
+| 2026-12-05 | P2.3 | f0fa905 | Extension gateway: approval with a full preview unless built-in + declared read-only (D-45), edit = `arguments_json` only, OTP-redacted output, per-extension call accounting; host in the lifespan (desktop only, `EXTENSIONS_ENABLED`), `extensions_agent` (router prompt unchanged without it); chat API pause → approve → one call verified; approval card support |
+| 2026-12-05 | P4.2 | 21b4962 | Content extraction: authorized bounded reads of chosen folders, text/PDF/DOCX/PPTX/XLSX in spawned workers with a hard 30 s timeout and a 768 MiB Job Object / `RLIMIT_AS` cap (1 GiB runaway stopped by a 256 MiB cap in tests), silenced parser diagnostics, content-hash SQLite cache, source-offset chunks; no new dependency (`lxml` refused: LGPL); 140 search tests passed, 2 skipped |
+| 2026-12-05 | P4.1c | 77b78bd | `app/search` CODING_RULES pass: `full_scan()` replaces `scan(full=)`, `IndexOptions`/`IndexEnvironment`/`SearchFilters`/`QueryOptions`, slotted value objects, `query_budget_s`; 53 search tests passed, 1 skipped; behaviour unchanged |
+| 2026-12-02 | P1.5 | 0a9d456 | Global `Ctrl+Shift+Space`, status-aware tray, close-to-tray, native launch-at-login and typed IPC; 20 Rust tests + Clippy + desktop check green |
 | 2026-12-02 | P1.4 | bad79f6 | `agentosd` PyInstaller one-dir on Python 3.11 (numpy → 2.4.6): 140 MB / 966 files (262 MB before dropping 110 MB of Google discovery docs + Postgres/Redis), `/health` 2.0 s warm / 2.9 s first run on a quiet machine, idle 135 MB private; one-file rejected (slower under the same load, leaves `%TEMP%` orphans when killed); shell → bundled sidecar → kill verified; CI `sidecar` job |
 | 2026-12-02 | P1.7 | e113642 | Desktop chat: `packages/chat-ui` (model, `useChatSession`, ApprovalCard/Markdown/ThreadSidebar/Composer) + `features/chat`; 9 + 28 tests |
 | 2026-12-02 | P4.1b | f5ae5c6 | watchdog 7.1.1 live updates + `RescanJob` (6 h incremental, weekly full); event→row p50 1.5 s → 0.74 s (emitter timeout 0.2 s); 13 tests |

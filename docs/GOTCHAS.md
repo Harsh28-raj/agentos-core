@@ -53,6 +53,14 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Desktop mode ignores `backend/.env`** (D-26). Settings come from env → `config.toml` → defaults; secrets only
   from the keychain.
 
+## Desktop installer and tray testing
+- **Automating the Windows 11 tray menu is flaky and intrusive**: the icon starts hidden in the overflow ("Show Hidden
+  Icons"), UI Automation coordinates are physical pixels (call `SetProcessDPIAware()` first or clicks land in the
+  wrong place), the Tauri/muda popup menu (`#32768`) does not expose its items by name and ignored synthetic clicks,
+  and it closes when the calling process ends. Test tray Quit by hand (one click) and check processes from a script.
+- **The installed app uses the real `~\.agentos` and keychain**, not a test folder: only program files go into the
+  install folder.
+
 ## Search (filename index)
 - **A worker that answers and then exits still looks alive for a moment**: reusing its pipe gives EOF on the next
   request. A worker that must die (after `MemoryError`) answers `fatal`, and the parent disposes it at once.
