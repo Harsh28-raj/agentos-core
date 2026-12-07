@@ -16,7 +16,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
-| P0.2 rerun of the 8 → P0.5 (chain) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
+| P0.2 rerun of the 8 (owner moved it to Chat B; runs after ~15:30 IST 2026-12-08, fresh Groq quota) | Claude Chat B | `e:\agentos-wt\P0.2` (`step/P0.2`) | 2026-12-07 |
+| P0.5 → P0.7 (chain, waits for the P0.2 rerun) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
 
 ## Hand-off (next session starts here)
 
@@ -28,7 +29,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 
 0. **START HERE: every step that needs no owner input is done.** Left: **P7.4b** (rename with the owner's name,
    final eval numbers, demo; checklist `python backend/scripts/brand_places.py`, SPEC-P7.4) and P0.2 rerun → P0.5 →
-   P0.7 (claimed by agentos-core-33, Groq quota). P7.4a (launch prep) is the commit after 8cf9c8c; P4.4 8e75347;
+   P0.7 (P0.2 rerun: Chat B; P0.5 → P0.7: agentos-core-33; Groq quota). P7.4a (launch prep) is the commit after 8cf9c8c; P4.4 8e75347;
    P6.2 2fb6201; P6.1 c928edc. P6.1 / P6.2 need an owner by-hand check (SPEC-P6.1 / SPEC-P6.2 Results): never pop
    windows or automate the tray on the owner's machine. The Mail suite is done (P5.2a f68982d, P5.2b 709f402, P5.3
    6b5322b, P6.5 5ebd4c7); P0.6 4b31ebb (follow-ups: `motion` 15, TypeScript 7 once typescript-eslint allows it).
