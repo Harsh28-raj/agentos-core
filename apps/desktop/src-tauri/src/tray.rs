@@ -7,6 +7,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::ManagerExt;
 
+use crate::brand::DISPLAY_NAME;
 use crate::shortcut::show_main_window;
 use crate::sidecar::{BackendStatus, State};
 
@@ -43,7 +44,8 @@ impl TrayAction {
 /// Builds and retains the desktop tray. Menu callbacks never stop the backend directly.
 pub fn install(app: &AppHandle) -> tauri::Result<()> {
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
-    let show = MenuItem::with_id(app, SHOW_ID, "Show AgentOS", true, None::<&str>)?;
+    let show_label = format!("Show {DISPLAY_NAME}");
+    let show = MenuItem::with_id(app, SHOW_ID, show_label, true, None::<&str>)?;
     let backend = MenuItem::with_id(app, "backend", "Backend: starting", false, None::<&str>)?;
     let autostart = CheckMenuItem::with_id(
         app,

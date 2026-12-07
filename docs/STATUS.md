@@ -17,22 +17,25 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P0.2 rerun of the 8 → P0.5 (chain) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
-| P7.4 prep (docs pass, rename check; rename waits for the owner's name) | Claude main session | `e:gentos-core` (`build/desktop-v1`) | 2026-12-07 |
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-07: **50 of 54 steps done** (P4.4, P6.2, P6.1, P0.6, P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
-P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
+State on 2026-12-07: **51 of 55 steps done** (P7.4a, P4.4, P6.2, P6.1, P0.6, P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+P5.1, P6.3, P5.1b finished today; P7.2b, P5.1b and P7.4a/b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: next is P7.4 (rename + launch kit, last); P0.2 → P0.5 / P0.7 wait for Groq quota.** P4.4
-   plain-language search is done (8e75347); P6.2 orb + quick chat 2fb6201; P6.1 radial menu c928edc.
-   P6.1 / P6.2 need an owner by-hand check (SPEC-P6.1 / SPEC-P6.2 Results): never pop windows or automate the tray
-   on the owner's machine. The Mail suite is done (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 5ebd4c7); P0.6
-   4b31ebb (follow-ups: `motion` 15, TypeScript 7 once typescript-eslint allows it). Chat B finished its chain (P3.3,
-   P3.5, P3.4, P7.2b, P7.1).
+0. **START HERE: every step that needs no owner input is done.** Left: **P7.4b** (rename with the owner's name,
+   final eval numbers, demo; checklist `python backend/scripts/brand_places.py`, SPEC-P7.4) and P0.2 rerun → P0.5 →
+   P0.7 (claimed by agentos-core-33, Groq quota). P7.4a (launch prep) is the commit after 8cf9c8c; P4.4 8e75347;
+   P6.2 2fb6201; P6.1 c928edc. P6.1 / P6.2 need an owner by-hand check (SPEC-P6.1 / SPEC-P6.2 Results): never pop
+   windows or automate the tray on the owner's machine. The Mail suite is done (P5.2a f68982d, P5.2b 709f402, P5.3
+   6b5322b, P6.5 5ebd4c7); P0.6 4b31ebb (follow-ups: `motion` 15, TypeScript 7 once typescript-eslint allows it).
+   - P7.4a: `backend/scripts/brand_places.py` (+ `tests/test_brand_places.py`): every tracked file outside
+     `backend/app` holding the name, with what a rename does (brand / build / stored / repo / prose); a new unlisted
+     one fails the test. Shell strings read `brand::DISPLAY_NAME`. README rewritten for the v1.0 desktop app (agent
+     eval table between `<!-- eval-numbers -->` markers for P0.2 / P0.7); CONTRIBUTING has the pnpm / desktop setup.
    - P4.4: `app/search/nlq.py` (rules: type words, extensions, time phrases → `SearchIntent`; strict check of a
      model answer), `app/core/search_understanding.py` (model only on Enter via `llm.ask_json`, cached; failures
      keep the rules, D-55), `query.py` `modified_before` + filters-only newest-first listing, `GET /search/understand`,
@@ -89,7 +92,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
    **P3.2 is done**: release signing + `ext-keygen` / `ext-sign`. **Owner action:** create the real publisher key
    (`agentos ext-keygen`, keep it offline) and add its public key to `app/extensions/trusted_keys.json`.
 2. **Next steps, in order** (each in its own worktree, claim first):
-   - **P7.4** rename + launch kit (last); P0.2 → P0.5 / P0.7 when the quota allows.
+   - **P7.4b** rename + eval numbers + demo, once the owner picks the name; P0.2 → P0.5 / P0.7 when the quota allows.
 3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
    extension = call accounting until extensions can use the model); CI test matrix 3.13 → 3.11 (D-43).
@@ -123,7 +126,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 
 ## Ready to start now (deps met)
 
-P7.4 rename + launch kit (last).
+Nothing without the owner: P7.4b needs the product name (and the final eval run, the demo video).
 
 ## Blocked
 
@@ -134,6 +137,7 @@ P7.4 rename + launch kit (last).
 
 ## Needs owner review before `build/desktop-v1` is merged into `main`
 
+- The product name and logo for P7.4b (D-31); then `python backend/scripts/brand_places.py` is the rename checklist.
 - D-55 (plain-language search: rules always, the model only on Enter with a key; its answer checked).
 - D-54 (orb + quick chat as one window, on by default) and a by-hand try of the orb (SPEC-P6.2 Results).
 - D-53 (radial slices from extensions are labels only; extension UI modules still not loaded) and a by-hand try of
@@ -153,6 +157,7 @@ P7.4 rename + launch kit (last).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-07 | P7.4a | (next commit) | Launch prep: `scripts/brand_places.py` rename inventory + test (every file outside `backend/app` with the name, categorised; unlisted → test fails), shell `DISPLAY_NAME` (tray, window errors), v1.0 README (desktop first, eval markers), CONTRIBUTING desktop setup, SPEC-P7.4 (P7.4b = rename with the owner's name) |
 | 2026-12-07 | P4.4 | 8e75347 | Plain-language file search: `app/search/nlq.py` (rules → types / extensions / one time range / name words; `from_model` strict check), `app/core/search_understanding.py` (model on Enter only, `llm.ask_json`, 10 min cache, failure → rules), `query.py` `modified_before` + filters-only listing (covering name index, 0.25 s), `GET /search/understand`, `/search/files` `exts` / `after` / `before` / empty `q`; api-client `search.understand`, `search.files(text, options)`; Search panel chips, "AI", "Search the exact text" (D-55) |
 | 2026-12-07 | P6.2 | 2fb6201 | Orb + quick chat: `src-tauri/src/orb.rs` (one `orb` window: 88 px orb when main hides / minimizes, 400 × 560 quick chat growing toward the screen centre, remembers its dragged place, not focused when shown, built on first need), `geometry.rs` (shared placement maths), `orb_expand` / `orb_open_main` / `set_orb_enabled`, `capabilities/orb.json` (+ start-dragging only), `features/orb/` (CSS core + unread badge, click / double-click, QuickChat on `ChatTranscript`, Settings → Floating orb), `lib/useShellEvent`, chat-ui: late history load no longer wipes an early send (D-54). By-hand check: owner |
 | 2026-12-07 | P6.1 | c928edc | Radial menu: `src-tauri/src/overlay.rs` (window `radial` built on first press, shown centred on the pointer inside the monitor work area, DPI-aware; hides on focus loss / close / Esc; `radial_choose` validates `{panel, draft}`, shows main, emits `radial://open`), shortcut now opens the menu (fallback: main window), `capabilities/radial.json` `core:default` only, `features/radial/` (slices, ring with 1-8 / arrows / Enter / Esc, centre = Home), extensions list `ui_slot`, extension slices are labels + chat draft (D-53), `onChatDraft` (an open Chat panel gets new drafts). By-hand check: owner |

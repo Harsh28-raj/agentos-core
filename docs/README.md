@@ -30,10 +30,12 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [AGENTOS_VISION.md](AGENTOS_VISION.md) | Understand where the product is going: desktop app, features, release plan |
 | [GAP_LIST.md](GAP_LIST.md) | See what the vision needs that the code doesn't have yet, by release |
 | [decisions.md](decisions.md) | Check a design decision not covered by the vision (D-1, D-2, …) |
+| [specs/SPEC-P7.4-launch.md](specs/SPEC-P7.4-launch.md) | Rename the product: every place the name lives (`python backend/scripts/brand_places.py`), what to keep |
 
 ## 30-second summary
 
 - **Monorepo**: `backend/` = FastAPI + LangGraph backend (Python 3.11+), `frontend/` = React 19 + Vite + Tailwind 4 SPA.
+- **Desktop (v1.0)**: `apps/desktop/` = Tauri 2 shell + React UI; it starts the same backend as a local sidecar (`agentosd`, SQLite, a local token instead of JWT). Shared TS packages in `packages/` (pnpm workspace).
 - **Flow**: browser → `POST /api/v1/chat/stream` (JWT) → supervisor LangGraph → worker agent (research / coder / vision / gmail / calendar) → tools. Side-effecting tools (`send_email`, `create_calendar_event`) call `interrupt()` and wait for human approval.
 - **State**: Postgres holds users, audit logs, encrypted Google tokens, pgvector memory and LangGraph checkpoints (paused approvals survive restarts).
 - **LLM**: Groq (`GROQ_MODEL`, default `qwen/qwen3.8-27b`).

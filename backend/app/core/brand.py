@@ -3,7 +3,8 @@
 Everything user-facing reads from here: the CLI command, the ~/.<name>/ folder, the keychain service, environment
 variable prefixes, the API title and messages. A rename = these constants + `name` and `[project.scripts]` in
 pyproject.toml (TOML can't read Python) + the import-package rename planned before PyPI (D-24) + the frontend's
-`src/brand.ts` + `identifier` in `apps/desktop/src-tauri/tauri.conf.json` (= `APP_IDENTIFIER`, test-enforced).
+`src/brand.ts` + `identifier` in `apps/desktop/src-tauri/tauri.conf.json` (= `APP_IDENTIFIER`, test-enforced). Every other place
+outside backend/app: `python scripts/brand_places.py` (SPEC-P7.4).
 
 NOT derived from here on purpose (stored data; changing them would orphan existing data):
 - the checkpoint thread-key prefix `agentos_new:` (app/routers/chat.py, app/routers/system.py)

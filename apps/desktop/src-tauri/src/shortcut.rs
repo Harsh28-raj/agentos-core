@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use crate::brand::DISPLAY_NAME;
+
 pub const DEFAULT_GLOBAL_SHORTCUT: &str = "Ctrl+Shift+Space";
 
 /// Tracks the process-local shortcut that is currently registered.
@@ -23,11 +25,11 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
         .ok_or_else(|| "The main window is unavailable.".to_string())?;
     window
         .show()
-        .map_err(|error| format!("Could not show AgentOS: {error}"))?;
+        .map_err(|error| format!("Could not show {DISPLAY_NAME}: {error}"))?;
     crate::orb::on_main_shown(app); // SPEC-P6.2
     window
         .set_focus()
-        .map_err(|error| format!("Could not focus AgentOS: {error}"))
+        .map_err(|error| format!("Could not focus {DISPLAY_NAME}: {error}"))
 }
 
 /// Hides the main window without stopping the desktop shell or its backend.
@@ -37,7 +39,7 @@ pub fn hide_main_window(app: &AppHandle) -> Result<(), String> {
         .ok_or_else(|| "The main window is unavailable.".to_string())?;
     window
         .hide()
-        .map_err(|error| format!("Could not hide AgentOS: {error}"))?;
+        .map_err(|error| format!("Could not hide {DISPLAY_NAME}: {error}"))?;
     crate::orb::on_main_hidden(app); // the floating orb takes over (SPEC-P6.2)
     Ok(())
 }

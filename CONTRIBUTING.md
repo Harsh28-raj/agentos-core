@@ -25,19 +25,28 @@ pytest
 ruff check .
 ```
 
-To run the app you need a Groq key (or, later, Ollama). See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) and the
-"Local Setup" section of the [README](README.md).
+To run the app you need a Groq key, or none for search, health and usage. See
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md) and "Build from source" in the [README](README.md).
 
-Frontend (Node 18+):
+Desktop app and TypeScript packages (Node 22+, pnpm as pinned in `package.json`; the shell needs Rust and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)):
+
+```bash
+pnpm install
+pnpm --filter desktop check        # lint, typecheck, tests, build
+pnpm --filter api-client check
+pnpm --filter desktop tauri dev    # run the app; it starts the backend from backend/
+```
+
+Web frontend (server mode):
 
 ```bash
 cd frontend
-npm install
 npm run check      # lint, typecheck, build
 ```
 
-CI runs `ruff`, `pytest` on Ubuntu, Windows and macOS, the frontend checks and the Docker build. Please run the
-backend and frontend checks locally before opening a PR.
+CI runs `ruff`, `pytest` on Ubuntu, Windows and macOS, the desktop and frontend checks, the Rust checks and the
+Docker build. Please run the checks for the parts you changed before opening a PR.
 
 ## Rules that must not be broken
 
