@@ -25,6 +25,9 @@ _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 class WindowsPlatform(Platform):
     name = "windows"
 
+    def has_code_sandbox(self) -> bool:
+        return True
+
     def run_sandboxed(self, run: SandboxRun) -> SandboxResult:
         from app.platform import win_sandbox  # ctypes setup only when code actually runs
 

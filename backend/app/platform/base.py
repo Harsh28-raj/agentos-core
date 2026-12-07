@@ -142,6 +142,10 @@ class Platform:
         return Unsupported("showing files in their folder", self.name)
 
     # --- Code sandbox (SPEC-P3.4) ------------------------------------------------------------------------------
+    def has_code_sandbox(self) -> bool:
+        """True when `run_sandboxed` can run code here; checked before preparing anything for a run."""
+        return False
+
     def run_sandboxed(self, run: SandboxRun) -> SandboxResult | Unsupported:
         """Runs untrusted code with no network and no access outside `run.workdir`. Raises `SandboxError` when a
         supported sandbox fails to start."""

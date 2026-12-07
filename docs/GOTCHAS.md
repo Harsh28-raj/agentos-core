@@ -235,6 +235,10 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   uses a stdlib-only copy, SPEC-P3.4).
 - **AppContainer `CreateProcess` with a custom environment fails with error 203** unless it has `USERPROFILE`,
   `LOCALAPPDATA`, `APPDATA`, `HOMEDRIVE`, `HOMEPATH`, `USERNAME`.
+- **Python 3.13 in an AppContainer on the GitHub Windows runner prints "Failed to find real location of
+  ...python.exe" on stderr** (start-up path resolution; the code still runs). Not seen on the owner's machine. Tests
+  compare the output part only. Check `Platform.has_code_sandbox()` before preparing a run: the stdlib runtime copy
+  is Windows-shaped (`Lib/`) and crashes on Linux / macOS.
 - **Loopback from an AppContainer without capabilities fails as a timeout, not `WSAEACCES` (10013)**: tests must
   accept both and use a short timeout.
 - **`os.scandir` sizes are stale on NTFS for files still being written**: poll with `os.stat` (the disk cap).

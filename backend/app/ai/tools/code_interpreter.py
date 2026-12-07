@@ -123,6 +123,8 @@ def _run_sandboxed(code: str) -> str:
     from app.platform import Unsupported, current
     from app.platform.sandbox import SandboxError, SandboxRun
 
+    if not current().has_code_sandbox():  # before building the runtime copy, which is Windows-shaped
+        return NO_SANDBOX
     with tempfile.TemporaryDirectory(prefix="agentos_code_") as workdir:
         work = Path(workdir)
         script, out_path, err_path = work / "main.py", work / ".stdout", work / ".stderr"
