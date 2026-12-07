@@ -44,6 +44,8 @@
 - **Radial menu window** (D-53, SPEC-P6.1): its own capability (`capabilities/radial.json`, `core:default` only: no
   dialogs, shortcut, autostart or updater). `radial_choose` validates the panel id and draft length and emits only to
   `main`. No extension code runs there: an extension slice is its manifest name plus a chat draft that is never sent.
+- **Orb window** (D-54, SPEC-P6.2): `capabilities/orb.json` = `core:default` + `core:window:allow-start-dragging`.
+  Its quick chat uses the same API client and approval flow as Chat; nothing runs without approval.
 - **Host API writes** (D-52, SPEC-P5.3): an extension's token alone never allows a write. Write endpoints also need
   a tool call of that extension the user approved to be running (`HostTokens.approved_call`, opened only by the
   gateway after approval). Watches store sender + redacted subject only; the follow-up is a draft, never sent;

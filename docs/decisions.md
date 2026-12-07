@@ -477,3 +477,14 @@ The menu window has its own capability with `core:default` only. SPEC-P6.1.
 would run with the app's power. FINAL_PLAN §5 wants extension UI modules; running them safely needs a sandboxed frame
 (no IPC, its own origin, a message protocol), which is its own step. Alternatives rejected: loading `ui.module` in the
 menu window (full IPC access), skipping extension slices (FINAL_PLAN says slices are registered by extensions).
+
+## D-54 The orb and the quick chat are one small window, created on first hide (2026-12-07)
+**Decision:** the minimized orb and the quick-chat overlay (FINAL_PLAN §3) are one window (`orb`) that the shell
+resizes: 88 px orb ⇄ 400 × 560 chat, growing toward the screen centre. It is built the first time the main window
+hides or minimizes, never at start-up. It draws the CSS core (no three.js / WebGL). The quick chat is the same agent
+and the same threads as Chat (a fresh thread per app session). On by default; Settings can turn it off (per device).
+Its capability adds only window dragging to `core:default`. SPEC-P6.2.
+**Why:** every window is another WebView renderer (memory) and the orb is on screen for hours, so one window, a
+lazy start and no WebGL keep it cheap. Alternatives rejected: separate orb and overlay windows (two renderers,
+hand-offs between them), the 3D core in the orb (GPU while idle), a separate "quick" chat engine (approvals must stay
+identical).

@@ -24,6 +24,7 @@ pub fn show_main_window(app: &AppHandle) -> Result<(), String> {
     window
         .show()
         .map_err(|error| format!("Could not show AgentOS: {error}"))?;
+    crate::orb::on_main_shown(app); // SPEC-P6.2
     window
         .set_focus()
         .map_err(|error| format!("Could not focus AgentOS: {error}"))
@@ -36,7 +37,9 @@ pub fn hide_main_window(app: &AppHandle) -> Result<(), String> {
         .ok_or_else(|| "The main window is unavailable.".to_string())?;
     window
         .hide()
-        .map_err(|error| format!("Could not hide AgentOS: {error}"))
+        .map_err(|error| format!("Could not hide AgentOS: {error}"))?;
+    crate::orb::on_main_hidden(app); // the floating orb takes over (SPEC-P6.2)
+    Ok(())
 }
 
 /// Toggles visibility, focusing the window whenever it becomes visible.
@@ -48,9 +51,7 @@ pub fn toggle_main_window(app: &AppHandle) -> Result<(), String> {
         .is_visible()
         .map_err(|error| format!("Could not read window visibility: {error}"))?
     {
-        return window
-            .hide()
-            .map_err(|error| format!("Could not hide AgentOS: {error}"));
+        return hide_main_window(app);
     }
     show_main_window(app)
 }

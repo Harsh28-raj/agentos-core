@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "orb",
+  "description": "Capability for the floating orb / quick chat window (SPEC-P6.2): core only plus dragging the window",
+  "windows": [
+    "orb"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging"
+  ]
+}

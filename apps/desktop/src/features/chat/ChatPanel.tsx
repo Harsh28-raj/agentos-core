@@ -1,4 +1,4 @@
-import { ApprovalCard, ChatMessage, Composer, ThreadSidebar, Typing, useChatSession } from 'chat-ui'
+import { Composer, ThreadSidebar, useChatSession } from 'chat-ui'
 import { CalendarDays, CloudSun, Mail, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BRAND } from 'shared/brand'
@@ -7,6 +7,7 @@ import { useApi } from '../../lib/api/useApi'
 import { onChatDraft, takeChatDraft } from '../../lib/chatDraft'
 import { confirmAction } from '../../lib/tauri'
 import { BackendStatusCard } from '../backend/BackendStatusCard'
+import { ChatTranscript } from './ChatTranscript'
 import { useThreads } from './threads'
 
 const SUGGESTIONS = [
@@ -90,20 +91,7 @@ export function ChatPanel() {
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-3xl space-y-5">
-              {session.messages.map((m) => (
-                <ChatMessage key={m.id} message={m} />
-              ))}
-              {session.pending && (
-                <ApprovalCard
-                  key={JSON.stringify(session.pending)}
-                  actions={session.pending}
-                  busy={session.busy}
-                  onDecide={(decision) => void session.decide(decision)}
-                />
-              )}
-              {session.status && <Typing status={session.status} />}
-            </div>
+            <ChatTranscript session={session} className="mx-auto max-w-3xl space-y-5" />
           )}
         </div>
         <div className="border-t border-line px-4 py-3">

@@ -3,6 +3,8 @@
 
 mod brand;
 mod commands;
+mod geometry;
+mod orb;
 mod overlay;
 mod shortcut;
 mod sidecar;
@@ -37,6 +39,7 @@ pub fn run() {
         )
         .setup(move |app| {
             app.manage(shortcut::ShortcutRegistration::new());
+            app.manage(orb::OrbState::new());
             app.manage(updater::Updates::new(updates_enabled));
             tray::install(app.handle())?;
             let registration = app.state::<shortcut::ShortcutRegistration>();
@@ -69,6 +72,9 @@ pub fn run() {
             commands::set_global_shortcut,
             commands::radial_choose,
             commands::radial_hide,
+            commands::orb_expand,
+            commands::orb_open_main,
+            commands::set_orb_enabled,
             commands::update_check,
             commands::update_install
         ])
@@ -80,6 +86,14 @@ pub fn run() {
                     overlay::hide_radial(window.app_handle());
                 } else {
                     let _ = shortcut::hide_main_window(window.app_handle());
+                }
+            }
+            // Minimizing the main window shows the orb; restoring it hides the orb (SPEC-P6.2).
+            tauri::WindowEvent::Resized(_) if window.label() == "main" => {
+                if window.is_minimized().unwrap_or(false) {
+                    orb::on_main_hidden(window.app_handle());
+                } else if window.is_visible().unwrap_or(false) {
+                    orb::on_main_shown(window.app_handle());
                 }
             }
             // A click outside the radial menu closes it.

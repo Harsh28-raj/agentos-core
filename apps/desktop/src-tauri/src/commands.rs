@@ -4,6 +4,7 @@
 use serde::Serialize;
 use tauri::State;
 
+use crate::orb;
 use crate::overlay::{self, RadialTarget};
 use crate::sidecar::{BackendStatus, Supervisor};
 use crate::updater::{self, UpdateInfo};
@@ -72,6 +73,24 @@ pub fn radial_choose(app: tauri::AppHandle, target: RadialTarget) -> Result<(), 
 #[tauri::command]
 pub fn radial_hide(app: tauri::AppHandle) {
     overlay::hide_radial(&app);
+}
+
+/// Grows the orb into the quick chat or shrinks it back (SPEC-P6.2).
+#[tauri::command]
+pub fn orb_expand(app: tauri::AppHandle, expanded: bool) -> Result<(), String> {
+    orb::expand(&app, expanded)
+}
+
+/// The orb's "Open app" / double-click: show the main window (which hides the orb).
+#[tauri::command]
+pub fn orb_open_main(app: tauri::AppHandle) -> Result<(), String> {
+    shortcut::show_main_window(&app)
+}
+
+/// Settings → "Floating orb" (stored by the UI, sent on start).
+#[tauri::command]
+pub fn set_orb_enabled(app: tauri::AppHandle, enabled: bool) {
+    orb::set_enabled(&app, enabled);
 }
 
 /// Checks for a newer signed release now (SPEC-P7.1); `disabled` in builds without the updater key.

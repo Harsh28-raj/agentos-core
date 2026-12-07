@@ -25,8 +25,8 @@ export function RadialRoot({ panels }: { panels: readonly SlicePanel[] }) {
   const slices = radialSlices(panels, extensions.data?.extensions)
 
   useLayoutEffect(() => {
-    document.documentElement.classList.add('radial-window')
-    return () => document.documentElement.classList.remove('radial-window')
+    document.documentElement.classList.add('floating-window')
+    return () => document.documentElement.classList.remove('floating-window')
   }, [])
 
   const choose = useCallback((target: RadialTarget) => void chooseRadial(target), [])

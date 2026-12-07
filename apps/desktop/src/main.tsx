@@ -10,26 +10,34 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app/App'
 import { PANELS } from './app/panels'
 import { OnboardingGate } from './features/onboarding/OnboardingGate'
+import { OrbRoot } from './features/orb/OrbRoot'
+import { applyOrbSetting } from './features/orb/orbSetting'
 import { RadialRoot } from './features/radial/RadialRoot'
 import { ApiProvider } from './lib/api/ApiProvider'
 import { queryClient } from './lib/queryClient'
-import { isRadialWindow } from './lib/tauri'
+import { windowView } from './lib/tauri'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('#root element missing from index.html')
 
+/** One bundle, three windows (SPEC-P6.1, SPEC-P6.2): the main window, the radial menu and the orb. */
+const view = windowView()
+if (view === 'main') void applyOrbSetting()
+
+const windows = {
+  main: (
+    <OnboardingGate>
+      <App />
+    </OnboardingGate>
+  ),
+  radial: <RadialRoot panels={PANELS} />,
+  orb: <OrbRoot />,
+}
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <ApiProvider>
-        {isRadialWindow() ? (
-          <RadialRoot panels={PANELS} />
-        ) : (
-          <OnboardingGate>
-            <App />
-          </OnboardingGate>
-        )}
-      </ApiProvider>
+      <ApiProvider>{windows[view]}</ApiProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

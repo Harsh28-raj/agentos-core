@@ -70,6 +70,15 @@ describe('useChatSession', () => {
     expect(onActivity).toHaveBeenCalled()
   })
 
+  it('keeps a turn sent before the history load finished', async () => {
+    let finishHistory: (value: { history: never[]; pending: null }) => void = () => {}
+    const chat = fakeChat({ history: vi.fn(() => new Promise((resolve) => { finishHistory = resolve })) as never })
+    const { result } = renderHook(() => useChatSession({ chat, threadId: 't1' }))
+    await act(() => result.current.send('hello'))
+    await act(async () => finishHistory({ history: [], pending: null }))
+    expect(result.current.messages.map((m) => m.content)).toEqual(['hello', 'Hi there'])
+  })
+
   it('does nothing without a chat service (backend not ready)', async () => {
     const { result } = renderHook(() => useChatSession({ chat: null, threadId: 't1' }))
     await act(() => result.current.send('hello'))

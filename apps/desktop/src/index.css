@@ -29,8 +29,8 @@ body {
   outline-offset: 2px;
 }
 
-/* The radial menu window is transparent around the ring (SPEC-P6.1). */
-html.radial-window,
-html.radial-window body {
+/* The radial menu and the orb are transparent around their shapes (SPEC-P6.1, SPEC-P6.2). */
+html.floating-window,
+html.floating-window body {
   background: transparent;
 }

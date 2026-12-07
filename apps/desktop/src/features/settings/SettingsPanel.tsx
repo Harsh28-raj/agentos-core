@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { ui } from '../../components/ui'
+import { OrbSection } from '../orb/OrbSection'
 import { GoogleSection } from './GoogleSection'
 import { KeysSection } from './KeysSection'
 import { PreferencesForm } from './PreferencesForm'
@@ -8,7 +9,8 @@ import { useSettings } from './queries'
 import { RestartBanner } from './RestartBanner'
 import { UpdatesSection } from './UpdatesSection'
 
-/** Desktop settings (SPEC-P1.6): keys, Google, preferences, where data lives, updates (SPEC-P7.1). */
+/** Desktop settings (SPEC-P1.6): keys, Google, preferences, where data lives, the floating orb (SPEC-P6.2), updates
+ *  (SPEC-P7.1). */
 export function SettingsPanel() {
   const { data, error, isPending } = useSettings()
   const [restartNeeded, setRestartNeeded] = useState(false)
@@ -32,6 +34,7 @@ export function SettingsPanel() {
           </p>
         </>
       )}
+      <OrbSection />
       <UpdatesSection />
     </div>
   )

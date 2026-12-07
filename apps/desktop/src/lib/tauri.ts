@@ -93,13 +93,15 @@ export interface RadialTarget {
   draft?: string
 }
 
-export const RADIAL_WINDOW_LABEL = 'radial'
 export const RADIAL_OPEN_EVENT = 'radial://open'
 
-/** True in the radial menu window (its Tauri label), or with `?view=radial` on the browser dev server. */
-export function isRadialWindow(): boolean {
-  if (isTauri()) return getCurrentWindow().label === RADIAL_WINDOW_LABEL
-  return new URLSearchParams(window.location.search).get('view') === RADIAL_WINDOW_LABEL
+/** Which window this page is: the main window, the radial menu (SPEC-P6.1) or the orb (SPEC-P6.2). Read from the
+ *  Tauri window label, or `?view=radial|orb` on the browser dev server. */
+export type WindowView = 'main' | 'radial' | 'orb'
+
+export function windowView(): WindowView {
+  const label = isTauri() ? getCurrentWindow().label : new URLSearchParams(window.location.search).get('view')
+  return label === 'radial' || label === 'orb' ? label : 'main'
 }
 
 /** Hides the menu, shows the main window and opens `target` there. */
@@ -117,4 +119,30 @@ export async function hideRadial(): Promise<void> {
 export async function onRadialOpen(onOpen: (target: RadialTarget) => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {}
   return listen<RadialTarget>(RADIAL_OPEN_EVENT, (event) => onOpen(event.payload))
+}
+
+/** Grows the orb into the quick chat, or shrinks it back (SPEC-P6.2). */
+export async function expandOrb(expanded: boolean): Promise<void> {
+  if (!isTauri()) return
+  await invoke('orb_expand', { expanded })
+}
+
+/** Shows the main window (the orb hides itself). */
+export async function openMainFromOrb(): Promise<void> {
+  if (!isTauri()) return
+  await invoke('orb_open_main')
+}
+
+/** Tells the shell whether to show the orb while the main window is hidden (Settings → Floating orb). */
+export async function setOrbEnabled(enabled: boolean): Promise<void> {
+  if (!isTauri()) return
+  await invoke('set_orb_enabled', { enabled })
+}
+
+export const ORB_COLLAPSED_EVENT = 'orb://collapsed'
+
+/** Orb window: calls `onCollapsed` when the shell shrank it back to the orb; returns the unsubscribe function. */
+export async function onOrbCollapsed(onCollapsed: () => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {}
+  return listen(ORB_COLLAPSED_EVENT, () => onCollapsed())
 }

@@ -21,6 +21,8 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const activity = useRef(onActivity)
+  /** Counts sends: a history load that finishes after a send started must not overwrite that turn. */
+  const turns = useRef(0)
   useEffect(() => {
     activity.current = onActivity
   }, [onActivity])
@@ -33,17 +35,18 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
   useEffect(() => {
     if (!chat) return
     let cancelled = false
+    const turnsAtStart = turns.current
     chat
       .history(threadId)
       .then((res) => {
-        if (cancelled) return
+        if (cancelled || turns.current !== turnsAtStart) return
         const messages = res.history.map((h) => message(h.role === 'user' ? 'user' : 'agent', h.content))
         if (res.busy) messages.push(message('system', 'A previous request is still running. Refresh in a moment to see its result.', 'info'))
         const pending = res.pending ? applyReply(EMPTY_STATE, { ...res.pending, reply: '' }).pending : null
         setState({ messages, pending, status: '' })
       })
       .catch((err) => {
-        if (cancelled) return
+        if (cancelled || turns.current !== turnsAtStart) return
         const text = err instanceof ApiError ? err.message : 'Could not load history. Is the assistant running?'
         setState({ ...EMPTY_STATE, messages: [message('system', text, 'error')] })
       })
@@ -64,6 +67,7 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
       if (!chat || busy || !text) return
       const agentId = message('agent', '').id
       let streamed = ''
+      turns.current += 1
       setBusy(true)
       setState((s) => ({ ...s, messages: [...s.messages, message('user', text)], status: 'Thinking' }))
       try {

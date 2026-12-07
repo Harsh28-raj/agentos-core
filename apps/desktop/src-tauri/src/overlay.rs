@@ -7,6 +7,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
+use crate::geometry::{centered_at, Area};
 use crate::shortcut;
 
 pub const RADIAL_LABEL: &str = "radial";
@@ -45,37 +46,6 @@ impl RadialTarget {
         }
         Ok(())
     }
-}
-
-/// A monitor's usable area in physical pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Area {
-    pub x: i32,
-    pub y: i32,
-    pub width: u32,
-    pub height: u32,
-}
-
-impl Area {
-    fn centre(&self) -> (f64, f64) {
-        (
-            f64::from(self.x) + f64::from(self.width) / 2.0,
-            f64::from(self.y) + f64::from(self.height) / 2.0,
-        )
-    }
-}
-
-/// Top-left corner that centres a `side`-pixel square on `cursor`, kept inside `area` (pure, unit-tested).
-pub fn centered_at(cursor: (f64, f64), side: u32, area: Area) -> (i32, i32) {
-    let axis = |c: f64, start: i32, length: u32| -> i32 {
-        let wanted = (c - f64::from(side) / 2.0).round() as i64;
-        let last = i64::from(start) + i64::from(length) - i64::from(side);
-        wanted.clamp(i64::from(start), last.max(i64::from(start))) as i32
-    };
-    (
-        axis(cursor.0, area.x, area.width),
-        axis(cursor.1, area.y, area.height),
-    )
 }
 
 /// Shortcut handler: shows the menu at the pointer, or hides it when it is already open. If the menu can't be
@@ -124,13 +94,7 @@ fn place(app: &AppHandle, window: &WebviewWindow) -> Result<(), String> {
     let Some(monitor) = monitor else {
         return window.center().map_err(|e| e.to_string());
     };
-    let work = monitor.work_area();
-    let area = Area {
-        x: work.position.x,
-        y: work.position.y,
-        width: work.size.width,
-        height: work.size.height,
-    };
+    let area = Area::of(&monitor);
     let side = (RADIAL_SIZE * monitor.scale_factor()).round() as u32;
     let (x, y) = centered_at(cursor.map_or(area.centre(), |c| (c.x, c.y)), side, area);
     window
@@ -160,47 +124,6 @@ pub fn choose(app: &AppHandle, target: &RadialTarget) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const SCREEN: Area = Area {
-        x: 0,
-        y: 0,
-        width: 1920,
-        height: 1040,
-    };
-
-    #[test]
-    fn centres_on_the_cursor() {
-        assert_eq!(centered_at((960.0, 520.0), 320, SCREEN), (800, 360));
-    }
-
-    #[test]
-    fn stays_inside_every_edge() {
-        assert_eq!(centered_at((5.0, 5.0), 320, SCREEN), (0, 0));
-        assert_eq!(centered_at((1915.0, 1035.0), 320, SCREEN), (1600, 720));
-    }
-
-    #[test]
-    fn respects_a_monitor_with_an_offset() {
-        let left = Area {
-            x: -1280,
-            y: 200,
-            width: 1280,
-            height: 1024,
-        };
-        assert_eq!(centered_at((-1275.0, 210.0), 320, left), (-1280, 200));
-        assert_eq!(centered_at((-640.0, 712.0), 320, left), (-800, 552));
-    }
-
-    #[test]
-    fn a_window_larger_than_the_monitor_sits_at_its_corner() {
-        let tiny = Area {
-            x: 10,
-            y: 20,
-            width: 200,
-            height: 100,
-        };
-        assert_eq!(centered_at((100.0, 60.0), 320, tiny), (10, 20));
-    }
 
     fn target(panel: &str, draft: Option<&str>) -> RadialTarget {
         RadialTarget {
