@@ -16,6 +16,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
+| P0.5 (starts when P0.2 is done) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
 | P0.2 | Chat B (Claude) | `../agentos-wt/P0.2` | 2026-12-07 |
 | P6.2 → P4.4 (chain) | Claude main session | `e:gentos-core` (`build/desktop-v1`) | 2026-12-07 |
 
