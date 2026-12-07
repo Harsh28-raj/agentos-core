@@ -6,16 +6,22 @@ Desktop mode only. Queries are not logged. Opening never runs programs or script
 from __future__ import annotations
 
 import os
+import re
+from functools import lru_cache
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core import config
 from app.core.deps import CurrentUser, get_current_user
+from app.core.search_understanding import SearchUnderstanding
 from app.platform import Unsupported
 from app.routers.settings import desktop_only, get_platform
 from app.search import DEFAULT_DENYLIST, DenyList
+from app.search.index import SearchFilters
+from app.search.nlq import intent_dict
 from app.search.results import content_hit_dict, file_result_dict
 
 router = APIRouter(prefix="/api/v1/search", tags=["Search"], dependencies=[Depends(desktop_only)])
@@ -30,6 +36,8 @@ PROGRAM_EXTS = frozenset({
 })
 
 SearchText = Query(min_length=1, max_length=MAX_QUERY)
+MAX_EXTS = 20
+_EXT = re.compile(r"^[a-z0-9]{1,10}$")
 
 
 def get_denylist() -> DenyList:
@@ -43,14 +51,46 @@ class OpenBody(BaseModel):
     action: Literal["open", "reveal"]
 
 
+@lru_cache(maxsize=1)
+def get_understanding() -> SearchUnderstanding:
+    """Rules always; the model only with a Groq key (a key change needs a restart, like every model setting)."""
+    from app.ai.llm import ask_json
+
+    return SearchUnderstanding(ask_json if config.GROQ_API_KEY else None)
+
+
+def _wanted_exts(ext: str | None, exts: str | None) -> list[str]:
+    wanted = [e.strip().lower().lstrip(".") for e in f"{ext or ''},{exts or ''}".split(",") if e.strip()]
+    if len(wanted) > MAX_EXTS or not all(_EXT.match(e) for e in wanted):
+        raise HTTPException(status_code=422, detail="Unknown file type filter.")
+    return sorted(set(wanted))
+
+
 @router.get("/files")
-async def files(request: Request, q: str = SearchText, limit: int = Query(50, ge=1, le=200),
-                ext: str | None = Query(None, max_length=16), user: CurrentUser = Depends(get_current_user)) -> dict[str, Any]:
+async def files(request: Request, q: str = Query("", max_length=MAX_QUERY), limit: int = Query(50, ge=1, le=200),
+                ext: str | None = Query(None, max_length=16), exts: str | None = Query(None, max_length=200),
+                after: float | None = Query(None, ge=0), before: float | None = Query(None, ge=0),
+                user: CurrentUser = Depends(get_current_user)) -> dict[str, Any]:
+    """Names and paths; `exts` / `after` / `before` (epoch s, before exclusive) narrow it. An empty `q` with a filter
+    lists the newest matches ("pdfs from last week", SPEC-P4.4)."""
+    wanted = _wanted_exts(ext, exts)
+    if not q.strip() and not wanted and after is None and before is None:
+        raise HTTPException(status_code=422, detail="Enter something to search for.")
     search = getattr(request.app.state, "file_search", None)
     if search is None:
         return {"available": False, "reason": OFF_REASON, "results": []}
-    results = await search.search(q, limit, ext.lower().lstrip(".") if ext else None)
+    filters = SearchFilters(ext=wanted or None, modified_after=after, modified_before=before)
+    results = await search.search(q, limit, filters)
     return {"available": True, "reason": None, "results": [file_result_dict(r) for r in results]}
+
+
+@router.get("/understand")
+async def understand(q: str = SearchText, model: bool = False, user: CurrentUser = Depends(get_current_user),
+                     understanding: SearchUnderstanding = Depends(get_understanding)) -> dict[str, Any]:
+    """What a plain-language file search means: name words, file types, a date range (SPEC-P4.4). Rules by default;
+    `model=true` also asks the model (when a key is set), falling back to the rules on any failure."""
+    intent = await run_in_threadpool(understanding.understand, q, model)
+    return {**intent_dict(intent), "model_available": understanding.model_available}
 
 
 @router.get("/content")

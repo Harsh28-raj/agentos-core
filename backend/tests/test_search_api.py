@@ -22,6 +22,7 @@ from app.platform import Platform, Unsupported
 from app.routers import search as search_router
 from app.routers import settings as settings_router
 from app.search import DEFAULT_DENYLIST, DenyList, FileIndex
+from app.search.index import SearchFilters
 from app.search.query import SearchResult
 from app.search.rank import ContentHit, ContentIndex, HybridSearch
 from app.search.rank.content_index import ChunkIn
@@ -107,7 +108,7 @@ def test_file_search_registers_roots_scans_once_and_finds_files(tmp_path):
             await search.first_scan
             names = [r.name for r in await search.search("invoice")]
             assert names == ["invoice-2024.pdf"]
-            assert [r.name for r in await search.search("notes", ext="pdf")] == []
+            assert [r.name for r in await search.search("notes", filters=SearchFilters(ext="pdf"))] == []
             assert await search.search("env") == []  # secrets are never indexed
             status = search.status()
             assert status["files"] >= 2 and not status["scanning"] and status["roots"][0]["last_scan_at"]

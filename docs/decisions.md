@@ -488,3 +488,15 @@ Its capability adds only window dragging to `core:default`. SPEC-P6.2.
 lazy start and no WebGL keep it cheap. Alternatives rejected: separate orb and overlay windows (two renderers,
 hand-offs between them), the 3D core in the orb (GPU while idle), a separate "quick" chat engine (approvals must stay
 identical).
+
+## D-55 Plain-language search: rules always, the model only on Enter (2026-12-07)
+**Decision:** Search → Files understands "invoice pdf from last month" with fixed rules (types, extensions, time
+phrases) that need no key and run on every settled keystroke. The model (`llm.ask_json`, Groq today, P0.5's provider
+later) reads the text only when the user presses Enter and a key is set; its answer is used only if every part
+checks out (known type groups, real past dates with after < before, query words the user typed) and is cached
+10 min. Any failure keeps the rules result. The panel always shows what was understood and can search the exact
+text instead. SPEC-P4.4.
+**Why:** search as you type must stay instant, free and private; sending every keystroke to a cloud model would leak
+file-search text and cost quota. Alternatives rejected: the model on every keystroke (latency, cost, privacy), no
+model at all (misses "the slides I made for the board in March"), trusting the model's output as filters (it could
+invent words or dates and silently hide files).

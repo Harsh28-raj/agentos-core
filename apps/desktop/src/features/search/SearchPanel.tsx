@@ -1,11 +1,14 @@
-import type { SearchResults, SearchStatus } from 'api-client'
-import { File, Folder, FolderOpen } from 'lucide-react'
+import type { SearchIntent, SearchResults, SearchStatus } from 'api-client'
+import { File, Folder, FolderOpen, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { formatBytes } from 'shared/format'
 
 import { cx, ui } from '../../components/ui'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
-import { type SearchMode, useContentResults, useFileResults, useOpenResult, useSearchStatus } from './queries'
+import { type FileRequest, fileRequest } from './intent'
+import {
+  type SearchMode, useContentResults, useFileResults, useOpenResult, useSearchIntent, useSearchStatus,
+} from './queries'
 
 const DEBOUNCE_MS = 150
 const MODES: { id: SearchMode; label: string }[] = [
@@ -13,12 +16,21 @@ const MODES: { id: SearchMode; label: string }[] = [
   { id: 'content', label: 'Contents' },
 ]
 
-/** Search as you type (SPEC-P4.5): file names on every drive, or words and meaning in the chosen folders. */
+/** Search as you type (SPEC-P4.5): file names on every drive, or words and meaning in the chosen folders. Files
+ * mode understands plain language ("invoice pdf from last month", SPEC-P4.4); Enter lets the model read it. */
 export function SearchPanel() {
   const [text, setText] = useState('')
   const [mode, setMode] = useState<SearchMode>('files')
+  // Both remember the text they were asked for, so they reset when the text changes.
+  const [modelFor, setModelFor] = useState<string | null>(null)
+  const [exactFor, setExactFor] = useState<string | null>(null)
   const settled = useDebouncedValue(text, DEBOUNCE_MS).trim()
   const open = useOpenResult()
+
+  const onKeyDown = (key: string) => {
+    if (key === 'Escape') setText('')
+    if (key === 'Enter' && text.trim()) setModelFor(text.trim())
+  }
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
@@ -31,7 +43,7 @@ export function SearchPanel() {
         placeholder={mode === 'files' ? 'File or folder name…' : 'What the document says…'}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && setText('')}
+        onKeyDown={(e) => onKeyDown(e.key)}
       />
       <div role="tablist" aria-label="Search in" className="flex gap-2">
         {MODES.map((m) => (
@@ -44,7 +56,8 @@ export function SearchPanel() {
       <StatusLine mode={mode} />
       {open.error && <p className={ui.error}>{open.error.message}</p>}
       {settled && (mode === 'files'
-        ? <FileList text={settled} onOpen={open.mutate} />
+        ? <FileSearch text={settled} model={modelFor === settled} exact={exactFor === settled}
+                      onExact={(on) => setExactFor(on ? settled : null)} onOpen={open.mutate} />
         : <ContentList text={settled} onOpen={open.mutate} />)}
     </div>
   )
@@ -52,8 +65,61 @@ export function SearchPanel() {
 
 type OpenFn = (arg: { path: string; action: 'open' | 'reveal' }) => void
 
-function FileList({ text, onOpen }: { text: string; onOpen: OpenFn }) {
-  const { data, error, isFetching } = useFileResults(text)
+interface FileSearchProps {
+  text: string
+  model: boolean
+  exact: boolean
+  onExact: (on: boolean) => void
+  onOpen: OpenFn
+}
+
+/** Understand the text, show what was understood, then list the files it means. Waits for the understanding of new
+ * text (a local, fast call) so it searches once; if understanding fails it searches the text as typed. */
+function FileSearch({ text, model, exact, onExact, onOpen }: FileSearchProps) {
+  const intent = useSearchIntent(text, model, !exact)
+  let request: FileRequest | null = null
+  if (exact || intent.isError) request = fileRequest(text, null)
+  else if (intent.data && !intent.isPlaceholderData) request = fileRequest(text, intent.data)
+  return (
+    <>
+      {exact
+        ? <p className={ui.hint}>
+            Searching the exact text.{' '}
+            <button type="button" className="cursor-pointer underline" onClick={() => onExact(false)}>Understand it</button>
+          </p>
+        : intent.data && <Understood intent={intent.data} asked={model} onExact={() => onExact(true)} />}
+      <FileList request={request} onOpen={onOpen} />
+    </>
+  )
+}
+
+/** The chips that say what the search was understood as, and the way out of it. */
+function Understood({ intent, asked, onExact }: { intent: SearchIntent; asked: boolean; onExact: () => void }) {
+  const chips = intent.query ? [`Name: ${intent.query}`, ...intent.labels] : intent.labels
+  const hint = intent.model_available && !asked ? 'Press Enter to let the model read it.' : null
+  if (intent.source === 'plain') return hint ? <p className={ui.hint}>{hint}</p> : null
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs">
+      <ul className="flex flex-wrap gap-1.5" aria-label="Understood as">
+        {chips.map((chip) => (
+          <li key={chip} className="rounded-full border border-line bg-subtle px-2 py-0.5 text-fg-muted">{chip}</li>
+        ))}
+      </ul>
+      {intent.source === 'model' && (
+        <span className="inline-flex items-center gap-1 text-accent" title="Understood by the model">
+          <Sparkles aria-hidden className="size-3" />AI
+        </span>
+      )}
+      <button type="button" className="cursor-pointer text-fg-subtle underline" onClick={onExact}>
+        Search the exact text
+      </button>
+      {hint && <span className={ui.hint}>{hint}</span>}
+    </div>
+  )
+}
+
+function FileList({ request, onOpen }: { request: FileRequest | null; onOpen: OpenFn }) {
+  const { data, error, isFetching } = useFileResults(request)
   return (
     <Results data={data} error={error} isFetching={isFetching}>
       {data?.results.map((r) => (

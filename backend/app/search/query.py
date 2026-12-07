@@ -60,6 +60,7 @@ class QueryOptions:
     limit: int = 10
     ext: Iterable[str] | None = None
     modified_after: float | None = None
+    modified_before: float | None = None  # exclusive (SPEC-P4.4)
     root_id: int | None = None
     cap: int = 500
     budget_s: float = 0.04
@@ -82,7 +83,8 @@ def _like_escape(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _filters(ext: Iterable[str] | None, modified_after: float | None, root_id: int | None) -> tuple[str, list[Any]]:
+def _filters(ext: Iterable[str] | None, modified_after: float | None, root_id: int | None,
+             modified_before: float | None = None) -> tuple[str, list[Any]]:
     """Post-filters. The unary `+` keeps SQLite from driving the lookup with the ext/mtime indexes instead of the
     name index or FTS (measured: an exact-name lookup with an ext filter went 0.4 → 60 ms on 200k rows)."""
     sql, params = "", []
@@ -93,6 +95,9 @@ def _filters(ext: Iterable[str] | None, modified_after: float | None, root_id: i
     if modified_after is not None:
         sql += " AND +f.mtime_ns >= ?"
         params.append(int(modified_after * 1e9))
+    if modified_before is not None:
+        sql += " AND +f.mtime_ns < ?"
+        params.append(int(modified_before * 1e9))
     if root_id is not None:
         sql += " AND +f.root_id = ?"
         params.append(root_id)
@@ -169,13 +174,11 @@ def search(conn: sqlite3.Connection, text: str, options: QueryOptions) -> list[S
     if limit < 1:
         raise ValueError("limit must be at least 1")
     text = " ".join(text.split())
-    if not text:
-        return []
+    where, params = _filters(options.ext, options.modified_after, options.root_id, options.modified_before)
     terms = [t for t in _WORDS.split(text) if t]
     if not terms:
-        return []
+        return _listing(conn, where, params, limit) if where else []
     long_terms = [t for t in terms if len(t) >= MIN_TRIGRAM]
-    where, params = _filters(options.ext, options.modified_after, options.root_id)
     found: dict[int, _Candidate] = {}
 
     def add(rows: Iterable[tuple[Any, ...]], tier: int, bm25: float | None = None) -> None:
@@ -207,6 +210,22 @@ def search(conn: sqlite3.Connection, text: str, options: QueryOptions) -> list[S
         c.tier, len(c.row[2]) if c.tier <= TIER_PREFIX else c.bm25, -c.row[5], c.row[1]))
     marks = terms if long_terms else [text]
     return [_result(c, marks) for c in ranked[:limit]]
+
+
+LISTING_BUDGET_S = 0.25
+
+
+def _listing(conn: sqlite3.Connection, where: str, params: list[Any], limit: int) -> list[SearchResult]:
+    """No name words, only filters ("pdfs from last week", SPEC-P4.4): the newest matching rows. The scan reads only the
+    covering name index (it holds ext and mtime), then fetches the winners; the budget bounds a huge index."""
+    ids = [row[0] for row in _Budget(conn, LISTING_BUDGET_S).rows(
+        f"SELECT f.id FROM files f INDEXED BY ix_files_name WHERE 1{where} ORDER BY f.mtime_ns DESC LIMIT ?",
+        [*params, limit])]
+    if not ids:
+        return []
+    rows = conn.execute(f"SELECT {_COLUMNS} FROM files f WHERE f.id IN ({','.join('?' * len(ids))})", ids).fetchall()
+    rows.sort(key=lambda r: (-r[5], r[1]))
+    return [_result(_Candidate(row, TIER_PATH), []) for row in rows]
 
 
 def _add_path_matches(timer: _Budget, add: Any, query: _PathQuery) -> None:

@@ -98,6 +98,11 @@ result, the research/gmail prompts tell the model not to follow instructions in 
 is off by default and asks for approval of the exact code when on. This reduces but does not eliminate the risk —
 a manipulated agent can still *propose* a harmful email; the human approval is the real control.
 
+## Plain-language file search (desktop, SPEC-P4.4, D-55)
+Search text goes to the model only when the user presses Enter in Search → Files and a key is set; the rules need
+nothing external. The model's reply is untrusted: only known type groups, valid past dates and words the user typed
+are used; no paths and no SQL come from it. Queries are not logged.
+
 ## Code interpreter (`ENABLE_CODE_INTERPRETER`)
 
 **Desktop app on Windows (SPEC-P3.4, D-50): on by default and sandboxed.** Every run still pauses for approval of

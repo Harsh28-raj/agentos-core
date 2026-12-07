@@ -65,7 +65,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P4.1c | CODING_RULES pass on `app/search` (after P4.1b, same files): `scan(full=)` flag → `full_scan()`, options dataclasses for > 4 params, `slots=True` value objects, units in names (`query_budget_s`) | P4.1b | `backend/app/search/`, its tests, SEARCH.md | | | ✅ 77b78bd |
 | P4.2 | Content extraction + chunking for chosen folders (PDF, DOCX, PPTX, XLSX, TXT, MD, code) in worker processes, content-hash cache | P4.1 | `backend/app/search/extract/` | | | ✅ 21b4962 |
 | P4.3 | Local embeddings + hybrid BM25 + vector + RRF (+ reranker), embedding cache | P4.2 | `backend/search/rank/` | | | ✅ 7d43e50 |
-| P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/search/nlq.py` | | | ⬜ |
+| P4.4 | Plain-language query → filters (LLM via core; plain search without a key) | P4.3, P0.5 | `backend/app/search/nlq.py` (rules), `app/core/search_understanding.py` (model on Enter via `llm.ask_json` until P0.5, D-55) | | | ✅ |
 | P4.5 | Search extension + instant results UI (debounced, virtualized, open/reveal file) | P4.3, P2.3 | `extensions/search/`, `apps/desktop/src/features/search/` | | | ✅ 33d1485 |
 | P4.6 | Search eval set (30–50 queries), target top-5 ≥ 80 % | P4.5 | `backend/evals/search/` | ∥ | | ✅ 4ca2e8a |
 

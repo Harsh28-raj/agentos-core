@@ -38,8 +38,7 @@ class FileSearch:
     def scanning(self) -> bool:
         return self.first_scan is not None and not self.first_scan.done()
 
-    async def search(self, query: str, limit: int = 50, ext: str | None = None) -> list[SearchResult]:
-        filters = SearchFilters(ext=ext) if ext else None
+    async def search(self, query: str, limit: int = 50, filters: SearchFilters | None = None) -> list[SearchResult]:
         return await anyio.to_thread.run_sync(lambda: self.index.query(query, limit, filters))
 
     def status(self) -> dict[str, Any]:

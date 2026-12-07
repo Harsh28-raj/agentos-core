@@ -191,8 +191,13 @@ returns the same JSON.
 
 ## Search (desktop mode only) — `/search`
 Auth required; 404 in server mode (SPEC-P4.5). With background jobs off every answer has `available: false` + `reason`.
-- `GET /search/files?q=&limit=50&ext=pdf` (q 1–200 chars, limit ≤ 200) → `{available, reason, results: [{path, name,
-  folder, ext, is_dir, size, modified (epoch s), highlights: [[start, end]]}]}`: names and paths on every fixed drive.
+- `GET /search/files?q=&limit=50&ext=pdf&exts=pdf,docx&after=&before=` (q ≤ 200 chars, limit ≤ 200; `exts` ≤ 20
+  extensions of `[a-z0-9]{1,10}`; `after` / `before` epoch seconds, `before` exclusive) → `{available, reason,
+  results: [{path, name, folder, ext, is_dir, size, modified (epoch s), highlights: [[start, end]]}]}`: names and paths
+  on every fixed drive. `q` may be empty when a filter is given (newest matches first); 422 when there is neither.
+- `GET /search/understand?q=&model=false` → `{query, types, exts, after, before (local ISO dates, before exclusive),
+  labels, source: "rules" | "model" | "plain", model_available}` (SPEC-P4.4): what a plain-language query means.
+  `model=true` asks the model too, only with a Groq key; an invalid or failed answer keeps the rules. Not logged.
 - `GET /search/content?q=&limit=20` (limit ≤ 50) → `{available, reason, keyword_only, results: [{path, name, folder,
   snippet, score, matched_by: ["keyword" | "meaning"]}]}`: one hit per document of the chosen folders.
 - `GET /search/status` → `{available, reason, files: {files, folders, scanning, roots: [{path, last_scan_at}]} | null,

@@ -39,6 +39,7 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P6.5-morning-brief.md](SPEC-P6.5-morning-brief.md) | P6.5 | done |
 | [SPEC-P6.1-radial-menu.md](SPEC-P6.1-radial-menu.md) | P6.1 | done (by-hand check: owner) |
 | [SPEC-P6.2-orb-overlay.md](SPEC-P6.2-orb-overlay.md) | P6.2 | done (by-hand check: owner) |
+| [SPEC-P4.4-plain-language-search.md](SPEC-P4.4-plain-language-search.md) | P4.4 | done |
 
 ## Template
 

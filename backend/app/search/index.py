@@ -52,6 +52,7 @@ class SearchFilters:
 
     ext: str | Iterable[str] | None = None
     modified_after: datetime | float | None = None
+    modified_before: datetime | float | None = None  # exclusive (SPEC-P4.4)
     root: int | str | None = None
 
 
@@ -286,12 +287,14 @@ class FileIndex:
     # reading -----------------------------------------------------------------------------------------------------
     def query(self, text: str, limit: int = 10, filters: SearchFilters | None = None) -> list[SearchResult]:
         """Ranked paths whose name or path contains every word of `text` (case-insensitive). 1-2 character queries
-        match name prefixes. `ext`: "pdf" or ["pdf", "docx"]; `modified_after`: datetime or epoch seconds."""
+        match name prefixes. `ext`: "pdf" or ["pdf", "docx"]; `modified_after` / `modified_before` (exclusive):
+        datetime or epoch seconds. Empty text with a filter lists the newest matches (SPEC-P4.4)."""
         filters = filters or SearchFilters()
         exts = [filters.ext] if isinstance(filters.ext, str) else filters.ext
         root_id = self._root(filters.root).id if filters.root is not None else None
         options = QueryOptions(limit=limit, ext=exts, modified_after=to_epoch(filters.modified_after),
-                               root_id=root_id, cap=self._query_cap, budget_s=self._query_budget_s)
+                               modified_before=to_epoch(filters.modified_before), root_id=root_id,
+                               cap=self._query_cap, budget_s=self._query_budget_s)
         return search(self._conn(), text, options)
 
     def stats(self) -> IndexStats:

@@ -1,5 +1,5 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import type { ApiClient, ContentResult, FileResult, SearchStatus } from 'api-client'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import type { ApiClient, ContentResult, FileResult, SearchIntent, SearchStatus } from 'api-client'
 import { vi } from 'vitest'
 
 import { renderWithApi } from '../../test/api'
@@ -20,8 +20,17 @@ const status: SearchStatus = {
              embeddings_available: false },
 }
 
-function fake() {
+const plain = (text: string): SearchIntent => ({
+  query: text, types: [], exts: [], after: null, before: null, labels: [], source: 'plain', model_available: false,
+})
+const invoiceLastMonth: SearchIntent = {
+  query: 'invoice', types: ['pdf'], exts: ['pdf'], after: '2026-03-01', before: '2026-04-01',
+  labels: ['PDF', 'last month'], source: 'rules', model_available: true,
+}
+
+function fake(understood: (text: string, model: boolean) => SearchIntent = (text) => plain(text)) {
   const search = {
+    understand: vi.fn(async (text: string, model = false) => understood(text, model)),
     files: vi.fn(async () => ({ available: true, reason: null, results: [file] })),
     content: vi.fn(async () => ({ available: true, reason: null, results: [doc], keyword_only: true })),
     status: vi.fn(async () => status),
@@ -47,7 +56,7 @@ describe('SearchPanel', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(200) })
     expect(await screen.findByText('invoice-2024.pdf')).toBeInTheDocument()
     expect(search.files).toHaveBeenCalledTimes(1)
-    expect(search.files).toHaveBeenCalledWith('invoice')
+    expect(search.files).toHaveBeenCalledWith('invoice', {})
     expect(screen.getByText(/1\.5 KB/)).toBeInTheDocument()
     expect(await screen.findByText(/^Indexing your drives… [\d,.\s]+ files indexed so far$/)).toBeInTheDocument()
   })
@@ -81,5 +90,52 @@ describe('SearchPanel', () => {
     await type('invoice')
     fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search' }), { key: 'Escape' })
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('')
+  })
+
+  it('shows what it understood and searches with those filters', async () => {
+    const { client, search } = fake(() => invoiceLastMonth)
+    renderWithApi(<SearchPanel />, client)
+    await type('invoice pdf from last month')
+    const chips = await screen.findByRole('list', { name: 'Understood as' })
+    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual(
+      ['Name: invoice', 'PDF', 'last month'])
+    await waitFor(() => expect(search.files).toHaveBeenCalledTimes(1))
+    expect(search.understand).toHaveBeenCalledWith('invoice pdf from last month', false)
+    expect(search.files).toHaveBeenCalledWith('invoice', {
+      exts: ['pdf'], after: new Date(2026, 2, 1).getTime() / 1000, before: new Date(2026, 3, 1).getTime() / 1000,
+    })
+    expect(screen.getByText('Press Enter to let the model read it.')).toBeInTheDocument()
+  })
+
+  it('asks the model on Enter and marks its answer', async () => {
+    const byModel: SearchIntent = { ...invoiceLastMonth, query: 'board', labels: ['Presentation'], source: 'model',
+                                    types: ['presentation'], exts: ['ppt', 'pptx'], after: null, before: null }
+    const { client, search } = fake((_, model) => (model ? byModel : invoiceLastMonth))
+    renderWithApi(<SearchPanel />, client)
+    await type('the slides for the board')
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search' }), { key: 'Enter' })
+    expect(await screen.findByText('AI')).toBeInTheDocument()
+    expect(search.understand).toHaveBeenLastCalledWith('the slides for the board', true)
+    await waitFor(() => expect(search.files).toHaveBeenLastCalledWith('board', { exts: ['ppt', 'pptx'] }))
+    expect(screen.queryByText('Press Enter to let the model read it.')).not.toBeInTheDocument()
+  })
+
+  it('searches the exact text on request, until the text changes', async () => {
+    const { client, search } = fake((text) => ({ ...invoiceLastMonth, query: text.split(' ')[0] ?? '' }))
+    renderWithApi(<SearchPanel />, client)
+    await type('invoice pdf')
+    fireEvent.click(await screen.findByRole('button', { name: 'Search the exact text' }))
+    await waitFor(() => expect(search.files).toHaveBeenLastCalledWith('invoice pdf', {}))
+    expect(screen.getByText(/Searching the exact text/)).toBeInTheDocument()
+    await type('report pdf')
+    expect(await screen.findByRole('list', { name: 'Understood as' })).toBeInTheDocument()
+    await waitFor(() => expect(search.files).toHaveBeenLastCalledWith('report', expect.objectContaining({ exts: ['pdf'] })))
+  })
+
+  it('searches the text as typed when understanding fails', async () => {
+    const { client, search } = fake(() => { throw new Error('down') })
+    renderWithApi(<SearchPanel />, client)
+    await type('invoice')
+    await waitFor(() => expect(search.files).toHaveBeenCalledWith('invoice', {}))
   })
 })

@@ -10,6 +10,7 @@ import type {
   ExtensionView,
   FastAnswer,
   FileResult,
+  FileSearchOptions,
   GoogleDesktopStart,
   GoogleStatus,
   HealthReport,
@@ -30,6 +31,7 @@ import type {
   Metrics,
   Provider,
   RegistryOverview,
+  SearchIntent,
   SearchResults,
   SearchStatus,
   SettingsView,
@@ -114,13 +116,24 @@ export function createIntegrationsService(http: Http) {
   }
 }
 
-/** Desktop-only settings (SPEC-P1.6). `null` resets a setting to its default. */
+function fileFilters({ exts, after, before }: FileSearchOptions): string {
+  const parts: string[] = []
+  if (exts?.length) parts.push(`exts=${encodeURIComponent(exts.join(','))}`)
+  if (after !== undefined) parts.push(`after=${after}`)
+  if (before !== undefined) parts.push(`before=${before}`)
+  return parts.map((part) => `&${part}`).join('')
+}
+
 /** Search (SPEC-P4.5): filenames on every drive, contents of the chosen folders, opening a result. */
 export function createSearchService(http: Http) {
   const q = (text: string, limit: number) => `q=${encodeURIComponent(text)}&limit=${limit}`
   return {
-    files: (text: string, limit = 50, ext?: string) =>
-      http.get<SearchResults<FileResult>>(`/search/files?${q(text, limit)}${ext ? `&ext=${encodeURIComponent(ext)}` : ''}`),
+    /** `text` may be empty when a filter is given (SPEC-P4.4): then the newest matches are listed. */
+    files: (text: string, options: FileSearchOptions = {}) =>
+      http.get<SearchResults<FileResult>>(`/search/files?${q(text, options.limit ?? 50)}${fileFilters(options)}`),
+    /** What a plain-language query means; `model` asks the model too (only when a key is set). */
+    understand: (text: string, model = false) =>
+      http.get<SearchIntent>(`/search/understand?q=${encodeURIComponent(text)}&model=${model}`),
     content: (text: string, limit = 20) => http.get<SearchResults<ContentResult>>(`/search/content?${q(text, limit)}`),
     status: () => http.get<SearchStatus>('/search/status'),
     /** 204 without a body: `send`, not the JSON helpers. */

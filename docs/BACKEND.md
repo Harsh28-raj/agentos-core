@@ -20,6 +20,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `usage_jobs.py` | `usage_refresh_job()`: scheduler job `usage-refresh` (600 s, desktop): `refresh()` for the local user, in a thread (SPEC-P2.4) |
 | `local_user.py` | `local_user_id(session)`: the desktop-mode local user outside requests (CLI, jobs, extension context), created on first use |
 | `extension_context.py` | `build_context()`: the non-secret JSON for core-runtime built-ins (D-46) |
+| `search_understanding.py` | `SearchUnderstanding(ask)`: plain-language search (SPEC-P4.4, D-55): `nlq.parse_rules` always, the model (`llm.ask_json`) only with `use_model` and a key, its checked answer cached 10 min; failures keep the rules |
 | `file_search.py` | `FileSearch` / `open_file_search(platform)`: `search.db` over every fixed drive (registered once), `IndexWatcher` live updates, a first scan when empty (cancelled on shutdown), `search.rescan` job (6 h, full weekly); `search()`, `status()` (desktop + scheduler, SPEC-P4.5) |
 | `search_paths.py` | `SEARCH_DB`, `CONTENT_DB`, `search_db_path()`, `content_db_path()`: shared by the core and the extension context |
 | `content_search.py` | `ContentSearch` / `open_content_search(platform)`: `content.db`, `ExtractionPool` (1 worker), `OllamaEmbedder`; `search()`, `index_now()`, scheduler job `content-index` (30 min) over `search_folders` (desktop + scheduler, SPEC-P4.3) |
@@ -184,7 +185,8 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `db.py` | `connect()` with the SPEC-000 pragmas (copied), `require_trigram()`, schema v1 (`roots`, `files`, `dir_state`, FTS5 trigram `files_fts` on names, external content + triggers), `migrate()` with a numbered migration hook, `wipe_files()` |
 | `scanner.py` | `RootScanner`: iterative `os.scandir` walk, incremental by directory mtime (racy-safe), deny-list, no symlink/junction following + inode loop guard, errors counted not raised, cancellable; `ProgressTracker` / `Progress` |
 | `writer.py` | `BatchWriter`: the single writer thread; bounded queue of ordered ops (upsert, delete path/subtree, dir/root done), commits every N rows or T seconds, failure surfaces in the producers |
-| `query.py` | `search()`: tiers exact name → name prefix → name contains (FTS) → path contains (matching folders' subtrees), bm25 on capped rows only, recency tiebreak, time budget; `SearchResult` with highlights + snippet |
+| `query.py` | `search()`: tiers exact name → name prefix → name contains (FTS) → path contains (matching folders' subtrees), bm25 on capped rows only, recency tiebreak, time budget; `SearchResult` with highlights + snippet. Filters: ext list, `modified_after` / `modified_before`; no words + filters → newest-first `_listing` (own 0.25 s budget, SPEC-P4.4) |
+| `nlq.py` | Plain-language queries (SPEC-P4.4): `TYPE_GROUPS`, `parse_rules(text, today)` → `SearchIntent` (types, extensions, one time range, name words), `model_prompt` / `from_model` (strict check of a model answer), `intent_dict` |
 | `denylist.py` | `DenyList` (names, path globs, file patterns; `extended()`), `DEFAULT_DENYLIST`: FINAL_PLAN §6.3 secrets + system/noise folders |
 | `results.py` | `file_result_dict()`, `content_hit_dict()`: one JSON shape for the API and the `search` extension (SPEC-P4.5) |
 | `extract/` | Content extraction of chosen folders (P4.2), see SEARCH.md |
@@ -200,7 +202,7 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
 | `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |
-| `search.py` | Search (desktop only, SPEC-P4.5): `GET /api/v1/search/files`, `/content`, `/status`, `POST /search/open` (open / reveal; never programs, never deny-listed paths; `get_denylist` dependency) |
+| `search.py` | Search (desktop only, SPEC-P4.5): `GET /api/v1/search/files` (+ `exts` / `after` / `before`, SPEC-P4.4), `/understand` (`get_understanding` dependency), `/content`, `/status`, `POST /search/open` (open / reveal; never programs, never deny-listed paths; `get_denylist` dependency) |
 | `extensions.py` | Extensions page (desktop only, SPEC-P2.6): `GET /api/v1/extensions`, `PUT /extensions/{id}/enabled`, `POST /extensions/{id}/restart`, `GET /extensions/{id}/logs`; on/off saved to `config.toml` before the host acts; registry list / install / update / uninstall (SPEC-P3.3, `get_installer`) |
 | `fast.py` | Fast commands (desktop only, SPEC-P6.3): `POST /api/v1/fast/parse` `{text}` → math + app matches, `POST /fast/open-app` `{id}` → 204; `get_fast_commands` dependency; not an agent tool |
 | `ext_host.py` | Extension host API (SPEC-P5.4b, D-48, desktop only): callers from `deps.get_extension_caller`; `GET /api/v1/ext-host/calendar/agenda` after `require(ext, calendar)` (403 otherwise), shares `calendar.agenda_for`; `GET /api/v1/ext-host/gmail/digest` and `/gmail/triage` after `require(ext, gmail)`, share `mail.digest_for` / `mail.triage_for` (no codes endpoint); `/watches` list + writes (`_allow_write`: `gmail` and `HostTokens.in_approved_call`, D-52) |

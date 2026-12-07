@@ -226,6 +226,27 @@ export interface SearchResults<T> {
   keyword_only?: boolean
 }
 
+/** GET /search/files filters (SPEC-P4.4). `after` / `before` are epoch seconds; `before` is exclusive. */
+export interface FileSearchOptions {
+  limit?: number
+  exts?: string[]
+  after?: number
+  before?: number
+}
+
+/** GET /search/understand: what a plain-language query was understood as. Dates are local ISO dates, `before`
+ * exclusive; `labels` are the chips to show. */
+export interface SearchIntent {
+  query: string
+  types: string[]
+  exts: string[]
+  after: string | null
+  before: string | null
+  labels: string[]
+  source: 'rules' | 'model' | 'plain'
+  model_available: boolean
+}
+
 /** GET /search/status: what is indexed. `null` parts are off. */
 export interface SearchStatus {
   available: boolean

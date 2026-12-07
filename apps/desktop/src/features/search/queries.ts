@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 
 import { requireClient } from '../../lib/api/requireClient'
 import { useApi } from '../../lib/api/useApi'
+import type { FileRequest } from './intent'
 
 export type SearchMode = 'files' | 'content'
 
@@ -9,20 +10,36 @@ export type SearchMode = 'files' | 'content'
 const STATUS_REFRESH_MS = 15_000
 
 export const searchKeys = {
-  results: (mode: SearchMode, text: string) => ['search', mode, text] as const,
+  results: (mode: SearchMode, text: string, options: object = {}) => ['search', mode, text, options] as const,
+  intent: (text: string, model: boolean) => ['search', 'understand', text, model] as const,
   status: ['search', 'status'] as const,
 }
 
-/** File-name results for the settled query text; the previous list stays visible while the next one loads. */
-export function useFileResults(text: string) {
+/** File-name results for a request (`null`: wait); the previous list stays visible while the next one loads. */
+export function useFileResults(request: FileRequest | null) {
   const { client } = useApi()
-  const query = text.trim()
+  const text = request?.text.trim() ?? ''
+  const options = request?.options ?? {}
   return useQuery({
-    queryKey: searchKeys.results('files', query),
-    queryFn: () => requireClient(client).search.files(query),
-    enabled: Boolean(client) && query.length > 0,
+    queryKey: searchKeys.results('files', text, options),
+    queryFn: () => requireClient(client).search.files(text, options),
+    enabled: Boolean(client) && request !== null && (text.length > 0 || Object.keys(options).length > 0),
     placeholderData: keepPreviousData,
     staleTime: 5_000,
+  })
+}
+
+/** What the settled text means (SPEC-P4.4): rules on every settle, the model only when `model` (Enter). Off when
+ * `enabled` is false ("Search the exact text"). The last answer stays visible while the next one loads. */
+export function useSearchIntent(text: string, model: boolean, enabled: boolean) {
+  const { client } = useApi()
+  return useQuery({
+    queryKey: searchKeys.intent(text, model),
+    queryFn: () => requireClient(client).search.understand(text, model),
+    enabled: Boolean(client) && enabled && text.length > 0,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    retry: false,
   })
 }
 

@@ -59,6 +59,20 @@ describe('createApiClient', () => {
     expect(calls[0]?.init?.method).toBe('POST')
   })
 
+  it('asks what a search means and sends its filters', async () => {
+    const empty = { available: true, reason: null, results: [] }
+    const { calls, fetchImpl } = fakeFetch([json(200, { query: 'invoice' }), json(200, empty), json(200, empty)])
+    const client = createApiClient({ baseUrl: () => 'http://h/api/v1', token: () => 'tok', fetch: fetchImpl })
+    await client.search.understand('invoice pdf & co', true)
+    await client.search.files('', { exts: ['pdf', 'docx'], after: 100, before: 200, limit: 10 })
+    await client.search.files('notes')
+    expect(calls.map((c) => c.url)).toEqual([
+      'http://h/api/v1/search/understand?q=invoice%20pdf%20%26%20co&model=true',
+      'http://h/api/v1/search/files?q=&limit=10&exts=pdf%2Cdocx&after=100&before=200',
+      'http://h/api/v1/search/files?q=notes&limit=50',
+    ])
+  })
+
   it('reads the brief card and streams its summary', async () => {
     const frames = ['data: {"type":"text","text":"Hi"}\n\n', 'data: {"type":"done"}\n\n']
     const stream = new Response(streamOf(...frames), { status: 200 })
