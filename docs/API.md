@@ -215,7 +215,8 @@ Auth required; 404 in server mode (SPEC-P2.6).
 - `PUT /extensions/{id}/secrets/{name}` `{value}` (1–4096 chars) → that extension; stores a declared secret in the OS
   keychain and restarts the extension if it runs. `DELETE` same path removes it. 400 undeclared name, 404 unknown
   extension, 503 keychain unavailable. Values are never returned. Each extension also lists `full_trust`,
-  `permissions: [{id, label, description, risk}]` and `secrets: [{name, description, set}]` (SPEC-P3.1).
+  `permissions: [{id, label, description, risk}]` and `secrets: [{name, description, set}]` (SPEC-P3.1), and
+  `ui_slot: panel | radial | null` from `manifest.ui.slot` (a radial slice, SPEC-P6.1).
 - **Registry (SPEC-P3.3):** `GET /extensions/registry?refresh=false` → `{available, reason, entries: [{id, name, version,
   publisher, description, size, permissions: [{id, label, description, risk}], full_trust, installed_version, builtin,
   update_available}]}`; the index is cached 10 min (`refresh=true` re-reads it); an unreachable or malformed registry

@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "radial",
+  "description": "Capability for the radial menu window (SPEC-P6.1): core only, no dialogs, shortcut, autostart or updater",
+  "windows": [
+    "radial"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

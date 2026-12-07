@@ -31,6 +31,7 @@ class ExtensionView:
     full_trust: bool = False
     permissions: tuple[dict[str, str], ...] = ()          # described (SPEC-P3.1)
     secrets: tuple[dict[str, Any], ...] = ()              # {name, description, set}: never a value
+    ui_slot: str | None = None                            # "panel" | "radial" (the radial menu, SPEC-P6.1)
 
     def as_dict(self) -> dict[str, Any]:
         out = asdict(self)
@@ -54,6 +55,7 @@ def build_view(ext: LoadedExtension, status: ExtensionStatus | None, usage: Exte
         missing_secrets=status.missing_secrets if status else (),
         usage=usage or ExtensionUsage(),
         full_trust=m.full_trust,
+        ui_slot=m.ui.slot if m.ui else None,
         permissions=tuple(describe(m)),
         secrets=tuple({"name": s.name, "description": s.description, "set": bool((secrets_set or {}).get(s.name))}
                       for s in m.secrets),

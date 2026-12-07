@@ -1,11 +1,13 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BRAND } from 'shared/brand'
 
 import { isFirstOpenToday, startPanelId } from '../features/brief/firstOfDay'
 import { NotificationToasts } from '../features/notifications/NotificationToasts'
 import { CommandPalette } from '../features/palette/CommandPalette'
+import { setChatDraft } from '../lib/chatDraft'
 import { NavigationContext } from '../lib/navigation/navigationValue'
+import { onRadialOpen } from '../lib/tauri'
 import { useDarkTheme } from '../theme/useDarkTheme'
 import { type Panel, PANELS } from './panels'
 
@@ -21,6 +23,7 @@ export function App({ panels = PANELS }: AppProps) {
   // The Brief first on the day's first open (SPEC-P6.5); read once, on mount.
   const [activeId, setActiveId] = useState(() => startPanelId(panels.map((p) => p.id), isFirstOpenToday()))
   const active = panels.find((panel) => panel.id === activeId) ?? panels[0]
+  useRadialOpen(panels, setActiveId)
 
   return (
     <NavigationContext value={setActiveId}>
@@ -76,4 +79,25 @@ export function App({ panels = PANELS }: AppProps) {
       </MotionConfig>
     </NavigationContext>
   )
+}
+
+/** A radial menu slice was chosen (SPEC-P6.1): fill the chat composer if asked, then open the panel. An unknown
+ *  panel id leaves the current panel open. */
+function useRadialOpen(panels: readonly Panel[], open: (id: string) => void) {
+  useEffect(() => {
+    let unlisten: (() => void) | undefined
+    let live = true
+    void onRadialOpen(({ panel, draft }) => {
+      if (!panels.some((p) => p.id === panel)) return
+      if (draft) setChatDraft(draft)
+      open(panel)
+    }).then((stop) => {
+      if (live) unlisten = stop
+      else stop()
+    })
+    return () => {
+      live = false
+      unlisten?.()
+    }
+  }, [panels, open])
 }

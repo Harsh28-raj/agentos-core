@@ -50,7 +50,7 @@ Unknown fields are rejected everywhere (`extra="forbid"`).
 | `permissions` | no | Unique values from `files.read`, `files.write`, `gmail`, `calendar`, `network`, `shell`, `notifications` |
 | `secrets` | no | `[{name, description}]`, names `UPPER_SNAKE` (2-64). **Names only:** a `value`, `default` or `secret` key is rejected. Values live in the OS keychain |
 | `server` | yes | `{"type": "python", "module", "root" = "server", "requirements" = "server/requirements.txt", "runtime" = "isolated"}` runs `python -m <module>` with `<root>` on the path; `<root>/<module path>.py` or `<root>/<module path>/__main__.py` must exist. `"runtime": "core"` (built-ins only, no requirements file, see below). Or `{"type": "executable", "path"}` |
-| `ui` | no | `{"module": "*.js" or "*.mjs", "slot": "panel" or "radial"}` |
+| `ui` | no | `{"module": "*.js" or "*.mjs", "slot": "panel" or "radial"}`. `radial`: the extension gets a slice in the radial menu (its name; it opens Chat with "Using <name>: "). The module itself is not loaded yet (D-53) |
 | `read_only_tools` | no | Unique MCP tool names (`[A-Za-z0-9_.-]{1,64}`). **A hint only:** the core still pauses for approval unless it can verify a tool is read-only |
 
 **Paths** are relative to the extension folder, use `/`, and may not contain empty, `.` or `..` segments, `:` or

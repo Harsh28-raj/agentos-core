@@ -3,6 +3,7 @@
 
 mod brand;
 mod commands;
+mod overlay;
 mod shortcut;
 mod sidecar;
 mod tray;
@@ -66,14 +67,26 @@ pub fn run() {
             commands::get_autostart,
             commands::set_autostart,
             commands::set_global_shortcut,
+            commands::radial_choose,
+            commands::radial_hide,
             commands::update_check,
             commands::update_install
         ])
-        .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            // Closing hides: the main window stays in the tray, the radial menu is reused (SPEC-P6.1).
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = shortcut::hide_main_window(window.app_handle());
+                if window.label() == overlay::RADIAL_LABEL {
+                    overlay::hide_radial(window.app_handle());
+                } else {
+                    let _ = shortcut::hide_main_window(window.app_handle());
+                }
             }
+            // A click outside the radial menu closes it.
+            tauri::WindowEvent::Focused(false) if window.label() == overlay::RADIAL_LABEL => {
+                overlay::hide_radial(window.app_handle());
+            }
+            _ => {}
         })
         .build(context)
         .expect("error while building the desktop shell"); // startup invariant: nothing to recover to

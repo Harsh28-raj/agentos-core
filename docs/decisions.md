@@ -467,3 +467,13 @@ OS toasts need `tauri-plugin-notification` (`src-tauri/`, a later step).
 **Why:** a per-extension token alone would let an extension write on its own timer, without the preview the user
 approved (CLAUDE.md rule 3). Alternatives rejected: one-time write tickets passed through the tool arguments (they
 would show in the preview and could be replayed by the model), Watches tools in the core agents (blocked by P0.2).
+
+## D-53 Radial slices from extensions are labels only; no extension code in the menu window (2026-12-07)
+**Decision:** an extension whose manifest has `ui.slot: "radial"` (and is enabled) gets a slice labelled with its
+signed manifest `name`. Choosing it opens Chat with "Using <name>: " in the composer; it is never sent automatically.
+The extension's `ui.module` is not loaded in the menu. At most 3 extension slices, before the built-ins, 8 in all.
+The menu window has its own capability with `core:default` only. SPEC-P6.1.
+**Why:** every app window can call the shell's commands (backend token, restart, updates), so third-party JS in it
+would run with the app's power. FINAL_PLAN §5 wants extension UI modules; running them safely needs a sandboxed frame
+(no IPC, its own origin, a message protocol), which is its own step. Alternatives rejected: loading `ui.module` in the
+menu window (full IPC access), skipping extension slices (FINAL_PLAN says slices are registered by extensions).

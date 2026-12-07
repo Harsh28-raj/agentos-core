@@ -9,7 +9,7 @@ function ext(overrides: Partial<ExtensionView> = {}): ExtensionView {
   return {
     id: 'health', name: 'Health', version: '0.1.0', publisher: 'AgentOS', description: 'Laptop health checks',
     builtin: true, enabled: true, state: 'running', tools: ['health_report'], last_error: null, recent_crashes: 0,
-    missing_secrets: [], full_trust: false, permissions: [], secrets: [],
+    missing_secrets: [], full_trust: false, permissions: [], secrets: [], ui_slot: null,
     usage: { calls: 3, tool_errors: 1, failures: 0, denied: 0, approved: 0, busy_s: 1.25, last_call_at: null },
     ...overrides,
   }

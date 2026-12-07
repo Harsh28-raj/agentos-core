@@ -267,6 +267,8 @@ export interface ExtensionView {
   missing_secrets: string[]
   /** True for `shell` or an executable server: the app cannot contain it (SPEC-P3.1). */
   full_trust: boolean
+  /** Where the manifest asks to show the extension: a panel, or a slice of the radial menu (SPEC-P6.1). */
+  ui_slot: 'panel' | 'radial' | null
   permissions: PermissionView[]
   /** Declared secrets; `set` says whether the keychain has a value. Values are never sent. */
   secrets: { name: string; description: string; set: boolean }[]

@@ -41,6 +41,9 @@
   ignores. The signed manifest is the authority: an install is refused when it asks for a permission or full trust the
   user did not accept. Installed extensions are user extensions: every tool asks for approval, no core context, a
   host-API token only with a mediated permission, only declared secrets. Uninstall deletes their keychain entries.
+- **Radial menu window** (D-53, SPEC-P6.1): its own capability (`capabilities/radial.json`, `core:default` only: no
+  dialogs, shortcut, autostart or updater). `radial_choose` validates the panel id and draft length and emits only to
+  `main`. No extension code runs there: an extension slice is its manifest name plus a chat draft that is never sent.
 - **Host API writes** (D-52, SPEC-P5.3): an extension's token alone never allows a write. Write endpoints also need
   a tool call of that extension the user approved to be running (`HostTokens.approved_call`, opened only by the
   gateway after approval). Watches store sender + redacted subject only; the follow-up is a draft, never sent;

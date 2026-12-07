@@ -19,11 +19,12 @@ LOCAL = "http://127.0.0.1:10000"
 AUTH = {"Authorization": "Bearer tok"}
 
 
-def make_ext(ext_id: str, *, builtin: bool = True) -> LoadedExtension:
+def make_ext(ext_id: str, *, builtin: bool = True, ui_slot: str | None = None) -> LoadedExtension:
     manifest = ExtensionManifest.model_validate({
         "manifest_version": 1, "id": ext_id, "name": ext_id.title(), "version": "1.2.0", "publisher": "Test",
         "description": f"{ext_id} things", "core": {"min": "0.1.0"},
-        "server": {"type": "python", "module": "server"}})
+        "server": {"type": "python", "module": "server"},
+        **({"ui": {"module": "ui/index.js", "slot": ui_slot}} if ui_slot else {})})
     return LoadedExtension(manifest, Path("ext") / ext_id, builtin)
 
 
@@ -78,6 +79,17 @@ def make_host(*, disabled=()) -> tuple[ExtensionHost, FakeSupervisor]:
 
 
 # --- setting --------------------------------------------------------------------------------------------------
+
+def test_view_names_the_ui_slot_for_the_radial_menu():
+    from app.extensions.views import build_view
+
+    def slot(ext):
+        return build_view(ext, None, None, enabled=True).as_dict()["ui_slot"]
+
+    assert slot(make_ext("notes", ui_slot="radial")) == "radial"
+    assert slot(make_ext("notes", ui_slot="panel")) == "panel"
+    assert slot(make_ext("notes")) is None
+
 
 def test_disabled_extensions_setting_validates_ids_and_drops_duplicates(tmp_path):
     path = tmp_path / "config.toml"

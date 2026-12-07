@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { ask, open } from '@tauri-apps/plugin-dialog'
 
 /** The only module that talks to the Rust shell. Every command gets a typed wrapper here, and every wrapper
@@ -84,4 +85,36 @@ export async function installUpdate(): Promise<void> {
 export async function onUpdateAvailable(onFound: (info: UpdateInfo) => void): Promise<UnlistenFn> {
   if (!isTauri()) return () => {}
   return listen<UpdateInfo>(UPDATE_AVAILABLE_EVENT, (event) => onFound(event.payload))
+}
+
+/** Mirrors `overlay::RadialTarget` in Rust (SPEC-P6.1): the screen to open, and text for the chat composer. */
+export interface RadialTarget {
+  panel: string
+  draft?: string
+}
+
+export const RADIAL_WINDOW_LABEL = 'radial'
+export const RADIAL_OPEN_EVENT = 'radial://open'
+
+/** True in the radial menu window (its Tauri label), or with `?view=radial` on the browser dev server. */
+export function isRadialWindow(): boolean {
+  if (isTauri()) return getCurrentWindow().label === RADIAL_WINDOW_LABEL
+  return new URLSearchParams(window.location.search).get('view') === RADIAL_WINDOW_LABEL
+}
+
+/** Hides the menu, shows the main window and opens `target` there. */
+export async function chooseRadial(target: RadialTarget): Promise<void> {
+  if (!isTauri()) return
+  await invoke('radial_choose', { target })
+}
+
+export async function hideRadial(): Promise<void> {
+  if (!isTauri()) return
+  await invoke('radial_hide')
+}
+
+/** Main window: calls `onOpen` when a radial slice was chosen; returns the unsubscribe function. */
+export async function onRadialOpen(onOpen: (target: RadialTarget) => void): Promise<UnlistenFn> {
+  if (!isTauri()) return () => {}
+  return listen<RadialTarget>(RADIAL_OPEN_EVENT, (event) => onOpen(event.payload))
 }

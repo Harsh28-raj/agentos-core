@@ -4,6 +4,7 @@
 use serde::Serialize;
 use tauri::State;
 
+use crate::overlay::{self, RadialTarget};
 use crate::sidecar::{BackendStatus, Supervisor};
 use crate::updater::{self, UpdateInfo};
 use crate::{
@@ -59,6 +60,18 @@ pub fn set_global_shortcut(
     shortcut: String,
 ) -> Result<String, String> {
     shortcut::set_global_shortcut(&app, &registration, &shortcut)
+}
+
+/// A radial menu slice was chosen (SPEC-P6.1): hide the menu and open that screen in the main window.
+#[tauri::command]
+pub fn radial_choose(app: tauri::AppHandle, target: RadialTarget) -> Result<(), String> {
+    overlay::choose(&app, &target)
+}
+
+/// Hides the radial menu (Esc).
+#[tauri::command]
+pub fn radial_hide(app: tauri::AppHandle) {
+    overlay::hide_radial(&app);
 }
 
 /// Checks for a newer signed release now (SPEC-P7.1); `disabled` in builds without the updater key.

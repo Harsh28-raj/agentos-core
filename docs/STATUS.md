@@ -19,16 +19,22 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
-State on 2026-12-07: **46 of 54 steps done** (P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
+State on 2026-12-07: **48 of 54 steps done** (P6.1, P0.6, P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: the Mail suite is finished** (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 5ebd4c7);
-   P0.6 dependency refresh is done too. Next for the main worktree: **P6.1** radial menu (needs a by-hand look from the owner: never pop windows or
-   automate the tray on the owner's machine). Chat B finished its chain (P3.3, P3.5, P3.4, P7.2b, P7.1); no claims are open. Possible follow-ups from P0.6:
-   `motion` 15 (major, look at the desktop UI) and TypeScript 7 once typescript-eslint supports it.
+0. **START HERE: next is P6.2 (overlay window + minimized orb, builds on P6.1's `overlay.rs`) or P4.4
+   (plain-language search filters).** P6.1 radial menu is done in code (the commit after P0.6 4b31ebb); it needs an owner by-hand check (SPEC-P6.1 Results): never pop windows or automate the tray on the owner's
+   machine. Left after those: P7.4 (rename + launch kit), and P0.2 → P0.5 / P0.7 (Groq quota). The Mail suite is
+   done (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 5ebd4c7); P0.6 dependency refresh 4b31ebb
+   (follow-ups: `motion` 15, a major; TypeScript 7 once typescript-eslint supports it). Chat B
+   finished its chain (P3.3, P3.5, P3.4, P7.2b, P7.1); no claims are open.
+   - P6.1: hotkey → `overlay::toggle_radial` (window `radial`, transparent, at the pointer inside the monitor, hides
+     on focus loss); `radial_choose` → main window opens the panel (`radial://open`); `features/radial/` (8 slices,
+     extensions with `ui.slot: "radial"` first as labels + chat draft, D-53); `capabilities/radial.json`
+     `core:default` only; `/extensions` items carry `ui_slot`; `lib/chatDraft.onChatDraft`.
    - P6.5 Morning Brief: `core/morning_brief.py` (`MorningBrief.card`: sources in threads, 2 s budget, slow ones
      `pending` and finished in the background, ok sections cached per user and day, errors not cached; `summary`
      streams `llm.stream_text` over the ok sections only, cached per card fingerprint), `core/brief_sources.py`
@@ -106,7 +112,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 
 ## Ready to start now (deps met)
 
-P6.1 radial menu (by-hand look: owner).
+P6.2 overlay + orb (after P6.1) · P4.4 plain-language query filters · P7.4 rename + launch kit (last).
 
 ## Blocked
 
@@ -117,6 +123,8 @@ P6.1 radial menu (by-hand look: owner).
 
 ## Needs owner review before `build/desktop-v1` is merged into `main`
 
+- D-53 (radial slices from extensions are labels only; extension UI modules still not loaded) and a by-hand try of
+  the radial menu (SPEC-P6.1 Results).
 - P5.3 migration `0005` (`watches`, `mail_cursors`, `notifications`) and D-52 (host API writes only inside an
   approved gateway call: a change to the extension security model).
 
@@ -132,7 +140,8 @@ P6.1 radial menu (by-hand look: owner).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P0.6 | (next commit) | Non-LLM deps refreshed (newest that installs on Python 3.11): fastapi 0.165.2, uvicorn 0.55.0, pydantic 2.14.4, email-validator 2.4.0, python-multipart 0.0.34, pypdf 7.3.0, httpx 0.29.0, sqlalchemy 2.1.10, psycopg 3.3.9, redis 8.2.0, google-api-python-client 2.203.0, google-auth 2.63.3, cryptography 51.0.1, bcrypt 5.1.0, platformdirs 4.14.9; kept: numpy 2.4.6 (2.5 needs 3.12), pgvector 0.3.6 (langchain-postgres needs <0.4, moves with P0.7). JS: react-query 5.108.5, plugin-react 6.3.1, react-router-dom 7.18.7, vite 8.4.1, lucide-react 1.88.0 (its release-age exception dropped); not taken: motion 15 (major, desktop UI), TypeScript 7 (typescript-eslint), pnpm 12.26. Checks: fresh 3.11 venv `pip check` clean, 26 related backend test files 626 passed / 4 skipped, ruff; frontend 8, desktop 92, chat-ui 16, api-client 10 tests + builds |
+| 2026-12-07 | P6.1 | (next commit) | Radial menu: `src-tauri/src/overlay.rs` (window `radial` built on first press, shown centred on the pointer inside the monitor work area, DPI-aware; hides on focus loss / close / Esc; `radial_choose` validates `{panel, draft}`, shows main, emits `radial://open`), shortcut now opens the menu (fallback: main window), `capabilities/radial.json` `core:default` only, `features/radial/` (slices, ring with 1-8 / arrows / Enter / Esc, centre = Home), extensions list `ui_slot`, extension slices are labels + chat draft (D-53), `onChatDraft` (an open Chat panel gets new drafts). By-hand check: owner |
+| 2026-12-07 | P0.6 | 4b31ebb | Non-LLM deps refreshed (newest that installs on Python 3.11): fastapi 0.165.2, uvicorn 0.55.0, pydantic 2.14.4, email-validator 2.4.0, python-multipart 0.0.34, pypdf 7.3.0, httpx 0.29.0, sqlalchemy 2.1.10, psycopg 3.3.9, redis 8.2.0, google-api-python-client 2.203.0, google-auth 2.63.3, cryptography 51.0.1, bcrypt 5.1.0, platformdirs 4.14.9; kept: numpy 2.4.6 (2.5 needs 3.12), pgvector 0.3.6 (langchain-postgres needs <0.4, moves with P0.7). JS: react-query 5.108.5, plugin-react 6.3.1, react-router-dom 7.18.7, vite 8.4.1, lucide-react 1.88.0 (its release-age exception dropped); not taken: motion 15 (major, desktop UI), TypeScript 7 (typescript-eslint), pnpm 12.26. Checks: fresh 3.11 venv `pip check` clean, 26 related backend test files 626 passed / 4 skipped, ruff; frontend 8, desktop 92, chat-ui 16, api-client 10 tests + builds |
 | 2026-12-07 | P6.5 | 5ebd4c7 | Morning Brief: `core/morning_brief.py` (card within a 2 s budget, slow sources `pending` then filled in the background, per-user/day cache, errors retried; summary streamed with `llm.stream_text` from ok sections only, cached per card), `core/brief_sources.py` (calendar, mail (redacted), usage, health, watches), job `brief-warm` (15 min), `GET /brief`, `GET /brief/summary` (SSE, plain error frame), api-client `brief`, desktop Brief panel (first panel on the day's first open) |
 | 2026-12-07 | P7.1 | 27413a1 | Auto-update (D-51): `tauri-plugin-updater` =2.14.1 registered only with a key (`updater::is_configured`), `src-tauri/src/updater.rs` (check, install with HTTPS check + backend stopped first, background 60 s / 6 h → `update://available`), commands `update_check` / `update_install`, `tauri.updater.conf.json` (release-only, `requireSignedVersion`, passive), Settings → Updates; owner key + release steps in DESKTOP.md "Releases and updates"; Rust + vitest + `test_release_config.py` |
 | 2026-12-07 | P7.2b | 15f9132 | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |

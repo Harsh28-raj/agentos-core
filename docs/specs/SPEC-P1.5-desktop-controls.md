@@ -37,7 +37,8 @@ shell exposes typed IPC for the existing and future settings UI.
   user-safe error string.
 - Tray: **Show AgentOS**, checked **Launch at login**, disabled **Backend: starting**, separator, **Quit**.
   The backend item is updated from `backend://status` events.
-- Initial global shortcut: `Ctrl+Shift+Space`. It toggles the `main` window.
+- Initial global shortcut: `Ctrl+Shift+Space`. It toggles the `main` window. **Since P6.1 it opens the radial menu at
+  the pointer** (SPEC-P6.1); the main window is reached from the menu's centre or the tray.
 
 ## Data model
 

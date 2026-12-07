@@ -33,6 +33,11 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P7.2b-uninstall-wipe.md](SPEC-P7.2b-uninstall-wipe.md) | P7.2b | done (by-hand check: owner) |
 | [SPEC-P7.1-auto-update.md](SPEC-P7.1-auto-update.md) | P7.1 | done (key + by-hand update: owner) |
 | [SPEC-P4.1-filename-index.md](SPEC-P4.1-filename-index.md) | P4.1 | done |
+| [SPEC-P5.2a-mail-digest-otp.md](SPEC-P5.2a-mail-digest-otp.md) | P5.2a | done |
+| [SPEC-P5.2b-mail-triage-summary.md](SPEC-P5.2b-mail-triage-summary.md) | P5.2b | done |
+| [SPEC-P5.3-watches.md](SPEC-P5.3-watches.md) | P5.3 | done |
+| [SPEC-P6.5-morning-brief.md](SPEC-P6.5-morning-brief.md) | P6.5 | done |
+| [SPEC-P6.1-radial-menu.md](SPEC-P6.1-radial-menu.md) | P6.1 | done (by-hand check: owner) |
 
 ## Template
 

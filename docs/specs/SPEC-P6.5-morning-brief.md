@@ -1,6 +1,6 @@
 # SPEC-P6.5: Morning Brief
 
-**Step:** P6.5 · **Status:** in progress · **FINAL_PLAN:** §2 Morning Brief, §6.5, §11 (first paint < 3 s) ·
+**Step:** P6.5 · **Status:** done · **FINAL_PLAN:** §2 Morning Brief, §6.5, §11 (first paint < 3 s) ·
 **Needs:** P2.5 (health), P5.2a/b (mail), P5.3 (watches, notifications), P5.4a (calendar), usage tracker
 
 ## Goal

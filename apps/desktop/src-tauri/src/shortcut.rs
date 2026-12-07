@@ -1,4 +1,4 @@
-//! Global main-window shortcut registration for SPEC-P1.5.
+//! Global shortcut registration (SPEC-P1.5). The shortcut opens the radial menu at the pointer (SPEC-P6.1).
 
 use std::sync::Mutex;
 
@@ -73,7 +73,7 @@ pub fn set_global_shortcut(
     app.global_shortcut()
         .on_shortcut(shortcut, |app, _, event| {
             if event.state == ShortcutState::Pressed {
-                let _ = toggle_main_window(app);
+                crate::overlay::toggle_radial(app);
             }
         })
         .map_err(|_| "That shortcut is unavailable. Choose a different combination.".to_string())?;
