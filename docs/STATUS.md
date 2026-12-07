@@ -17,6 +17,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P0.2 rerun of the 8 → P0.5 (chain) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
+| P7.4 prep (docs pass, rename check; rename waits for the owner's name) | Claude main session | `e:gentos-core` (`build/desktop-v1`) | 2026-12-07 |
 
 ## Hand-off (next session starts here)
 
@@ -27,7 +28,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
 0. **START HERE: next is P7.4 (rename + launch kit, last); P0.2 → P0.5 / P0.7 wait for Groq quota.** P4.4
-   plain-language search is done (the commit after P6.2); P6.2 orb + quick chat 2fb6201; P6.1 radial menu c928edc.
+   plain-language search is done (8e75347); P6.2 orb + quick chat 2fb6201; P6.1 radial menu c928edc.
    P6.1 / P6.2 need an owner by-hand check (SPEC-P6.1 / SPEC-P6.2 Results): never pop windows or automate the tray
    on the owner's machine. The Mail suite is done (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 5ebd4c7); P0.6
    4b31ebb (follow-ups: `motion` 15, TypeScript 7 once typescript-eslint allows it). Chat B finished its chain (P3.3,
@@ -152,7 +153,7 @@ P7.4 rename + launch kit (last).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P4.4 | (next commit) | Plain-language file search: `app/search/nlq.py` (rules → types / extensions / one time range / name words; `from_model` strict check), `app/core/search_understanding.py` (model on Enter only, `llm.ask_json`, 10 min cache, failure → rules), `query.py` `modified_before` + filters-only listing (covering name index, 0.25 s), `GET /search/understand`, `/search/files` `exts` / `after` / `before` / empty `q`; api-client `search.understand`, `search.files(text, options)`; Search panel chips, "AI", "Search the exact text" (D-55) |
+| 2026-12-07 | P4.4 | 8e75347 | Plain-language file search: `app/search/nlq.py` (rules → types / extensions / one time range / name words; `from_model` strict check), `app/core/search_understanding.py` (model on Enter only, `llm.ask_json`, 10 min cache, failure → rules), `query.py` `modified_before` + filters-only listing (covering name index, 0.25 s), `GET /search/understand`, `/search/files` `exts` / `after` / `before` / empty `q`; api-client `search.understand`, `search.files(text, options)`; Search panel chips, "AI", "Search the exact text" (D-55) |
 | 2026-12-07 | P6.2 | 2fb6201 | Orb + quick chat: `src-tauri/src/orb.rs` (one `orb` window: 88 px orb when main hides / minimizes, 400 × 560 quick chat growing toward the screen centre, remembers its dragged place, not focused when shown, built on first need), `geometry.rs` (shared placement maths), `orb_expand` / `orb_open_main` / `set_orb_enabled`, `capabilities/orb.json` (+ start-dragging only), `features/orb/` (CSS core + unread badge, click / double-click, QuickChat on `ChatTranscript`, Settings → Floating orb), `lib/useShellEvent`, chat-ui: late history load no longer wipes an early send (D-54). By-hand check: owner |
 | 2026-12-07 | P6.1 | c928edc | Radial menu: `src-tauri/src/overlay.rs` (window `radial` built on first press, shown centred on the pointer inside the monitor work area, DPI-aware; hides on focus loss / close / Esc; `radial_choose` validates `{panel, draft}`, shows main, emits `radial://open`), shortcut now opens the menu (fallback: main window), `capabilities/radial.json` `core:default` only, `features/radial/` (slices, ring with 1-8 / arrows / Enter / Esc, centre = Home), extensions list `ui_slot`, extension slices are labels + chat draft (D-53), `onChatDraft` (an open Chat panel gets new drafts). By-hand check: owner |
 | 2026-12-07 | P0.6 | 4b31ebb | Non-LLM deps refreshed (newest that installs on Python 3.11): fastapi 0.165.2, uvicorn 0.55.0, pydantic 2.14.4, email-validator 2.4.0, python-multipart 0.0.34, pypdf 7.3.0, httpx 0.29.0, sqlalchemy 2.1.10, psycopg 3.3.9, redis 8.2.0, google-api-python-client 2.203.0, google-auth 2.63.3, cryptography 51.0.1, bcrypt 5.1.0, platformdirs 4.14.9; kept: numpy 2.4.6 (2.5 needs 3.12), pgvector 0.3.6 (langchain-postgres needs <0.4, moves with P0.7). JS: react-query 5.108.5, plugin-react 6.3.1, react-router-dom 7.18.7, vite 8.4.1, lucide-react 1.88.0 (its release-age exception dropped); not taken: motion 15 (major, desktop UI), TypeScript 7 (typescript-eslint), pnpm 12.26. Checks: fresh 3.11 venv `pip check` clean, 26 related backend test files 626 passed / 4 skipped, ruff; frontend 8, desktop 92, chat-ui 16, api-client 10 tests + builds |
