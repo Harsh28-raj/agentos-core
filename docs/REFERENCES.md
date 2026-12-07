@@ -74,7 +74,7 @@ its scripts, installers or package managers; never import it). License: Apache-2
 | `src/openjarvis/mcp/client.py` (154), `loader.py` (164) | `initialize` / `list_tools` / `call_tool`; config-driven server loading | ~320 | stdlib | **REF** | P2.2 |
 | `tests/mcp/test_transport.py`, `test_client.py`, `test_protocol.py` | Transport/client tests | — | pytest | **REF** (test cases to mirror) | P2.2 |
 | `src/openjarvis/security/credential_stripper.py` (31) | Regex redaction of API keys / bearer tokens | 31 | stdlib | **ADAPT** into our existing `app/ai/redaction.py` (OTPs already there) for extension output | P2.3 |
-| `src/openjarvis/security/signing.py` (132) + `tests/security/test_signing.py` | Ed25519 keygen / sign / verify (raw + base64), load public key | 132 | `cryptography` (already pinned, 50.0.2) | **PORT** | P3.2 |
+| `src/openjarvis/security/signing.py` (132) + `tests/security/test_signing.py` | Ed25519 keygen / sign / verify (raw + base64), load public key | 132 | `cryptography` (already pinned, 51.0.1) | **PORT** | P3.2 |
 | `src/openjarvis/security/subprocess_sandbox.py` (127) | Env-filtered subprocess, POSIX `setsid`/`killpg` | 127 | stdlib | **REF** (POSIX only; Windows needs Job Objects) | P3.4 |
 | `src/openjarvis/sandbox/runner.py` (361) | Docker container runner | 361 | Docker | **NO** (no Docker on the desktop) | — |
 
@@ -139,10 +139,10 @@ its scripts, installers or package managers; never import it). License: Apache-2
 | ↳ new transitive deps of mcp 2.3.0 (P0.4b) | PyPI (`pip show` / `pip-licenses`, license files in the wheel) | mcp-types MIT · jsonschema MIT · jsonschema-specifications MIT · referencing MIT · rpds-py MIT · sse-starlette BSD-3-Clause · pywin32 BSD-3-style (Windows only, red flag 5) | 2.3.0 · 4.26.0 · 2025.9.1 · 0.37.0 · 2026.9.1 · 3.7.1 · 312 | ~3 MB installed (+ pywin32 ~20 MB installed, ~7 MB wheel) | **DEP** (via mcp); all permissive except `adodbapi` inside pywin32 (LGPL-2.1, excluded) | P2.2 |
 | uv (`uv.exe` in the installer) | https://github.com/astral-sh/uv | Apache-2.0 OR MIT (LICENSE-APACHE, PyPI) | 0.13.11 | ~20 MB | **DEP** (bundled binary, FINAL_PLAN §4) | P1.9, P2.2 |
 | PyInstaller | https://github.com/pyinstaller/pyinstaller | GPL-2.0+ with Bootloader Exception (COPYING.txt) | 6.22.3 | build-time only | **DEP (build tool only)**, red flag 4 | P1.4 |
-| cryptography | https://github.com/pyca/cryptography | Apache-2.0 OR BSD-3-Clause (PyPI) | 50.0.2 (already pinned) | 5.5 MB | **DEP** (in use; Ed25519) | P3.2 |
+| cryptography | https://github.com/pyca/cryptography | Apache-2.0 OR BSD-3-Clause (PyPI) | 51.0.1 (already pinned) | 5.5 MB | **DEP** (in use; Ed25519) | P3.2 |
 | faster-whisper | https://github.com/SYSTRAN/faster-whisper | MIT (LICENSE) | 1.2.1 | 1.1 MB + `ctranslate2` (MIT) + models | **DEP** (when Voice is scheduled) | v1.1 |
 | ray-menu (npm) | https://github.com/agmmnn/ray-menu | MIT (LICENSE, npm) | 0.1.6 (pre-1.0) | 369 kB | **DEP candidate** (radial menu UI; pin exactly, check maintenance in SPEC-P6.1) | P6.1 |
-| @tanstack/react-query / @tanstack/react-virtual | https://github.com/TanStack/query · https://github.com/TanStack/virtual | MIT (npm) | 5.108.4 / 3.14.31 | 1.8 MB / 65 kB | **DEP** (RULEBOOK §5 caching; virtualized lists) | P1.2, P4.5 |
+| @tanstack/react-query / @tanstack/react-virtual | https://github.com/TanStack/query · https://github.com/TanStack/virtual | MIT (npm) | 5.108.5 / 3.14.31 | 1.8 MB / 65 kB | **DEP** (RULEBOOK §5 caching; virtualized lists) | P1.2, P4.5 |
 
 ## 3. ADAPT / REF projects
 

@@ -16,7 +16,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P0.3 | SQLite tuning for the app DB: WAL, `busy_timeout`, `synchronous=NORMAL`, `foreign_keys`; checkpoint DB same pragmas; `PRAGMA optimize` on shutdown; before/after timing | — | `backend/app/db/postgres.py`, `backend/app/ai/checkpointer.py`, tests | ∥ | | ✅ |
 | P0.4 | `NOTICE` + `docs/REFERENCES.md` (OpenJarvis modules to port, licenses verified) | — | `NOTICE`, `docs/REFERENCES.md` | ∥ | | ✅ |
 | P0.5 | Wire `app/providers` into the agents (`llm.py` → `ResilientChat`; provider order in config; session-only demo key D-30) + eval | P0.2 | `backend/app/ai/llm.py`, `backend/app/providers/`, config | | | ⬜ |
-| P0.6 | Refresh non-LLM backend deps to latest stable (FastAPI, SQLAlchemy, Alembic, pydantic, uvicorn, …) + frontend deps; full tests | — | `backend/requirements*.txt`, `frontend/package*.json` | ∥ | | ⬜ |
+| P0.6 | Refresh non-LLM backend deps to latest stable (FastAPI, SQLAlchemy, Alembic, pydantic, uvicorn, …) + frontend deps; full tests | — | `backend/requirements*.txt`, `frontend/package*.json` | ∥ | | ✅ (hash in the next commit) |
 | P0.7 | Refresh the LangChain/LangGraph stack to latest; pinned before/after eval must not regress | P0.2, P0.5 | `backend/requirements.txt`, agent code fixes | | | ⬜ |
 
 ## Phase 1: Desktop shell → installable `setup.exe`
@@ -89,13 +89,13 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P6.2 | Overlay window + minimized orb | P6.1 | `apps/desktop/src/features/overlay/` | | | ⬜ |
 | P6.3 | Command palette + fast commands without AI (open app, math); in-app Ctrl+K first, P6.1 adds the global hotkey | P1.4 | `apps/desktop/src/features/palette/`, `backend/app/fast/` | ∥ | | ✅ 4ca2e8a |
 | P6.4 | App Usage: foreground-window collector (5 s, title hashed) + extension + panel | P1.8, P2.3 | `backend/app/collectors/app_usage.py`, `extensions/app-usage/` | ∥ | | ✅ 4ca2e8a |
-| P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `core/morning_brief.py` + `features/brief/` (core, not an extension: it reads core services) | | ✔ | ✅ |
+| P6.5 | Morning Brief: cached card < 3 s, LLM summary streams after | P2.5, P5.2 | `core/morning_brief.py` + `features/brief/` (core, not an extension: it reads core services) | | ✔ | ✅ 5ebd4c7 |
 
 ## Phase 7: Release v1.0
 
 | ID | Step | Deps | Owns | ∥ | Mig | Status |
 |---|---|---|---|---|---|---|
-| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ✅ (hash in the next commit; key + by-hand update: owner) |
+| P7.1 | Auto-update (Tauri updater, signed `latest.json`) | P1.9 | `src-tauri/` | ∥ | | ✅ 27413a1 (key + by-hand update: owner) |
 | P7.2 | `wipe` (data + shell WebView data + keychain entries) | P1.9 | `backend/app/wipe.py`, `backend/app/cli.py` | ∥ | | ✅ 4ca2e8a |
 | P7.2b | Uninstaller "delete my data" option runs `agentosd wipe --yes` (NSIS `installerHooks`); checked by hand with an installer build | P7.2 | `apps/desktop/src-tauri/windows/hooks.nsh`, `tauri.conf.json` | ∥ | | ✅ 15f9132 (by-hand uninstall: owner) |
 | P7.3 | `doctor` diagnostics | P1.9 | `backend/app/doctor.py` | ∥ | | ✅ 4ca2e8a |

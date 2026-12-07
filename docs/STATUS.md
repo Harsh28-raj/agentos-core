@@ -25,12 +25,10 @@ P5.1, P6.3, P5.1b finished today; P7.2b and P5.1b split off). Pushes are batched
 never two on the same worktree. **Tests: run only the changed / related test files, never the full backend suite
 (1.5-2 h here) for a step; CI runs everything on push (owner, 2026-12-06).**
 
-0. **START HERE: the Mail suite is finished** (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 in the commit
-   after it). Next for the main worktree, in order: **P0.6** (refresh non-LLM backend deps; P1.8 is pushed, so
-   `requirements.txt` is free), then **P6.1** radial menu (needs a by-hand look from the owner: never pop windows or
-   automate the tray on the owner's machine). Chat B finished its chain (P3.3, P3.5, P3.4, P7.2b, P7.1); no claims are open. A parallel chat
-   (Chat B) works in its own worktree: don't touch `app/extensions/registry*`, sandbox code in
-   `app/platform/windows.py`, `apps/desktop/src/features/extensions/`, `apps/desktop/src-tauri/`.
+0. **START HERE: the Mail suite is finished** (P5.2a f68982d, P5.2b 709f402, P5.3 6b5322b, P6.5 5ebd4c7);
+   P0.6 dependency refresh is done too. Next for the main worktree: **P6.1** radial menu (needs a by-hand look from the owner: never pop windows or
+   automate the tray on the owner's machine). Chat B finished its chain (P3.3, P3.5, P3.4, P7.2b, P7.1); no claims are open. Possible follow-ups from P0.6:
+   `motion` 15 (major, look at the desktop UI) and TypeScript 7 once typescript-eslint supports it.
    - P6.5 Morning Brief: `core/morning_brief.py` (`MorningBrief.card`: sources in threads, 2 s budget, slow ones
      `pending` and finished in the background, ok sections cached per user and day, errors not cached; `summary`
      streams `llm.stream_text` over the ok sections only, cached per card fingerprint), `core/brief_sources.py`
@@ -74,7 +72,6 @@ never two on the same worktree. **Tests: run only the changed / related test fil
    **P3.2 is done**: release signing + `ext-keygen` / `ext-sign`. **Owner action:** create the real publisher key
    (`agentos ext-keygen`, keep it offline) and add its public key to `app/extensions/trusted_keys.json`.
 2. **Next steps, in order** (each in its own worktree, claim first):
-   - **P0.6** non-LLM dependency refresh (any time, alone: touches `requirements.txt`).
    - **P4.4** plain-language filters (needs P0.5).
 3. **Owner decisions pending** (see "Needs owner review" below): Groq quota for P0.2; licenses (PyInstaller,
    pywin32, NSIS, the `lxml` refusal); D-45 (only built-in extensions may skip approval for read-only tools; cost per
@@ -109,8 +106,7 @@ never two on the same worktree. **Tests: run only the changed / related test fil
 
 ## Ready to start now (deps met)
 
-P0.6 non-LLM
-dependency refresh (P1.8 pushed: `requirements.txt` is free).
+P6.1 radial menu (by-hand look: owner).
 
 ## Blocked
 
@@ -136,7 +132,8 @@ dependency refresh (P1.8 pushed: `requirements.txt` is free).
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-07 | P6.5 | (next commit) | Morning Brief: `core/morning_brief.py` (card within a 2 s budget, slow sources `pending` then filled in the background, per-user/day cache, errors retried; summary streamed with `llm.stream_text` from ok sections only, cached per card), `core/brief_sources.py` (calendar, mail (redacted), usage, health, watches), job `brief-warm` (15 min), `GET /brief`, `GET /brief/summary` (SSE, plain error frame), api-client `brief`, desktop Brief panel (first panel on the day's first open) |
+| 2026-12-07 | P0.6 | (next commit) | Non-LLM deps refreshed (newest that installs on Python 3.11): fastapi 0.165.2, uvicorn 0.55.0, pydantic 2.14.4, email-validator 2.4.0, python-multipart 0.0.34, pypdf 7.3.0, httpx 0.29.0, sqlalchemy 2.1.10, psycopg 3.3.9, redis 8.2.0, google-api-python-client 2.203.0, google-auth 2.63.3, cryptography 51.0.1, bcrypt 5.1.0, platformdirs 4.14.9; kept: numpy 2.4.6 (2.5 needs 3.12), pgvector 0.3.6 (langchain-postgres needs <0.4, moves with P0.7). JS: react-query 5.108.5, plugin-react 6.3.1, react-router-dom 7.18.7, vite 8.4.1, lucide-react 1.88.0 (its release-age exception dropped); not taken: motion 15 (major, desktop UI), TypeScript 7 (typescript-eslint), pnpm 12.26. Checks: fresh 3.11 venv `pip check` clean, 26 related backend test files 626 passed / 4 skipped, ruff; frontend 8, desktop 92, chat-ui 16, api-client 10 tests + builds |
+| 2026-12-07 | P6.5 | 5ebd4c7 | Morning Brief: `core/morning_brief.py` (card within a 2 s budget, slow sources `pending` then filled in the background, per-user/day cache, errors retried; summary streamed with `llm.stream_text` from ok sections only, cached per card), `core/brief_sources.py` (calendar, mail (redacted), usage, health, watches), job `brief-warm` (15 min), `GET /brief`, `GET /brief/summary` (SSE, plain error frame), api-client `brief`, desktop Brief panel (first panel on the day's first open) |
 | 2026-12-07 | P7.1 | 27413a1 | Auto-update (D-51): `tauri-plugin-updater` =2.14.1 registered only with a key (`updater::is_configured`), `src-tauri/src/updater.rs` (check, install with HTTPS check + backend stopped first, background 60 s / 6 h → `update://available`), commands `update_check` / `update_install`, `tauri.updater.conf.json` (release-only, `requireSignedVersion`, passive), Settings → Updates; owner key + release steps in DESKTOP.md "Releases and updates"; Rust + vitest + `test_release_config.py` |
 | 2026-12-07 | P7.2b | 15f9132 | Uninstaller "Delete the application data" (Tauri's checkbox / `/DELETEAPPDATA`) runs `agentosd wipe --yes` via `src-tauri/windows/hooks.nsh` (`NSIS_HOOK_PREUNINSTALL`, not on updates, after `CheckIfAppIsRunning`); `wipe` also deletes the code sandbox AppContainer profile (`Platform.remove_code_sandbox`); hook compiled with makensis -WX; by-hand uninstall: owner (steps in Hand-off 4) |
 | 2026-12-07 | P3.4 | 42398ee | Windows code sandbox (D-50): `platform/sandbox.py` + `win_sandbox.py` (AppContainer without capabilities, Job Object 512 MiB / 4 processes / UI limits, timeout + 10 MB disk cap → terminate job, two inherited handles, env from scratch), `Platform.run_sandboxed`, `ai/tools/sandbox_runtime.py` (frozen `agentosd code-run`; checkout: stdlib-only Python copy in the data folder), desktop interpreter sandbox-only (`NO_SANDBOX` elsewhere), `ENABLE_CODE_INTERPRETER` default on for desktop Windows; 10 tests |
