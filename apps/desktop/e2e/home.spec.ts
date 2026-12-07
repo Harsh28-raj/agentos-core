@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
 /** SPEC-P1.10 no-lag budget, measured in Chromium against the production build. Outside the Tauri shell the app
  *  shows the "offline" core, which still runs the full WebGL render loop. */
@@ -23,6 +23,13 @@ function collectErrors(page: Page): string[] {
   page.on('pageerror', (error) => errors.push(error.message))
   return errors
 }
+
+// Not the day's first open, so the shell starts on Home (on the Brief otherwise, SPEC-P6.5). Same key and day format
+// as features/brief/firstOfDay.ts; init scripts run in the page, so it can't be imported here.
+const startOnHome = (target: Page | BrowserContext) =>
+  target.addInitScript(() => localStorage.setItem('brief.lastOpened', new Date().toLocaleDateString('en-CA')))
+
+test.beforeEach(({ page }) => startOnHome(page))
 
 test('home renders the 3D core without errors and within the frame budget', async ({ page }) => {
   const errors = collectErrors(page)
@@ -76,6 +83,7 @@ test('the core stops rendering while the window is hidden', async ({ page }) => 
 
 test('reduced motion renders a still core (no loop)', async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: 'reduce' })
+  await startOnHome(context)
   const page = await context.newPage()
   await page.goto('/?perf')
   await expect(page.getByTestId('core-3d').locator('canvas')).toBeVisible()
