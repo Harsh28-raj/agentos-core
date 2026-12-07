@@ -17,7 +17,6 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 | Step | Session name | Worktree | Claimed |
 |---|---|---|---|
 | P0.5 (starts when P0.2 is done) | Claude agentos-core-33 | `e:\agentos-wt\P0.5` (`step/P0.5`) | 2026-12-07 |
-| P0.2 | Chat B (Claude) | `../agentos-wt/P0.2` | 2026-12-07 |
 
 ## Hand-off (next session starts here)
 
@@ -129,7 +128,7 @@ P7.4 rename + launch kit (last).
 
 | Step | Why | Unblocks when |
 |---|---|---|
-| P0.2 `create_agent` "after" eval | Groq daily quota; 6/45 done, resume with `python -m evals.run_evals --run after --pin-primary` from `backend/` (state in untracked `evals/results/after.json`) | The owner allows quota use; same model per case as the baseline (44/45) |
+| P0.2 `create_agent` "after" eval | **Run complete 2026-12-07: 36/45** vs baseline 44/45, same pinned `qwen/qwen3.8-27b`. `inject-doc` fails in both. The other 8 (`calc-percent`, `calc-expression`, `web-news`, `web-current`, `vision-describe`, `gmail-summary`, `gmail-newsletter`, `multi-recall-calc`) all failed the same way: Groq rejected the model's tool call (HTTP 400 `tool call validation failed`: a garbled tool name such as `calculator Kurd`, or a required argument missing). The baseline had 0 of these. An A/B of `create_react_agent` vs `create_agent` on 3 failing prompts the same day passed on both (old 5/5, new 4/4 before the per-minute limit), so the migration does not look like the cause. Rerun of the 8 as a separate run stopped at the daily token limit. Next on fresh quota, from `backend/` (state in untracked `evals/results/after*.json`): `for id in calc-percent calc-expression web-news web-current vision-describe gmail-summary gmail-newsletter multi-recall-calc; do python -m evals.run_evals --run after-rerun --pin-primary --only $id; done` | The rerun passes, then the owner decides on a0a4f4a (report 36/45 raw + the rerun, never a cleaned number) |
 | P0.5, P0.7 | Need P0.2 | — |
 
 ## Needs owner review before `build/desktop-v1` is merged into `main`
