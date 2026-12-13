@@ -5,11 +5,12 @@ Desktop + scheduler only. Searched by `routers/search.py` (SPEC-P4.5).
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import time
 from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -50,12 +51,41 @@ class ContentSearch:
     platform: Platform
     last_report: ContentIndexReport | None = None
     last_indexed_at: float | None = None  # epoch seconds
+    _lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # one run at a time (schedule or folder change)
+    _queued: bool = False
+    _soon: asyncio.Task[None] | None = None
 
     def chosen_folders(self) -> list[str]:
         folders = settings_store.values(self.platform.config_file()).get("search_folders", [])
         return [str(f) for f in folders if isinstance(f, str)]
 
     async def index_now(self) -> ContentIndexReport:
+        async with self._lock:
+            return await self._index()
+
+    def index_soon(self) -> None:
+        """Indexes the chosen folders in the background, now rather than at the next scheduled run (Settings changed
+        them). A run in progress finishes first; changes made while this one waits are read when it starts."""
+        if self._queued:
+            return
+        self._queued = True
+        self._soon = asyncio.create_task(self._index_queued())
+
+    async def _index_queued(self) -> None:
+        async with self._lock:
+            self._queued = False
+            try:
+                await self._index()
+            except Exception:  # noqa: BLE001 - the scheduled run retries; the app keeps running
+                logger.exception("content index: run after a folder change failed")
+
+    async def stop(self) -> None:
+        if self._soon is not None and not self._soon.done():
+            self._soon.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._soon
+
+    async def _index(self) -> ContentIndexReport:
         report = await self.indexer.run(await anyio.to_thread.run_sync(self.chosen_folders))
         self.last_report, self.last_indexed_at = report, time.time()
         logger.info("content index: %d seen, %d indexed, %d unchanged, %d failed, %d removed, %d embedded%s",
@@ -102,7 +132,9 @@ async def open_content_search(platform: Platform | None = None) -> AsyncIterator
         return ContentExtractor(FileAccess(folders, DEFAULT_DENYLIST), cache, pool)
 
     embedder = OllamaEmbedder(OllamaConfig(config.OLLAMA_BASE_URL, config.EMBEDDING_MODEL))
+    content = ContentSearch(index, ContentIndexer(index, source_for, embedder, DEFAULT_DENYLIST), embedder, platform)
     try:
-        yield ContentSearch(index, ContentIndexer(index, source_for, embedder, DEFAULT_DENYLIST), embedder, platform)
+        yield content
     finally:
+        await content.stop()
         await pool.close()

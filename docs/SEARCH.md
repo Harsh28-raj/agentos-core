@@ -146,7 +146,8 @@ hits = await HybridSearch(index, embedder).search("budget for the offsite")    #
 | `indexer.py` | `ContentIndexer.run(folders)`: walk (deny-list, supported kinds), skip unchanged (size + mtime), extract, replace chunks, drop vanished files, embed missing chunks; `ContentIndexReport` |
 
 App glue: `app/core/content_search.py` (`ContentSearch`: `content.db`, one extraction worker, Ollama from
-`OLLAMA_BASE_URL` / `EMBEDDING_MODEL`, the `content-index` job every 30 min over `search_folders` in `config.toml`).
+`OLLAMA_BASE_URL` / `EMBEDDING_MODEL`, the `content-index` job every 30 min over `search_folders` in `config.toml`, and once right after Settings saves
+new `search_folders`: `ContentSearch.index_soon()`, one run at a time).
 Desktop + scheduler only. Measured: hybrid search over 20,000 chunks × 768-d vectors takes 152 ms (brute-force numpy;
 `sqlite-vec` is not needed below ~100k chunks).
 

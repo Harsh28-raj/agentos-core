@@ -158,6 +158,55 @@ def test_read_and_update(api, tmp_path):
     assert restart.json()["restart_required"] is True
 
 
+def test_changing_search_folders_indexes_them_now(api, client, tmp_path):
+    class Content:
+        calls = 0
+
+        def index_soon(self):
+            Content.calls += 1
+
+    old = getattr(client.app.state, "content_search", None)
+    client.app.state.content_search = Content()
+    try:
+        api.patch("/api/v1/settings", headers=AUTH, json={"values": {"groq_model": "x"}})
+        assert Content.calls == 0
+        api.patch("/api/v1/settings", headers=AUTH, json={"values": {"search_folders": [str(tmp_path)]}})
+        assert Content.calls == 1
+        bad = api.patch("/api/v1/settings", headers=AUTH, json={"values": {"search_folders": ["relative"]}})
+        assert bad.status_code == 422 and Content.calls == 1  # nothing saved, nothing indexed
+    finally:
+        client.app.state.content_search = old
+
+
+def test_index_soon_runs_once_for_changes_made_while_it_waits():
+    import asyncio
+
+    from app.core.content_search import ContentSearch
+
+    async def run():
+        runs = []
+
+        class Counting(ContentSearch):
+            async def _index(self):
+                runs.append(1)
+                await asyncio.sleep(0)
+
+        content = Counting(index=None, indexer=None, embedder=None, platform=None)
+        async with content._lock:  # a scheduled run is in progress
+            content.index_soon()
+            content.index_soon()  # a second change while the first waits: folded into it
+            await asyncio.sleep(0)
+            assert runs == []
+        await content._soon
+        assert runs == [1]
+        content.index_soon()  # a later change runs again
+        await content._soon
+        assert runs == [1, 1]
+        await content.stop()
+
+    asyncio.run(run())
+
+
 def test_validation_errors_name_the_field(api):
     response = api.patch("/api/v1/settings", headers=AUTH, json={"values": {"default_timezone": "Nowhere/X"}})
     assert response.status_code == 422 and response.json()["detail"].startswith("default_timezone:")

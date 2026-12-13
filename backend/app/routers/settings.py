@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core import config, settings_store
@@ -88,13 +89,22 @@ def read_settings(_: CurrentUser = Depends(get_current_user), platform=Depends(g
 
 
 @router.patch("", response_model=SettingsView, dependencies=[Depends(desktop_only)])
-def update_settings(body: SettingsPatch, _: CurrentUser = Depends(get_current_user),
-                    platform=Depends(get_platform)) -> SettingsView:
+async def update_settings(body: SettingsPatch, request: Request, _: CurrentUser = Depends(get_current_user),
+                          platform=Depends(get_platform)) -> SettingsView:
     try:
-        restart = settings_store.update(platform.config_file(), body.values)
+        restart = await run_in_threadpool(settings_store.update, platform.config_file(), body.values)
     except settings_store.SettingError as e:
         raise _unprocessable(e) from None
-    return _view(platform, restart_required=restart)
+    if "search_folders" in body.values:
+        _index_new_folders(request)
+    return await run_in_threadpool(_view, platform, restart)
+
+
+def _index_new_folders(request: Request) -> None:
+    """New search folders are indexed now, not at the next half-hourly run (none when background jobs are off)."""
+    content = getattr(request.app.state, "content_search", None)
+    if content is not None:
+        content.index_soon()
 
 
 @router.post("/first-run", response_model=SettingsView, dependencies=[Depends(desktop_only)])

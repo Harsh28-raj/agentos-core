@@ -277,7 +277,7 @@ Desktop mode only (404 in server mode); local token required. SPEC-P1.6.
 | Method | Path | Body | Response |
 |---|---|---|---|
 | GET | `/settings` | — | `{values, effective, keys, first_run_complete, data_dir, config_file, restart_required}`: `values` = set in `config.toml`, `effective` = in use now, `keys` = `{groq, tavily, openai, anthropic}: set \| not_set \| unavailable` (never values) |
-| PATCH | `/settings` | `{values: {key: value \| null}}` (`null` resets) | same view; `restart_required: true` when an env-mapped setting changed. 422 `"<key>: <reason>"` for a bad value or unknown key |
+| PATCH | `/settings` | `{values: {key: value \| null}}` (`null` resets) | same view; `restart_required: true` when an env-mapped setting changed. 422 `"<key>: <reason>"` for a bad value or unknown key. Saving `search_folders` starts a content index run at once (not at the next half-hourly run) |
 | POST | `/settings/first-run` | — | same view with `first_run_complete: true` |
 | PUT | `/settings/keys/{provider}` | `{value}` (1–512 chars) | `{provider, status, restart_required: true}`; stored in the OS keychain, never returned or logged. 404 unknown provider, 503 no keychain |
 | DELETE | `/settings/keys/{provider}` | — | same shape |
