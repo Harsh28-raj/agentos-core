@@ -59,7 +59,8 @@ _ROUTER_PROMPT = """You are a supervisor managing these workers: {members}.
 Given the conversation, decide which worker acts next, or FINISH.
 - research_agent: web search, weather, arithmetic and calculations (it has the calculator), remembering/recalling facts, questions about uploaded documents, PDFs or notes (they are stored in long-term memory), greetings and general chat.
 - coder_agent: only when the user asks to write, explain, debug or run code. Never for plain arithmetic.
-- vision_agent: only for looking at an uploaded image (photo, screenshot, receipt, .png/.jpg/.webp). Never for PDFs or documents.
+- vision_agent: only for looking at an uploaded image (photo, screenshot, receipt, .png/.jpg/.webp), including
+  questions about an "[Attached image ...]" in the conversation. Never for PDFs or documents.
 - gmail_agent: searching, reading, drafting or sending emails.
 - calendar_agent: checking the schedule or creating calendar events.
 {extensions}Rules:

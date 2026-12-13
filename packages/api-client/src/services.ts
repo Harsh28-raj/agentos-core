@@ -1,6 +1,7 @@
 import type { Http } from './http'
 import { readSse } from './sse'
 import type {
+  ChatAttachment,
   ApprovalAction,
   AppUsageSummary,
   CalendarAgenda,
@@ -82,9 +83,16 @@ export function createChatService(http: Http) {
       form.append('file', file)
       return http.post<{ message: string; stored_file: string | null }>('/upload', form)
     },
-    /** POST /chat/stream and call `onEvent` for every Server-Sent Event. */
-    async stream(threadId: string, message: string, onEvent: (event: StreamEvent) => void): Promise<void> {
-      const response = await http.send('POST', '/chat/stream', { message, thread_id: threadId })
+    /** POST /chat/stream and call `onEvent` for every Server-Sent Event.
+     *  `attachments` are files uploaded since the last message, so the agents know about them. */
+    async stream(
+      threadId: string,
+      message: string,
+      onEvent: (event: StreamEvent) => void,
+      attachments: ChatAttachment[] = [],
+    ): Promise<void> {
+      const body = { message, thread_id: threadId, ...(attachments.length ? { attachments } : {}) }
+      const response = await http.send('POST', '/chat/stream', body)
       if (!response.body) throw new Error('The server sent no stream')
       await readSse<StreamEvent>(response.body, onEvent)
     },

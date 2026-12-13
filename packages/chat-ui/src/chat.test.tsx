@@ -64,7 +64,7 @@ describe('useChatSession', () => {
     const { result } = renderHook(() => useChatSession({ chat, threadId: 't1', onActivity }))
     await waitFor(() => expect(result.current.messages.map((m) => m.content)).toEqual(['earlier']))
     await act(() => result.current.send('  hello  '))
-    expect(chat.stream).toHaveBeenCalledWith('t1', 'hello', expect.any(Function))
+    expect(chat.stream).toHaveBeenCalledWith('t1', 'hello', expect.any(Function), [])
     expect(result.current.messages.map((m) => m.content)).toEqual(['earlier', 'hello', 'Hi there'])
     expect(result.current.busy).toBe(false)
     expect(onActivity).toHaveBeenCalled()
@@ -77,6 +77,31 @@ describe('useChatSession', () => {
     await act(() => result.current.send('hello'))
     await act(async () => finishHistory({ history: [], pending: null }))
     expect(result.current.messages.map((m) => m.content)).toEqual(['hello', 'Hi there'])
+  })
+
+  it('sends an uploaded file with the next message only, so the agents know about it', async () => {
+    const chat = fakeChat({ upload: vi.fn(async () => ({ message: 'Stored.', stored_file: 'abc.jpeg' })) })
+    const { result } = renderHook(() => useChatSession({ chat, threadId: 't1' }))
+    await act(() => result.current.upload(new File(['x'], 'cat.jpeg')))
+    expect(result.current.attachments).toEqual([{ name: 'cat.jpeg', stored_file: 'abc.jpeg' }])
+    expect(result.current.messages.at(-1)?.content).toBe('Stored. Ask me about it in your next message.')
+    await act(() => result.current.send('what is in it?'))
+    expect(chat.stream).toHaveBeenLastCalledWith('t1', 'what is in it?', expect.any(Function), [
+      { name: 'cat.jpeg', stored_file: 'abc.jpeg' },
+    ])
+    await act(() => result.current.send('and now?'))
+    expect(chat.stream).toHaveBeenLastCalledWith('t1', 'and now?', expect.any(Function), [])
+  })
+
+  it('drops pending uploads when the conversation changes', async () => {
+    const chat = fakeChat({ upload: vi.fn(async () => ({ message: 'Stored.', stored_file: null })) })
+    const { result, rerender } = renderHook(({ threadId }) => useChatSession({ chat, threadId }), {
+      initialProps: { threadId: 't1' },
+    })
+    await act(() => result.current.upload(new File(['x'], 'notes.pdf')))
+    expect(result.current.attachments).toHaveLength(1)
+    rerender({ threadId: 't2' })
+    expect(result.current.attachments).toEqual([])
   })
 
   it('does nothing without a chat service (backend not ready)', async () => {

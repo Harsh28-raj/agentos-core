@@ -172,6 +172,18 @@ describe('createApiClient', () => {
     expect(events.map((e) => e.type)).toEqual(['token', 'done'])
     expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({ message: 'hello', thread_id: 'thread' })
   })
+
+  it('sends attachments with a chat message only when there are some', async () => {
+    const body = 'data: {"type":"done","reply":"ok","tokens":{"input":1,"output":1,"total":2}}\n\n'
+    const { calls, fetchImpl } = fakeFetch([new Response(streamOf(body), { status: 200 })])
+    const client = createApiClient({ baseUrl: () => 'http://h', token: () => 't', fetch: fetchImpl })
+    await client.chat.stream('thread', 'what is it?', () => {}, [{ name: 'cat.png', stored_file: 'abc.png' }])
+    expect(JSON.parse(String(calls[0]?.init?.body))).toEqual({
+      message: 'what is it?',
+      thread_id: 'thread',
+      attachments: [{ name: 'cat.png', stored_file: 'abc.png' }],
+    })
+  })
 })
 
 describe('readSse', () => {

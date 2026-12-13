@@ -48,7 +48,7 @@ describe('ChatPanel', () => {
     expect(box).toHaveValue('Search the web for the latest AI agent news')
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(await screen.findByText('Hello from the agent')).toBeInTheDocument()
-    expect(chat.stream).toHaveBeenCalledWith('t_1', 'Search the web for the latest AI agent news', expect.any(Function))
+    expect(chat.stream).toHaveBeenCalledWith('t_1', 'Search the web for the latest AI agent news', expect.any(Function), [])
     expect(box).toHaveValue('')
   })
 

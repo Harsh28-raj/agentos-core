@@ -38,6 +38,9 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["Chat"])
 
 THREAD_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
+# The names POST /upload gives stored images (uuid4 hex + extension)
+STORED_FILE_PATTERN = r"^[0-9a-f]{32}\.(png|jpg|jpeg|webp)$"
+MAX_ATTACHMENTS = 5
 _background_tasks: set[asyncio.Task] = set()
 # Locks are dropped automatically once no request holds them
 _thread_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
@@ -46,9 +49,16 @@ BUSY_DETAIL = "This conversation is still working on a previous request. Wait fo
 STALE_DETAIL = "The actions waiting for approval have changed. Reload the conversation and review them again."
 
 
+class Attachment(BaseModel):
+    """A file uploaded just before this message (POST /upload). Images carry their stored name."""
+    name: str = Field(min_length=1, max_length=255)
+    stored_file: str | None = Field(None, pattern=STORED_FILE_PATTERN)
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     thread_id: str = Field("default", pattern=THREAD_ID_PATTERN)
+    attachments: list[Attachment] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
 
 
 class ApproveRequest(BaseModel):
@@ -402,13 +412,38 @@ async def run_turn(graph, cfg: dict, graph_input, key: str) -> dict:
     return _reply_from_event(final)
 
 
-async def resolve_input(graph, cfg, user, thread_id, message):
+def attachment_note(attachments: list[Attachment]) -> str:
+    """The line the agents read about files uploaded with this message (the upload itself is not in the thread)."""
+    lines = []
+    for item in attachments:
+        name = re.sub(r"[\[\]\s]+", " ", item.name).strip()[:120] or "upload"
+        if item.stored_file:
+            lines.append(f"[Attached image '{name}'. Stored file name for analyze_image: {item.stored_file}]")
+        else:
+            lines.append(f"[Attached document '{name}'. Its text is saved in long-term memory.]")
+    return "\n".join(lines)
+
+
+def user_message(message: str, attachments: list[Attachment] | None = None) -> HumanMessage:
+    """The user's turn. Attachments are described for the agents; history still shows only the typed text."""
+    note = attachment_note(attachments or [])
+    if not note:
+        return HumanMessage(content=message)
+    return HumanMessage(content=f"{message}\n\n{note}", additional_kwargs={"user_text": message})
+
+
+def shown_text(message: HumanMessage) -> str:
+    """What the user typed (without the attachment note the agents saw)."""
+    return str(message.additional_kwargs.get("user_text", message.content))
+
+
+async def resolve_input(graph, cfg, user, thread_id, message, attachments=None):
     """Returns (graph_input, early_response). A pending approval is answered from the message;
     an unclear answer re-asks instead of guessing. State is never edited while paused.
     A chat "yes"/"no" answers every pending action - all of them were shown in the preview."""
     interrupts = await pending_interrupts(graph, cfg)
     if not interrupts:
-        return {"messages": [HumanMessage(content=message)]}, None
+        return {"messages": [user_message(message, attachments)]}, None
     decision = classify_approval(message)
     if decision is None:
         return None, pause_payload(
@@ -432,7 +467,8 @@ async def chat_endpoint(request: ChatRequest, user: CurrentUser = Depends(count_
 
     async def work():
         async with thread_guard(key):
-            graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+            graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message,
+                                                         request.attachments)
             await touch_thread(user, request.thread_id, request.message)
             if early:
                 return early
@@ -520,7 +556,8 @@ async def chat_stream_endpoint(request: ChatRequest, user: CurrentUser = Depends
         # Runs in its own task: closing the tab stops the event stream, not the agent run
         try:
             async with thread_guard(key):
-                graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message)
+                graph_input, early = await resolve_input(graph, cfg, user, request.thread_id, request.message,
+                                                         request.attachments)
                 await touch_thread(user, request.thread_id, request.message)
                 if early:
                     await queue.put(_pause_event(early))
@@ -558,7 +595,7 @@ async def get_chat_history(thread_id: str, user: CurrentUser = Depends(get_curre
     for message in (state.values or {}).get("messages", []) if state else []:
         # Only what the user actually saw: no tool results, no tool-call stubs
         if isinstance(message, HumanMessage):
-            history.append({"role": "user", "content": str(message.content)})
+            history.append({"role": "user", "content": shown_text(message)})
         elif isinstance(message, AIMessage) and message.content and not message.tool_calls:
             history.append({"role": "assistant", "content": str(message.content)})
     interrupts = await pending_interrupts(graph, cfg)

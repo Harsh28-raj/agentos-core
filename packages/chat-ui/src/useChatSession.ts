@@ -1,4 +1,4 @@
-import { type ApiClient, ApiError } from 'api-client'
+import { type ApiClient, ApiError, type ChatAttachment } from 'api-client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { applyReply, applyStreamEvent, type ChatState, type Decision, EMPTY_STATE, message } from './model'
@@ -13,6 +13,8 @@ interface Options {
   onActivity?: () => void
 }
 
+const NO_FILES: ChatAttachment[] = []
+
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback)
 
 /** The chat controller shared by both apps: history, streaming send, approvals, clear, upload. Layout-free. */
@@ -20,6 +22,10 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
   const [state, setState] = useState<ChatState>(EMPTY_STATE)
   const [busy, setBusy] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
+  /** Files uploaded since the last message: sent with the next one so the agents know about them.
+   *  Kept with their thread, so switching conversations drops them. */
+  const [uploads, setUploads] = useState<{ threadId: string; files: ChatAttachment[] }>({ threadId, files: [] })
+  const attachments = uploads.threadId === threadId ? uploads.files : NO_FILES
   const activity = useRef(onActivity)
   /** Counts sends: a history load that finishes after a send started must not overwrite that turn. */
   const turns = useRef(0)
@@ -67,21 +73,28 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
       if (!chat || busy || !text) return
       const agentId = message('agent', '').id
       let streamed = ''
+      const attached = attachments
       turns.current += 1
       setBusy(true)
+      setUploads({ threadId, files: [] })
       setState((s) => ({ ...s, messages: [...s.messages, message('user', text)], status: 'Thinking' }))
       try {
-        await chat.stream(threadId, text, (event) => {
-          if (event.type === 'token') streamed += event.content
-          setState((s) => applyStreamEvent(s, event, agentId, streamed))
-        })
+        await chat.stream(
+          threadId,
+          text,
+          (event) => {
+            if (event.type === 'token') streamed += event.content
+            setState((s) => applyStreamEvent(s, event, agentId, streamed))
+          },
+          attached,
+        )
       } catch (err) {
         note(errorText(err, 'Connection failed. Is the assistant running?'), 'error')
       } finally {
         finish()
       }
     },
-    [chat, busy, threadId, note, finish],
+    [chat, busy, threadId, attachments, note, finish],
   )
 
   const decide = useCallback(
@@ -127,16 +140,17 @@ export function useChatSession({ chat, threadId, onActivity }: Options) {
       setState((s) => ({ ...s, status: `Reading ${file.name}` }))
       try {
         const res = await chat.upload(file)
-        const stored = res.stored_file ? ` Ask the vision agent about it using the name ${res.stored_file}.` : ''
-        note(`${res.message}${stored}`, 'info')
+        const added = { name: file.name, stored_file: res.stored_file }
+        setUploads((u) => ({ threadId, files: [...(u.threadId === threadId ? u.files : []), added] }))
+        note(`${res.message} Ask me about it in your next message.`, 'info')
       } catch (err) {
         note(errorText(err, 'Upload failed'), 'error')
       } finally {
         finish()
       }
     },
-    [chat, note, finish],
+    [chat, threadId, note, finish],
   )
 
-  return { ...state, busy, send, decide, clear, upload, reload: () => setReloadKey((k) => k + 1) }
+  return { ...state, busy, attachments, send, decide, clear, upload, reload: () => setReloadKey((k) => k + 1) }
 }

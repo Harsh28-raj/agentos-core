@@ -24,6 +24,12 @@ export interface ChatReply {
   error?: boolean
 }
 
+/** A file uploaded before a chat message; images carry the name the server stored them under. */
+export interface ChatAttachment {
+  name: string
+  stored_file: string | null
+}
+
 export interface HistoryResponse {
   history: { role: 'user' | 'assistant'; content: string }[]
   pending: ChatReply | null

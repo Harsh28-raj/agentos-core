@@ -19,7 +19,13 @@ Tokens are HS256 JWTs (`sub` = email), valid `ACCESS_TOKEN_EXPIRE_DAYS` (7). The
 ## Chat
 
 ### `POST /chat` — non-streaming
-Body: `{message: str (1–8000), thread_id?: str = "default"}`
+Body: `{message: str (1–8000), thread_id?: str = "default", attachments?: [{name, stored_file?}] (≤ 5)}`
+
+`attachments` are files the user uploaded (`POST /upload`) since their last message; `stored_file` is the
+upload's `stored_file` (images only, `<32 hex>.<png|jpg|jpeg|webp>`, else `422`). The agents get one line per
+file after the message ("[Attached image 'cat.png'. Stored file name for analyze_image: …]"), so "what is in
+the image I uploaded?" works; the history still shows only the typed text. Ignored when the message answers
+a pending approval.
 
 Responses (`200`; `409` if a previous request for this thread is still running):
 ```jsonc
@@ -240,6 +246,7 @@ Auth required; 404 in server mode (SPEC-P2.6).
   that succeeded) saved to `UPLOAD_DIR/<user_id>/<uuid>.<ext>`.
 - Text is split into ~1200-char overlapping chunks and embedded into the caller's long-term memory.
 - `200 {status, message, content_length, chunks, stored_file}` · `400` bad type/empty · `413` too large · `422` unreadable · `503` memory unavailable.
+- The upload is not part of any conversation: the client sends it as an `attachments` entry with the next chat message.
 
 ## Logs — `GET /logs/{thread_id}?limit=200`
 Audit trail of one of the caller's threads, oldest first:

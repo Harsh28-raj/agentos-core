@@ -34,7 +34,7 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 |---|---|---|---|
 | `research_agent` | direct subgraph | `get_current_weather`, `calculator_tool`, `web_search`, `remember_fact`⏸, `recall_fact` | Also handles greetings/general chat |
 | `coder_agent` | direct subgraph | `python_code_interpreter`⏸ | Tool replies "disabled" unless `ENABLE_CODE_INTERPRETER=true` (default on for desktop Windows, sandboxed, SPEC-P3.4) |
-| `vision_agent` | direct subgraph | `analyze_image(file_name)` | Works on images uploaded via `/upload` |
+| `vision_agent` | direct subgraph | `analyze_image(file_name)` | Works on images uploaded via `/upload`; takes the stored name from the message's "[Attached image …]" line (chat `attachments`) |
 | `gmail_agent` | **direct subgraph** | `search_emails`, `read_email_content`, `draft_email`, `send_email`⏸ | Draft first, send only when asked |
 | `calendar_agent` | **direct subgraph** | `check_calendar_availability`, `create_calendar_event`⏸ | Uses `DEFAULT_TIMEZONE` |
 | `extensions_agent` | direct subgraph | `list_extension_tools`, `call_extension_tool`⏸ | Only when extensions run (desktop mode, `EXTENSIONS_ENABLED`); calls go through the extension gateway ([EXTENSIONS.md](EXTENSIONS.md)). ⏸ unless the core treats the tool as read-only (D-45). Without it the router prompt is exactly the evaluated one |
