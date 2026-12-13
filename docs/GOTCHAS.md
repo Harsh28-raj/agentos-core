@@ -259,7 +259,3 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   shared package it renders (`packages/chat-ui/src`, `packages/shared/src`), or classes used only there are never
   generated: the desktop thread list lost `absolute` / `group-hover:` and its rename / delete icons spilled over the
   rows until `apps/desktop/src/index.css` got the same `@source` lines as `frontend/` (2026-12-13).
-- **Never let numpy be imported for the first time on a worker thread (Windows).** Its first import loads OpenBLAS,
-  which starts threads under the DLL loader lock; it froze the backend mid-import and every later `Thread.start()`
-  (aiosqlite, the search writer) waited forever, so even `/health` hung while the shell still said "Core online".
-  `app/core/native_libs.preload()` runs first in the lifespan. Diagnose a frozen backend with `py-spy dump --pid`.

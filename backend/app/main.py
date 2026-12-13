@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.ai.checkpointer import open_checkpointer
-from app.core import brand, config, native_libs
+from app.core import brand, config
 from app.db.postgres import engine, init_db
 from app.db.sqlite_tuning import optimize_async
 from app.routers.app_usage import router as app_usage_router
@@ -38,7 +38,6 @@ logger = logging.getLogger(brand.NAME)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    native_libs.preload()  # before any thread exists: a lazy numpy import on a worker thread can deadlock Windows
     await init_db()
     try:
         async with _content_search() as content_search, _file_search() as file_search:
