@@ -16,6 +16,7 @@ export function settingsView(overrides: Partial<SettingsView> = {}): SettingsVie
       usage_budget_monthly_usd: 0,
       scheduler_enabled: true,
       search_folders: [],
+      google_client_id: null,
     },
     keys: { groq: 'not_set', tavily: 'not_set', openai: 'not_set', anthropic: 'not_set', google: 'not_set' },
     first_run_complete: true,

@@ -381,6 +381,8 @@ export interface SettingValues {
   usage_budget_monthly_usd: number
   scheduler_enabled: boolean
   search_folders: string[]
+  /** The "Desktop app" OAuth client for Google sign-in (SPEC-P5.1b); null until set. */
+  google_client_id: string | null
 }
 
 export interface SettingsView {

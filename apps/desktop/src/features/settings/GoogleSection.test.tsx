@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { vi } from 'vitest'
 
 import { fakeClient, renderWithApi } from '../../test/api'
 import { GoogleSection } from './GoogleSection'
@@ -9,6 +10,21 @@ describe('GoogleSection', () => {
     renderWithApi(<GoogleSection />, client)
     expect(await screen.findByText(/Not set up yet/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Connect' })).not.toBeInTheDocument()
+  })
+
+  it('saves the OAuth client id from the card and asks for a restart', async () => {
+    const { client, settings } = fakeClient()
+    const onRestartNeeded = vi.fn()
+    renderWithApi(<GoogleSection onRestartNeeded={onRestartNeeded} />, client)
+    const save = await screen.findByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Google OAuth client ID' }), {
+      target: { value: '  123-abc.apps.googleusercontent.com ' },
+    })
+    fireEvent.click(save)
+    await waitFor(() => expect(settings.update).toHaveBeenCalledWith({ google_client_id: '123-abc.apps.googleusercontent.com' }))
+    expect(await screen.findByText('Saved. Restart to use it.')).toBeInTheDocument()
+    expect(onRestartNeeded).toHaveBeenCalledTimes(1)
   })
 
   it('connects: start, poll the status, then show Connected', async () => {

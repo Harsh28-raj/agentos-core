@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import tomllib
 from collections.abc import Callable, Mapping
@@ -94,6 +95,17 @@ def _extension_ids(value: Any) -> list[str]:
     return ids
 
 
+_GOOGLE_CLIENT_ID = re.compile(r"^[A-Za-z0-9-]{1,100}\.apps\.googleusercontent\.com$")
+
+
+def _google_client_id(value: Any) -> str:
+    """A "Desktop app" OAuth client id from Google Cloud (SPEC-P5.1b); its secret goes in the keychain."""
+    text = _text(200)(value).strip()
+    if not _GOOGLE_CLIENT_ID.match(text):
+        raise SettingError("must be a Google OAuth client id ending in .apps.googleusercontent.com")
+    return text
+
+
 @dataclass(frozen=True, slots=True)
 class Setting:
     key: str
@@ -112,6 +124,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("usage_budget_weekly_usd", _non_negative, env="USAGE_BUDGET_WEEKLY_USD"),
     Setting("usage_budget_monthly_usd", _non_negative, env="USAGE_BUDGET_MONTHLY_USD"),
     Setting("scheduler_enabled", _boolean, env="SCHEDULER_ENABLED"),
+    Setting("google_client_id", _google_client_id, env="GOOGLE_CLIENT_ID"),
     Setting("search_folders", _folders, default=[]),
     Setting("disabled_extensions", _extension_ids, default=[]),  # written by the Extensions page (SPEC-P2.6)
 )

@@ -91,6 +91,16 @@ def test_bad_values_are_rejected_and_nothing_is_written(tmp_path, key, value):
     assert not path.exists()
 
 
+def test_google_client_id_is_checked_and_read_as_an_environment_setting(tmp_path):
+    path = tmp_path / "c.toml"
+    path.write_text("[app]\nfirst_run_complete = true\n", encoding="utf-8")
+    assert settings_store.update(path, {"google_client_id": " 123-abc.apps.googleusercontent.com "}) is True
+    assert desktop.toml_defaults(path)[0]["GOOGLE_CLIENT_ID"] == "123-abc.apps.googleusercontent.com"
+    for bad in ("nope", "x.apps.googleusercontent.com.evil.com", "a b.apps.googleusercontent.com"):
+        with pytest.raises(settings_store.SettingError, match="google_client_id|client id"):
+            settings_store.update(path, {"google_client_id": bad})
+
+
 def test_missing_folder_is_rejected(tmp_path):
     with pytest.raises(settings_store.SettingError, match="not an existing folder"):
         settings_store.update(tmp_path / "c.toml", {"search_folders": [str(tmp_path / "missing")]})

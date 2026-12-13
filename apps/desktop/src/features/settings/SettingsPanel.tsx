@@ -25,7 +25,7 @@ export function SettingsPanel() {
       {data && (
         <>
           <KeysSection keys={data.keys} onRestartNeeded={needRestart} />
-          <GoogleSection />
+          <GoogleSection onRestartNeeded={needRestart} />
           <PreferencesForm key={JSON.stringify(data.effective)} effective={data.effective} onRestartNeeded={needRestart} />
           <p className={ui.hint}>
             Data folder: <span className="selectable font-mono">{data.data_dir}</span>
