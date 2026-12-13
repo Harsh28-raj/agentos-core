@@ -259,3 +259,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   shared package it renders (`packages/chat-ui/src`, `packages/shared/src`), or classes used only there are never
   generated: the desktop thread list lost `absolute` / `group-hover:` and its rename / delete icons spilled over the
   rows until `apps/desktop/src/index.css` got the same `@source` lines as `frontend/` (2026-12-13).
+- **Never leave a blocking read on the sidecar's stdin (Windows).** A synchronous pipe handle serializes every call
+  on it: while `--exit-with-parent` waited in `stdin.read()`, a DLL whose C runtime checks the standard handles while
+  loading (numpy's OpenBLAS) waited too, holding the loader lock, so every later thread start hung and even
+  `/health` stopped answering (the first memory upload froze the app; numpy at startup made every start loop).
+  `sidecar._wait_for_eof` polls with `PeekNamedPipe` on Windows. Diagnose a frozen backend with `py-spy dump --pid`.

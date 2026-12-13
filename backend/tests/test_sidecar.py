@@ -76,6 +76,35 @@ def test_watch_parent_requests_shutdown_on_eof_then_hard_exits():
     assert codes == [0]
 
 
+_CHILD = """
+import sys, threading
+from app.core import sidecar
+stopped = threading.Event()
+sidecar.watch_parent(sys.stdin.buffer, stopped.set, grace_s=60, hard_exit=lambda code: None)
+import numpy  # a native library loaded after the watcher started: hung forever on Windows (2026-12-13)
+print("loaded", flush=True)
+print("stopped" if stopped.wait(10) else "still running", flush=True)
+"""
+
+
+def test_watcher_on_a_real_pipe_lets_native_libraries_load_and_still_sees_eof():
+    import queue
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    child = subprocess.Popen([sys.executable, "-c", _CHILD], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, cwd=Path(__file__).resolve().parents[1], text=True)
+    lines: queue.Queue[str] = queue.Queue()
+    threading.Thread(target=lambda: [lines.put(line.strip()) for line in child.stdout], daemon=True).start()
+    try:
+        assert lines.get(timeout=60) == "loaded"  # the shell's pipe stays open and silent, as in the app
+        child.stdin.close()                       # the shell goes away
+        assert lines.get(timeout=15) == "stopped"
+    finally:
+        child.kill()
+
+
 def test_watch_parent_treats_a_broken_pipe_as_eof():
     class Broken(io.RawIOBase):
         def read(self, n=-1):
