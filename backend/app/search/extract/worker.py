@@ -26,6 +26,9 @@ _Request = tuple[bytes, ExtractionKind, ExtractionLimits]
 
 _STOP_WAIT_S = 2.0
 _KILL_WAIT_S = 5.0
+# Starting a worker (a new interpreter importing the parsers) is not part of a document's time limit
+_START_WAIT_S = 60.0
+_READY = ("ready", "")
 _FAILED = "Could not read the document."
 _TIMED_OUT = "Reading the document took too long."
 _OUT_OF_MEMORY = "Document needs too much memory to read."
@@ -65,6 +68,7 @@ def _silence_diagnostics() -> None:
 def _serve(conn: Connection, handler: Handler, memory_limit_bytes: int) -> None:
     _silence_diagnostics()
     limit_current_process(memory_limit_bytes)
+    conn.send(_READY)
     while True:
         try:
             request = conn.recv()
@@ -85,6 +89,14 @@ def _serve(conn: Connection, handler: Handler, memory_limit_bytes: int) -> None:
 
 
 # parent side -----------------------------------------------------------------------------------------------------------
+def _is_ready(conn: Connection) -> bool:
+    """Waits for a new worker's start-up, so the task timeout measures only the document."""
+    try:
+        return conn.poll(_START_WAIT_S) and conn.recv() == _READY
+    except (EOFError, OSError):
+        return False
+
+
 class _Worker:
     """One worker process, started lazily and restarted after a timeout or crash. Used by one thread at a time;
     `kill()` may be called from any thread to abort a running request."""
@@ -111,6 +123,9 @@ class _Worker:
             raise
         with self._lock:
             self._process, self._conn, self._job = process, parent, job
+        if not _is_ready(parent):
+            self.dispose()
+            raise ExtractionError(_FAILED)
         return parent
 
     def run(self, request: _Request) -> str:

@@ -90,6 +90,7 @@ over the current output limit are ignored, and failures are never cached.
 task or cap its memory. It is replaced by `ExtractionPool(PoolOptions, handler=extract_text)`: `max_workers`
 long-lived spawned processes, each serving one request at a time over a pipe, started on first use.
 - Hard per-task timeout (`task_timeout_s`, 30 s): no answer in time → the worker is killed and replaced on next use.
+  It counts only the document: a new worker first answers "ready" (start-up, up to 60 s, is not charged to the task).
 - Memory cap (`memory_limit_bytes`, 768 MiB): Windows puts each worker in its own Job Object through `ctypes`
   (`JOB_OBJECT_LIMIT_PROCESS_MEMORY`, below-normal priority, kill-on-close) **before** any document is sent; POSIX
   workers set `RLIMIT_AS` and `nice(10)` themselves. macOS ignores `RLIMIT_AS`: there the timeout and input/output
