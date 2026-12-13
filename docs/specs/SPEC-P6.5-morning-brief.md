@@ -39,7 +39,9 @@ storing the brief on disk (memory cache only); server mode (desktop only).
     cache, so the next call has them. Only a complete card is cached as a whole (20 min).
   - `refresh(user_id)` (async): all sources without a budget → cache (the warm job).
   - `summary(user_id, card) -> Iterator[str]`: the injected `stream(system, user)` over the card's ok sections as
-    JSON; text cached 20 min per card fingerprint (sections without timestamps).
+    JSON, plus the user's local `time` and `part_of_day` (morning 05-12, afternoon 12-17, evening 17-22, night; the
+    prompt says never to assume morning); text cached 20 min per part of day + card fingerprint (sections without
+    timestamps).
 - `app/core/brief_sources.py`: one adapter per source over the existing services (calendar agenda, mail digest, usage
   summary day + week, health report, watch list); Google not connected → `SourceUnavailable("not_connected")`.
 - `app/ai/llm.py`: `stream_text(system, user) -> Iterator[str]` (primary with fallbacks, plain text).

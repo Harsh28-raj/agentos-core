@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.ai.tools.google_auth import GoogleNotConnected
 from app.core import config, desktop
 from app.core.brief_sources import CalendarSource, HealthSource, MailSource, UsageSource, WatchesSource
-from app.core.morning_brief import CARD_BUDGET_S, MorningBrief, SourceUnavailable
+from app.core.morning_brief import CARD_BUDGET_S, MorningBrief, SourceUnavailable, part_of_day
 from tests.test_mail_digest import AUTH, LOCAL
 
 NOW = datetime(2026, 12, 7, 8, 30, tzinfo=UTC)
@@ -121,6 +121,28 @@ def test_summary_leaves_out_sections_that_are_not_ok():
     b = brief(Source("mail", {"total": 2}), Source("calendar", error=SourceUnavailable("not_connected")), stream=stream)
     list(b.summary("u1", asyncio.run(b.card("u1"))))
     assert set(json.loads(stream.calls[0][1])["sections"]) == {"mail"}
+
+
+@pytest.mark.parametrize(("hour", "expected"), [
+    (4, "night"), (5, "morning"), (11, "morning"), (12, "afternoon"), (16, "afternoon"),
+    (17, "evening"), (21, "evening"), (22, "night"), (0, "night"),
+])
+def test_part_of_day_boundaries(hour, expected):
+    assert part_of_day(NOW.replace(hour=hour)) == expected
+
+
+def test_summary_gets_the_local_time_and_is_rewritten_when_the_part_of_day_changes():
+    now = [NOW.replace(hour=11, minute=55)]
+    stream = Stream()
+    b = MorningBrief((Source("mail", {"total": 2}),), stream, clock=lambda: now[0])
+    card = asyncio.run(b.card("u1"))
+    list(b.summary("u1", card))
+    system, user = stream.calls[0]
+    sent = json.loads(user)
+    assert (sent["time"], sent["part_of_day"]) == ("11:55", "morning") and "never assume it is morning" in system
+    now[0] = NOW.replace(hour=12, minute=10)  # same card, but it is afternoon now: not the cached morning text
+    list(b.summary("u1", card))
+    assert len(stream.calls) == 2 and json.loads(stream.calls[1][1])["part_of_day"] == "afternoon"
 
 
 # --- sources -------------------------------------------------------------------------------------------------------
