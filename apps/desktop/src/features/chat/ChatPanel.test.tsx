@@ -59,6 +59,28 @@ describe('ChatPanel', () => {
     expect(chat.threads).toHaveBeenCalledTimes(3) // initial + after the turn + after the approval
   })
 
+  it('shows "Reading <file>…" for an upload in a new, empty chat instead of the welcome', async () => {
+    const chat = fakeChat()
+    let finish: (value: { message: string; stored_file: null }) => void = () => {}
+    chat.upload.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApiContext value={{ status: { state: 'ready' }, client: { chat } as unknown as ApiClient }}>
+          <ChatPanel />
+        </ApiContext>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('What can I do for you?')).toBeInTheDocument()
+
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['x'], 'poster.jpeg', { type: 'image/jpeg' })] } })
+
+    expect(await screen.findByText(/Reading poster\.jpeg/)).toBeInTheDocument()
+    expect(screen.queryByText('What can I do for you?')).not.toBeInTheDocument()
+    finish({ message: "File 'poster.jpeg' processed and saved to memory!", stored_file: null })
+    expect(await screen.findByText(/processed and saved to memory/)).toBeInTheDocument()
+  })
+
   it('shows the backend state instead of the chat until it is ready', () => {
     renderPanel(null, { state: 'starting' })
     expect(screen.getByRole('status')).toHaveTextContent('Starting the assistant')

@@ -52,7 +52,8 @@ export function ChatPanel() {
     )
   }
 
-  const empty = session.messages.length === 0 && !session.pending
+  // While busy (an upload in a new chat, say) the transcript shows the "Reading <file>…" status, not the welcome
+  const empty = session.messages.length === 0 && !session.pending && !session.busy
   return (
     <div className="flex h-full min-h-0">
       <aside className="w-64 shrink-0 overflow-y-auto border-r border-line bg-surface/60 p-3">
