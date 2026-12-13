@@ -79,7 +79,8 @@ def test_store_has_spec000_pragmas_schema_and_version(index):
     assert pragma("synchronous") == 1 and pragma("busy_timeout") == 5000
     assert pragma("foreign_keys") == 1 and pragma("temp_store") == 2
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")}
-    assert {"files", "roots", "dir_state", "files_fts", "schema_version", "ix_files_name", "ix_files_parent"} <= tables
+    assert {"files", "roots", "dir_state", "files_fts", "schema_version", "ix_files_name", "ix_files_parent",
+            "ix_files_ext_mtime", "ix_files_mtime"} <= tables
     assert "trigram" in conn.execute("SELECT sql FROM sqlite_master WHERE name = 'files_fts'").fetchone()[0]
     assert conn.execute("SELECT version FROM schema_version").fetchone()[0] == search_db.SCHEMA_VERSION
     conn.close()
@@ -89,12 +90,26 @@ def test_migration_hook_runs_new_versions_once_and_refuses_newer_files(tmp_path)
     conn = search_db.connect(tmp_path / "s.db")
     search_db.migrate(conn)
     calls = []
-    migrations = {**search_db.MIGRATIONS, 2: lambda c: (calls.append(2), c.execute("CREATE TABLE extra (x)"))}
-    assert search_db.migrate(conn, migrations, target=2) == 2
-    assert search_db.migrate(conn, migrations, target=2) == 2
-    assert calls == [2]
+    nxt = search_db.SCHEMA_VERSION + 1
+    migrations = {**search_db.MIGRATIONS, nxt: lambda c: (calls.append(nxt), c.execute("CREATE TABLE extra (x)"))}
+    assert search_db.migrate(conn, migrations, target=nxt) == nxt
+    assert search_db.migrate(conn, migrations, target=nxt) == nxt
+    assert calls == [nxt]
     with pytest.raises(SchemaTooNew):
-        search_db.migrate(conn, target=1)
+        search_db.migrate(conn, target=nxt - 1)
+    conn.close()
+
+
+def test_a_v1_index_gets_the_listing_indexes_and_keeps_its_rows(tmp_path):
+    conn = search_db.connect(tmp_path / "s.db")
+    search_db.migrate(conn, target=1)
+    conn.execute("INSERT INTO roots (id, path, added_at) VALUES (1, 'C:/r', 0)")
+    conn.execute("INSERT INTO files (root_id, name, ext, path, size, mtime_ns, is_dir) "
+                 "VALUES (1, 'a.pdf', 'pdf', 'C:/r/a.pdf', 1, 5, 0)")
+    assert search_db.migrate(conn) == 2
+    names = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+    assert {"ix_files_ext_mtime", "ix_files_mtime"} <= names
+    assert conn.execute("SELECT count(*) FROM files").fetchone()[0] == 1
     conn.close()
 
 

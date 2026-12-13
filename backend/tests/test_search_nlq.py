@@ -234,6 +234,36 @@ def test_filters_only_lists_the_newest_first(dated):
     assert _names(index, "") == []  # no words and no filters: nothing
 
 
+def test_filters_only_listing_never_sorts_the_whole_index(tmp_path):
+    """On a 1.6M-file index a full sort ran out of its time budget and listed nothing: it must walk an index newest
+    first instead (no temporary sort), with and without a file type."""
+    import re
+
+    from app.search import db as search_db
+    from app.search import query as search_query
+
+    conn = search_db.connect(tmp_path / "s.db")
+    search_db.migrate(conn)
+    plans = []
+    real_rows = search_query._Budget.rows
+
+    def rows(self, sql, params):
+        plans.append(" ".join(r[3] for r in conn.execute("EXPLAIN QUERY PLAN " + sql, params)))
+        return real_rows(self, sql, params)
+
+    search_query._Budget.rows = rows
+    try:
+        search_query.search(conn, "", search_query.QueryOptions(ext=["pdf", "py"], modified_after=1.0))
+        search_query.search(conn, "", search_query.QueryOptions(modified_after=1.0, modified_before=2.0))
+    finally:
+        search_query._Budget.rows = real_rows
+        conn.close()
+    assert len(plans) == 3
+    assert all("TEMP B-TREE" not in plan for plan in plans), plans
+    assert sum(bool(re.search(r"ix_files_ext_mtime", p)) for p in plans) == 2
+    assert "ix_files_mtime" in plans[2]
+
+
 # --- API ----------------------------------------------------------------------------------------------------------
 
 @pytest.fixture

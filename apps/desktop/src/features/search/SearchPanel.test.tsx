@@ -82,6 +82,17 @@ describe('SearchPanel', () => {
     expect(search.open).toHaveBeenNthCalledWith(2, file.path, 'reveal')
   })
 
+  it('clears an Open error when the search changes', async () => {
+    const { client, search } = fake()
+    search.open.mockRejectedValueOnce(new Error('Programs and scripts are not opened from search: use Show in folder.'))
+    renderWithApi(<SearchPanel />, client)
+    await type('invoice')
+    fireEvent.click(await screen.findByRole('button', { name: 'Open invoice-2024.pdf' }))
+    expect(await screen.findByText(/Programs and scripts are not opened/)).toBeInTheDocument()
+    await type('report')
+    expect(screen.queryByText(/Programs and scripts are not opened/)).not.toBeInTheDocument()
+  })
+
   it('does not search an empty box and clears with Escape', async () => {
     const { client, search } = fake()
     renderWithApi(<SearchPanel />, client)

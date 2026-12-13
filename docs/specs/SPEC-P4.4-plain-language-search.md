@@ -106,6 +106,10 @@ the `search` extension's tool (the agent writes its own arguments).
 - Model: valid reply accepted; unknown type, bad or future dates, invented words, and an exception each fall back to
   `None`; cached.
 - Query: `modified_before`; filters-only listing newest first; empty text without filters → `[]`.
+- Filters-only listing reads the `(ext, mtime_ns)` index newest first, one walk per type (`(mtime_ns)` when there is
+  no type), so it costs `limit` rows per type: the first version sorted the whole name index, which on a 1.6M-file
+  index ran out of its 0.25 s budget and listed nothing. Both indexes come from search.db schema v2 (one-time
+  `CREATE INDEX` at startup, ~12 s on 1.6M rows).
 - API: understand (rules; model only with `model=true` and a key, via a fake `ask`), files with exts / after / before
   and with an empty q, 422 without q and filters.
 - Desktop: chips from understand, Enter asks the model, "Search the exact text" turns it off, results requested with

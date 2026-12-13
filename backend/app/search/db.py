@@ -17,7 +17,7 @@ PRAGMAS: tuple[tuple[str, str], ...] = (
     ("temp_store", "MEMORY"),
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 Migration = Callable[[sqlite3.Connection], None]
 
@@ -105,12 +105,22 @@ _V1 = (
 )
 
 
-def _migrate_v1(conn: sqlite3.Connection) -> None:
-    for statement in _V1:
-        conn.execute(statement)
+# Filter-only searches ("pdfs from last month", SPEC-P4.4) list the newest matches: without these they sorted the whole
+# index, which on a 1.6M-file index ran out of its time budget before returning anything.
+_V2 = (
+    "CREATE INDEX ix_files_ext_mtime ON files(ext, mtime_ns)",
+    "CREATE INDEX ix_files_mtime ON files(mtime_ns)",
+)
 
 
-MIGRATIONS: Mapping[int, Migration] = {1: _migrate_v1}
+def _run(statements: tuple[str, ...]) -> Migration:
+    def migration(conn: sqlite3.Connection) -> None:
+        for statement in statements:
+            conn.execute(statement)
+    return migration
+
+
+MIGRATIONS: Mapping[int, Migration] = {1: _run(_V1), 2: _run(_V2)}
 
 
 def migrate(conn: sqlite3.Connection, migrations: Mapping[int, Migration] = MIGRATIONS,

@@ -27,8 +27,18 @@ export function SearchPanel() {
   const settled = useDebouncedValue(text, DEBOUNCE_MS).trim()
   const open = useOpenResult()
 
+  // An "Open" error belongs to the results it came from: a new search or tab clears it.
+  const changeText = (value: string) => {
+    setText(value)
+    open.reset()
+  }
+  const changeMode = (value: SearchMode) => {
+    setMode(value)
+    open.reset()
+  }
+
   const onKeyDown = (key: string) => {
-    if (key === 'Escape') setText('')
+    if (key === 'Escape') changeText('')
     if (key === 'Enter' && text.trim()) setModelFor(text.trim())
   }
 
@@ -42,13 +52,13 @@ export function SearchPanel() {
         aria-label="Search"
         placeholder={mode === 'files' ? 'File or folder name…' : 'What the document says…'}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => changeText(e.target.value)}
         onKeyDown={(e) => onKeyDown(e.key)}
       />
       <div role="tablist" aria-label="Search in" className="flex gap-2">
         {MODES.map((m) => (
           <button key={m.id} type="button" role="tab" aria-selected={mode === m.id}
-                  className={cx(ui.button, mode === m.id ? ui.primary : ui.secondary)} onClick={() => setMode(m.id)}>
+                  className={cx(ui.button, mode === m.id ? ui.primary : ui.secondary)} onClick={() => changeMode(m.id)}>
             {m.label}
           </button>
         ))}

@@ -31,7 +31,7 @@ agent the same two searches as read-only tools.
   - `POST /api/v1/search/open` `{path, action: "open" | "reveal"}` → 204. The path must be absolute, exist, and not
     be deny-listed (secrets are never opened from search); `open` refuses programs and scripts (`.exe`, `.bat`,
     `.cmd`, `.ps1`, `.msi`, `.lnk`, ... → 400 "use Show in folder"), `reveal` always works.
-- `Platform.open_path(path)` / `reveal_path(path)`: Windows `os.startfile` / `explorer.exe /select,<path>`; other OSes
+- `Platform.open_path(path)` / `reveal_path(path)`: Windows `os.startfile` (folders: a new `explorer.exe <folder>`, because a folder handed to the running Explorer opens behind the app) / `explorer.exe /select,<path>`; other OSes
   `Unsupported` until P7 (→ 501).
 - Extension context: `search_db`, `content_db`, `ollama_base_url`, `embedding_model` (no secrets).
 

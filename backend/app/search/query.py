@@ -177,7 +177,7 @@ def search(conn: sqlite3.Connection, text: str, options: QueryOptions) -> list[S
     where, params = _filters(options.ext, options.modified_after, options.root_id, options.modified_before)
     terms = [t for t in _WORDS.split(text) if t]
     if not terms:
-        return _listing(conn, where, params, limit) if where else []
+        return _listing(conn, options) if where else []
     long_terms = [t for t in terms if len(t) >= MIN_TRIGRAM]
     found: dict[int, _Candidate] = {}
 
@@ -215,12 +215,28 @@ def search(conn: sqlite3.Connection, text: str, options: QueryOptions) -> list[S
 LISTING_BUDGET_S = 0.25
 
 
-def _listing(conn: sqlite3.Connection, where: str, params: list[Any], limit: int) -> list[SearchResult]:
-    """No name words, only filters ("pdfs from last week", SPEC-P4.4): the newest matching rows. The scan reads only the
-    covering name index (it holds ext and mtime), then fetches the winners; the budget bounds a huge index."""
-    ids = [row[0] for row in _Budget(conn, LISTING_BUDGET_S).rows(
-        f"SELECT f.id FROM files f INDEXED BY ix_files_name WHERE 1{where} ORDER BY f.mtime_ns DESC LIMIT ?",
-        [*params, limit])]
+def _listing(conn: sqlite3.Connection, options: QueryOptions) -> list[SearchResult]:
+    """No name words, only filters ("pdfs from last week", SPEC-P4.4): the newest matching rows. Each file type is read
+    newest-first from the (ext, mtime) index, so the work is `limit` rows per type however big the index is; without a
+    type the (mtime) index is walked the same way. The budget still bounds a slow disk."""
+    limit = options.limit
+    dates, date_params = _filters(None, None, options.root_id)
+    if options.modified_after is not None:
+        dates += " AND f.mtime_ns >= ?"
+        date_params.append(int(options.modified_after * 1e9))
+    if options.modified_before is not None:
+        dates += " AND f.mtime_ns < ?"
+        date_params.append(int(options.modified_before * 1e9))
+    timer = _Budget(conn, LISTING_BUDGET_S)
+    if options.ext is None:
+        found = timer.rows(f"SELECT f.id, f.mtime_ns FROM files f INDEXED BY ix_files_mtime WHERE 1{dates} "
+                           "ORDER BY f.mtime_ns DESC LIMIT ?", [*date_params, limit])
+    else:
+        found = []
+        for ext in sorted({e.lower().lstrip(".") for e in options.ext}):
+            found += timer.rows(f"SELECT f.id, f.mtime_ns FROM files f INDEXED BY ix_files_ext_mtime WHERE f.ext = ?"
+                                f"{dates} ORDER BY f.mtime_ns DESC LIMIT ?", [ext, *date_params, limit])
+    ids = [row[0] for row in sorted(found, key=lambda r: -r[1])[:limit]]
     if not ids:
         return []
     rows = conn.execute(f"SELECT {_COLUMNS} FROM files f WHERE f.id IN ({','.join('?' * len(ids))})", ids).fetchall()

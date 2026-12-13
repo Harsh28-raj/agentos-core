@@ -91,6 +91,11 @@ class WindowsPlatform(Platform):
         return [Path(root) / brand.APP_IDENTIFIER for root in roots if root]
 
     def open_path(self, path: str) -> None:
+        if os.path.isdir(path):
+            # os.startfile hands a folder to the running Explorer, whose window then opens behind the app (Windows
+            # gives a background process no right to take the foreground). A new explorer.exe comes to the front.
+            subprocess.Popen(["explorer.exe", os.path.normpath(path)], close_fds=True)  # noqa: S603
+            return
         os.startfile(path)  # type: ignore[attr-defined]  # Windows only; the "open" verb of the file's default app
 
     def open_url(self, url: str) -> None:
