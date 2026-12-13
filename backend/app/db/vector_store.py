@@ -78,6 +78,23 @@ class LocalVectorStore:
         return [_Doc(rows[i].content, rows[i].meta or {}) for i in best]
 
 
+def _embeddings():
+    """The FastEmbed model, kept in `EMBEDDING_CACHE_DIR` when set (the desktop data folder) so it is downloaded once."""
+    from langchain_community.embeddings import FastEmbedEmbeddings
+
+    from app.core import config
+
+    return FastEmbedEmbeddings(model_name=EMBEDDING_MODEL, cache_dir=config.EMBEDDING_CACHE_DIR)
+
+
+def warm_up() -> None:
+    """Loads the store (and its embedding model) ahead of a write; a failure is left for the write to report."""
+    try:
+        _get_store()
+    except Exception:
+        logger.debug("Long-term memory warm-up failed", exc_info=True)
+
+
 def _get_store():
     """Builds the store on first use: loading the embedding model at import slowed every startup."""
     global _vector_store, _last_failure
@@ -91,18 +108,16 @@ def _get_store():
         if _last_failure and time.monotonic() - _last_failure[0] < RETRY_AFTER_SECONDS:
             raise MemoryUnavailable(f"Long-term memory is unavailable: {_last_failure[1]}")
         try:
-            from langchain_community.embeddings import FastEmbedEmbeddings
-
             if not PSYCOPG_URL:  # SQLite
                 from app.db.postgres import SyncSessionLocal
 
-                store = LocalVectorStore(FastEmbedEmbeddings(model_name=EMBEDDING_MODEL), SyncSessionLocal)
+                store = LocalVectorStore(_embeddings(), SyncSessionLocal)
                 _vector_store, _last_failure = store, None
                 return store
             from langchain_postgres import PGVector
 
             store = PGVector(
-                embeddings=FastEmbedEmbeddings(model_name=EMBEDDING_MODEL),
+                embeddings=_embeddings(),
                 collection_name="agent_memory",
                 connection=PSYCOPG_URL.replace("postgresql://", "postgresql+psycopg://", 1),
                 use_jsonb=True,

@@ -1,4 +1,5 @@
 import base64
+import io
 import mimetypes
 from pathlib import Path
 
@@ -14,10 +15,35 @@ def user_upload_dir(user_id: str) -> Path:
     return (app_config.UPLOAD_DIR / str(user_id)).resolve()
 
 
+MAX_IMAGE_SIDE = 1568           # px; vision models scale larger images down anyway, so the extra bytes only cost time
+SHRINK_ABOVE_BYTES = 1_000_000   # smaller images within the side limit are sent as they are
+JPEG_QUALITY = 85
+
+
+def shrink_image(data: bytes, mime_type: str) -> tuple[bytes, str]:
+    """The image scaled to at most `MAX_IMAGE_SIDE` and re-compressed (JPEG, or PNG when it has transparency),
+    upright per its EXIF orientation. Small images come back unchanged. Raises on an unreadable image."""
+    from PIL import Image, ImageOps
+
+    with Image.open(io.BytesIO(data)) as opened:
+        opened.load()
+        if max(opened.size) <= MAX_IMAGE_SIDE and len(data) <= SHRINK_ABOVE_BYTES:
+            return data, mime_type
+        image = ImageOps.exif_transpose(opened)
+    image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+        image.save(out, format="PNG", optimize=True)
+        return out.getvalue(), "image/png"
+    image.convert("RGB").save(out, format="JPEG", quality=JPEG_QUALITY, optimize=True)
+    return out.getvalue(), "image/jpeg"
+
+
 def describe_image_bytes(data: bytes, mime_type: str, prompt: str) -> str:
-    """Sends an image to the configured vision-capable Groq model."""
+    """Sends an image, shrunk first, to the configured vision-capable Groq model."""
     from app.ai.llm import get_vision_llm
 
+    data, mime_type = shrink_image(data, mime_type)
     encoded = base64.b64encode(data).decode("utf-8")
     msg = get_vision_llm().invoke([{
         "role": "user",

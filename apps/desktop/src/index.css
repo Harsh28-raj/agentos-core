@@ -2,6 +2,11 @@
 @import "shared/tokens.css";
 @import "./theme/desktop.css";
 
+/* Classes that only appear in the shared packages: Tailwind skips node_modules, where the workspace links them,
+   so without these the chat-ui thread rows lose `absolute` / `group-hover:` and the icons spill out (2026-12-13) */
+@source "../../../packages/chat-ui/src";
+@source "../../../packages/shared/src";
+
 /* dark: utilities follow the .dark class (the desktop app is dark-only, D-42) */
 @custom-variant dark (&:where(.dark, .dark *));
 

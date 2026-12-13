@@ -46,6 +46,7 @@ Template: `backend/.env.example`.
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | | Desktop mode: the local Ollama used to embed the chosen folders' text for meaning search (SPEC-P4.3). Not running = search is keyword-only (BM25), nothing fails |
 | `EMBEDDING_MODEL` | `nomic-embed-text` | | Ollama embedding model for content search. Vectors are cached per model, so changing it re-embeds the index once |
 | `UPLOAD_DIR` | `backend/uploads`; desktop mode: `<data dir>/uploads` | | Where uploaded images are stored (per-user folders). Use a persistent disk in production |
+| `EMBEDDING_CACHE_DIR` | empty (FastEmbed's folder in the system temp dir); desktop mode: `<data dir>/models` | | Where the memory embedding model (`bge-small-en-v1.5`, ~65 MB) is downloaded once. Windows cleans the temp dir, which made every first upload download it again |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |
 | `PORT` | `10000` | | The backend's port. `agentos serve --port N` sets it; extensions reach the core host API at `http://127.0.0.1:<PORT>` (SPEC-P5.4b) |

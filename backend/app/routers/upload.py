@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 import uuid
@@ -10,7 +11,7 @@ from app.ai.tools.vision import IMAGE_EXTENSIONS, describe_image_bytes, user_upl
 from app.core import config
 from app.core.deps import CurrentUser
 from app.core.ratelimit import limit_upload
-from app.db.vector_store import add_to_memory
+from app.db.vector_store import add_to_memory, warm_up
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["Upload"])
@@ -55,6 +56,8 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
 
     data = await _read_limited(file)
     stored_name = None
+    # The memory store (and its embedding model, seconds on first use) loads while the file is read
+    warm = asyncio.ensure_future(run_in_threadpool(warm_up))
     try:
         if ext == ".pdf":
             text = await run_in_threadpool(_extract_pdf, data)
@@ -78,6 +81,7 @@ async def upload_file(file: UploadFile = File(...), user: CurrentUser = Depends(
     metadata = {"source": name}
     if stored_name:
         metadata["stored_file"] = stored_name
+    await warm  # never raises: a store failure is reported by add_to_memory below
     try:
         chunks = await run_in_threadpool(add_to_memory, text, user.id, metadata)
     except Exception as e:

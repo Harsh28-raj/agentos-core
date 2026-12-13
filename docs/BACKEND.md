@@ -60,7 +60,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `migrate.py` | `migrate(connection)`: adopts a pre-Alembic database at baseline `0001`, then `alembic upgrade head` (called by `init_db()`) |
 | `migrations/` | Alembic: `env.py` (own tables only, `render_as_batch=True`), `baseline.py` (schema of `0001`), `versions/`. CLI config: `backend/alembic.ini` |
 | `sqlite_tuning.py` | Settings for every SQLite connection (SPEC-P0.3): `install(engine)` on the `connect` event (WAL, `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `temp_store=MEMORY`), `tune_aiosqlite(conn)` for the checkpointer, `optimize_async` / `optimize_aiosqlite` (`PRAGMA optimize` on shutdown). Standard library + SQLAlchemy only, so collectors and search can reuse it |
-| `vector_store.py` | Lazy long-term memory store (FastEmbed `bge-small-en-v1.5`): PGVector on Postgres, `LocalVectorStore` (`memory_chunks` + numpy cosine, per user) on SQLite. `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure |
+| `vector_store.py` | Lazy long-term memory store (FastEmbed `bge-small-en-v1.5`): PGVector on Postgres, `LocalVectorStore` (`memory_chunks` + numpy cosine, per user) on SQLite. `add_to_memory(text, user_id)` / `search_memory(query, user_id)`; always filtered by user; raise on failure; the model lives in `EMBEDDING_CACHE_DIR`; `warm_up()` loads the store ahead of a write and never raises |
 
 ### `app/ai/`
 | File | Responsibility |
@@ -77,7 +77,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `tools/google_auth.py` | Loads/refreshes a user's Google credentials through `core/google_tokens.token_store()`; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
 | `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; approval of the exact code. Server: no secrets in env, rlimits incl. process count, capped output files, process-group kill. Desktop: only through `Platform.run_sandboxed`, `NO_SANDBOX` text when unsupported (SPEC-P3.4) |
 | `tools/sandbox_runtime.py` | `sandbox_command(script, runtime_root)` → argv + folders the sandbox must read: frozen `agentosd code-run`, checkout a stdlib-only Python copy under `<data dir>/sandbox-runtime/pythonX.Y` (made once, `.complete` marker) |
-| `tools/vision.py` | `analyze_image(file_name)` — only files in `UPLOAD_DIR/<user_id>/`; `describe_image_bytes()` |
+| `tools/vision.py` | `analyze_image(file_name)` — only files in `UPLOAD_DIR/<user_id>/`; `describe_image_bytes()` sends `shrink_image()`'s copy (longest side ≤ 1568 px, JPEG q85 or PNG with transparency, EXIF-upright; small images unchanged); the vision model gives up after 2 retries / 30 s (`llm.get_vision_llm`) |
 | `tools/calculator.py` | AST-based safe arithmetic with exponent/magnitude caps |
 | `tools/weather.py` | wttr.in current weather |
 
@@ -198,7 +198,7 @@ path, deny-list, clock and drive listing. Not wired into the app yet (P4.1b sche
 |---|---|
 | `auth.py` | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
 | `chat.py` | `POST /chat`, `POST /chat/stream`, `POST /chat/approve`, `GET/DELETE /chat/history/{thread_id}`. Helpers: `session_key`, `graph_config`, `thread_guard` (one run per thread → 409), `run_detached`, `pending_interrupts`, `resume_command`, `pause_payload`, `TokenGate`, `tool_failed`, `iter_events`, `run_turn`, `resolve_input` |
-| `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent) |
+| `upload.py` | `POST /upload` (PDF/image → memory; images saved for the vision agent; the memory store warms up while the file is read) |
 | `logs.py` | `GET /logs/{thread_id}` (+ legacy `/api/logs/{thread_id}`) |
 | `system.py` | `GET /system/status` (real tool availability for the dashboard) |
 | `settings.py` | Desktop settings (SPEC-P1.6, 404 in server mode): `GET/PATCH /api/v1/settings`, `POST /settings/first-run`, `PUT/DELETE /settings/keys/{provider}`; platform injected via `get_platform` |

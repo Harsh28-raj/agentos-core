@@ -255,3 +255,7 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   one, or every dev build panics at start.
 - **Local Python is 3.14; CI runs 3.11+ on three OSes.** Don't use 3.12+-only syntax in backend code without
   checking `requires-python`.
+- **Tailwind v4 skips `node_modules`, where pnpm links the workspace packages.** An app's CSS must `@source` every
+  shared package it renders (`packages/chat-ui/src`, `packages/shared/src`), or classes used only there are never
+  generated: the desktop thread list lost `absolute` / `group-hover:` and its rename / delete icons spilled over the
+  rows until `apps/desktop/src/index.css` got the same `@source` lines as `frontend/` (2026-12-13).

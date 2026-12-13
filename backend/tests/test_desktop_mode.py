@@ -53,6 +53,7 @@ def test_apply_prepares_storage_and_secrets(tmp_path, memory_keyring):
     desktop.apply(env, platform)
     assert env["DATABASE_URL"] == f"sqlite:///{(tmp_path / '.agentos' / 'data' / 'agentos.db').as_posix()}"
     assert Path(env["UPLOAD_DIR"]) == tmp_path / ".agentos" / "data" / "uploads"
+    assert Path(env["EMBEDDING_CACHE_DIR"]) == tmp_path / ".agentos" / "data" / "models"  # not the cleaned temp dir
     assert env["GROQ_MODEL"] == "from-toml" and env["CORS_ORIGINS"] == "http://env-wins"  # environment wins
     assert env["GROQ_API_KEY"] == "gsk_from_keychain"
     assert env["JWT_SECRET_KEY"] and env["ENCRYPTION_KEY"]  # generated on first start ...

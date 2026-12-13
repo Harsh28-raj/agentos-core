@@ -71,8 +71,12 @@ def get_worker_llm():
     return FallbackLLMWrapper(primary, fallbacks=fallbacks)
 
 
+VISION_MAX_RETRIES = 2      # someone is waiting on "Reading <file>…": fail in seconds, not minutes of 429 back-off
+VISION_TIMEOUT_S = 30.0
+
+
 def get_vision_llm() -> ChatGroq:
-    return get_llm(model=config.GROQ_VISION_MODEL)
+    return get_llm(model=config.GROQ_VISION_MODEL, max_retries=VISION_MAX_RETRIES, timeout=VISION_TIMEOUT_S)
 
 
 def _tz() -> ZoneInfo:
