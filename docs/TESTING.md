@@ -11,9 +11,17 @@ pytest            # ~230 tests (a few POSIX-only ones skipped on Windows), ~3 mi
 ruff check .      # lint (config: [tool.ruff] in backend/pyproject.toml); `ruff check . --fix` applies safe fixes
 ```
 
-CI (`.github/workflows/ci.yml`) runs `ruff check` once and `pytest` on **Ubuntu, Windows and macOS**
+CI (`.github/workflows/ci.yml`) runs `ruff check` once and `pytest` on **Ubuntu and Windows** on every push, and on
+**macOS too only on a manual run** (GitHub → Actions → CI → Run workflow; run it before a release)
 (`fail-fast: false`, so one OS failing still shows the others). Mark tests that only make sense on one OS with
 `pytest.mark.skipif(sys.platform ...)`.
+
+To save Actions minutes (the repo is private: Windows minutes count 2x, macOS 10x; a full push cost ~74 billed
+minutes of the free 3,000 a month) a `changes` job (`dorny/paths-filter`) runs each job only when its area changed:
+backend (`backend/**`, `docker-compose.yml`) → ruff, pytest, sidecar, Docker; web (`frontend/**`, `packages/**`,
+lockfile) → frontend, Docker; desktop (`apps/desktop/**`, `packages/**`, lockfile) → desktop checks; Rust shell
+(`apps/desktop/src-tauri/**`) → clippy + cargo test. Editing `ci.yml` runs everything; pushes that change only
+`docs/` or Markdown run nothing. A manual run runs every job.
 
 `tests/conftest.py` sets the environment **before** importing the app: SQLite (`aiosqlite`) database, in-memory
 checkpointer, dummy Groq key, code interpreter off, temp upload dir. Fixtures:

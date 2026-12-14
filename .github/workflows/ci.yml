@@ -1,17 +1,67 @@
 name: CI
 
+# Saving Actions minutes (private repo: Windows counts 2x, macOS 10x): pushes that change only docs run nothing,
+# every job runs only when its area changed, and macOS runs only on a manual run (Actions -> CI -> Run workflow),
+# which runs every job. See docs/TESTING.md "CI".
 on:
   push:
     branches: [main, "build/**", "step/**"]
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  pull-requests: read  # paths-filter lists a pull request's files through the API
+
 jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      web: ${{ steps.filter.outputs.web }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      shell: ${{ steps.filter.outputs.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ci: &ci
+              - ".github/workflows/ci.yml"
+            backend:
+              - *ci
+              - "backend/**"
+              - "docker-compose.yml"
+            web:
+              - *ci
+              - "frontend/**"
+              - "packages/**"
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+            desktop:
+              - *ci
+              - "apps/desktop/**"
+              - "packages/**"
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+            shell:
+              - *ci
+              - "apps/desktop/src-tauri/**"
+
   lint:
     name: Backend lint (ruff)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,11 +76,16 @@ jobs:
 
   backend:
     name: Backend tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false  # a failure on one OS should still show the results of the others
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS minutes cost 10x: only on a manual run
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch'
+              && '["ubuntu-latest", "windows-latest", "macos-latest"]'
+              || '["ubuntu-latest", "windows-latest"]') }}
     defaults:
       run:
         working-directory: backend
@@ -50,6 +105,8 @@ jobs:
 
   frontend:
     name: Frontend lint, typecheck, build
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,6 +121,8 @@ jobs:
 
   desktop:
     name: Desktop lint, typecheck (TS 7), tests, build
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,6 +144,8 @@ jobs:
 
   desktop-shell:
     name: Desktop shell (Rust clippy + tests, Windows)
+    needs: changes
+    if: needs.changes.outputs.shell == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -110,6 +171,8 @@ jobs:
 
   sidecar:
     name: Desktop sidecar (PyInstaller agentosd, Windows)
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     defaults:
       run:
@@ -134,6 +197,8 @@ jobs:
 
   docker:
     name: Docker images build
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
