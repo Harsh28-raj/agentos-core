@@ -9,9 +9,9 @@ from langchain_core.tools import tool
 from langgraph.types import interrupt
 
 from app.ai.guardrails import untrusted
-from app.ai.redaction import redact_codes
+from app.ai.redaction import redact_message
 from app.ai.tools.google_auth import gmail_service, user_id_from
-from app.core.gmail_metadata import get_metadata
+from app.core.gmail_metadata import get_metadata, snippet_text
 from app.core.hitl import resolve_approval
 
 DRAFT_DEDUP_SECONDS = 120
@@ -82,8 +82,7 @@ def search_emails(query: str, max_results: int = 5, config: RunnableConfig = Non
         for data in get_metadata(service, [m["id"] for m in messages], ["Subject", "From"]):
             headers = data.get("payload", {}).get("headers", [])
             # One-time codes never reach the model (D-7): redact the sender-written fields
-            subject = redact_codes(_header(headers, "Subject", "No Subject"))
-            snippet = redact_codes(data.get("snippet", ""), context=subject)
+            subject, snippet = redact_message(_header(headers, "Subject", "No Subject"), snippet_text(data))
             output.append(
                 f"ID: {data['id']}\nFrom: {_header(headers, 'From', 'Unknown Sender')}\n"
                 f"Subject: {subject}\nSnippet: {snippet}\n---"
@@ -107,8 +106,8 @@ def read_email_content(message_id: str, config: RunnableConfig = None) -> str:
         payload = msg.get("payload", {})
         headers = payload.get("headers", [])
         # One-time codes never reach the model (D-7). Redact before truncating so a code is never cut in half.
-        subject = redact_codes(_header(headers, "Subject", "No Subject"))
-        body = redact_codes(extract_body(payload) or msg.get("snippet", ""), context=subject)
+        subject, body = redact_message(_header(headers, "Subject", "No Subject"),
+                                       extract_body(payload) or snippet_text(msg))
         # Headers and body are written by the sender: hand them to the model as data
         return untrusted("email", (
             f"From: {_header(headers, 'From', 'Unknown Sender')}\nDate: {_header(headers, 'Date', 'Unknown Date')}\n"

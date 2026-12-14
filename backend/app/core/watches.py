@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from email.utils import parseaddr
 from typing import Any, Literal
 
-from app.ai.redaction import redact_codes
+from app.ai.redaction import redact_message
 
 logger = logging.getLogger(__name__)
 
@@ -115,8 +115,8 @@ class ReplyClassifier:
 
     def classify(self, message: InboundMessage) -> Category:
         """One model call on sender + redacted subject / snippet; any failure → "other"."""
-        user = json.dumps({"sender": message.sender, "subject": redact_codes(message.subject),
-                           "snippet": redact_codes(message.snippet, context=message.subject)}, ensure_ascii=False)
+        subject, snippet = redact_message(message.subject, message.snippet)
+        user = json.dumps({"sender": message.sender, "subject": subject, "snippet": snippet}, ensure_ascii=False)
         try:
             reply = self._ask(CLASSIFY_PROMPT, user)
         except Exception:  # any model/provider failure: the reply is still reported, just uncategorised
@@ -146,7 +146,7 @@ def _suggestion(message: SentMessage) -> dict[str, Any] | None:
         return None
     name, address = parseaddr(message.to)
     who = name or address.rpartition("@")[2] or address
-    subject = redact_codes(message.subject)
+    subject, _ = redact_message(message.subject, message.snippet)
     # Thread only: a recipient's domain can be a shared mail provider (gmail.com) that would match everyone.
     return {"thread_id": message.thread_id, "kind": kind, "label": f"{who}: {subject}"[:120], "contact": address.lower(),
             "subject": subject, "sent_at": message.sent.isoformat()}

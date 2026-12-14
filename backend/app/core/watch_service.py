@@ -10,7 +10,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from app.ai.redaction import redact_codes
+from app.ai.redaction import redact_message
 from app.core.notification_store import NotificationStore
 from app.core.watch_gmail import HistoryExpired
 from app.core.watch_store import WatchStore, since_of
@@ -90,7 +90,7 @@ class WatchService:
             return False
         message, matched_by = hit
         category = self._classifier.classify(message)
-        subject = redact_codes(message.subject)
+        subject, _ = redact_message(message.subject, message.snippet)
         event = {"type": "reply", "message_id": message.id, "thread_id": message.thread_id, "sender": message.sender,
                  "subject": subject, "received": message.received.isoformat(), "category": category,
                  "matched_by": matched_by}

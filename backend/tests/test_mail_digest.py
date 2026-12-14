@@ -67,6 +67,25 @@ def test_digest_counts_orders_redacts_and_hides_spam():
     assert d["messages"][2]["class"] == "important"
 
 
+# A real Meta recovery mail: no keyword in the subject, "code" only in the (HTML-escaped) snippet
+META_SUBJECT = "Use 706626 to get back into your account"
+META_SNIPPET = "Here&#39;s important information about your Meta Account. Here&#39;s your code to get back in"
+
+
+def test_a_code_in_the_subject_is_hidden_when_only_the_snippet_names_it():
+    fetch = FakeFetch([gmail("meta", subject=META_SUBJECT, snippet=META_SNIPPET, labels=("IMPORTANT",))])
+    d = MailDigest(fetch, clock=lambda: NOW).digest("u1", hours=24)
+    item = d["messages"][0]
+    assert "706626" not in str(d)
+    assert item["subject"] == f"Use {REDACTED} to get back into your account"
+    assert item["snippet"].startswith("Here's important information")  # HTML entities decoded for display
+
+
+def test_the_code_card_finds_a_code_in_the_subject_named_by_the_snippet():
+    fetch = FakeFetch([gmail("meta", subject=META_SUBJECT, snippet=META_SNIPPET, minutes_ago=2)])
+    assert [c["code"] for c in MailDigest(fetch, clock=lambda: NOW).codes("u1")] == ["706626"]
+
+
 def test_digest_drops_messages_outside_the_window():
     fetch = FakeFetch([gmail("a", minutes_ago=60), gmail("b", minutes_ago=60 * 30)])
     d = MailDigest(fetch, clock=lambda: NOW).digest("u1", hours=24)

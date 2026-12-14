@@ -133,3 +133,12 @@ def test_find_codes_ignores_non_codes(text):
 def test_find_codes_uses_the_subject_as_context():
     from app.ai.redaction import find_codes
     assert find_codes("Hi,\n\n482913", context="Your login code") == ["482913"]
+
+
+def test_redact_message_uses_each_side_as_the_others_context():
+    from app.ai.redaction import redact_message
+    subject, snippet = redact_message("Use 706626 to get back into your account", "Here's your code to get back in")
+    assert "706626" not in subject and REDACTED in subject
+    subject, body = redact_message("Your login code", "Hi,\n\n482913")
+    assert "482913" not in body
+    assert redact_message("Order 123456 shipped", "Arrives Tuesday") == ("Order 123456 shipped", "Arrives Tuesday")

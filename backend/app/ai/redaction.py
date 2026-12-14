@@ -48,6 +48,13 @@ def find_codes(text: str, context: str = "") -> list[str]:
     return [m.group(0) for m in _CODE.finditer(text) if near(*m.span())]
 
 
+def redact_message(subject: str, text: str) -> tuple[str, str]:
+    """One email's subject and text (snippet or body), each redacted with the other as context: a keyword on either
+    side hides a code on the other. "Use 706626 to get back into your account" has no keyword, but its snippet
+    "Here's your code" does; redacting the subject alone leaked the code."""
+    return redact_codes(subject, context=text), redact_codes(text, context=subject)
+
+
 def redact_codes(text: str, context: str = "") -> str:
     """Returns `text` with every OTP-like code near a keyword replaced by [REDACTED_CODE].
 

@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from email.message import EmailMessage
 from typing import Any
 
-from app.core.gmail_metadata import get_metadata
+from app.core.gmail_metadata import get_metadata, snippet_text
 from app.core.watches import InboundMessage, SentMessage
 
 HISTORY_PAGES = 5          # ≤ 500 history records per poll; a bigger gap jumps to now
@@ -81,7 +81,7 @@ class GmailWatchApi:
                                                  maxResults=SENT_LIMIT).execute()
         ids = [item["id"] for item in listed.get("messages") or ()]
         return [SentMessage(str(m.get("threadId", "")), _header(m, "To"), _header(m, "Subject"),
-                            str(m.get("snippet") or ""), _received(m))
+                            snippet_text(m), _received(m))
                 for m in get_metadata(service, ids, ["To", "Subject"])]
 
     def answered_threads(self, user_id: str, days: int) -> set[str]:
@@ -103,4 +103,4 @@ class GmailWatchApi:
 
 def _inbound(m: dict[str, Any]) -> InboundMessage:
     return InboundMessage(str(m.get("id", "")), str(m.get("threadId", "")), _header(m, "From"),
-                          _header(m, "Subject"), str(m.get("snippet") or ""), _received(m))
+                          _header(m, "Subject"), snippet_text(m), _received(m))

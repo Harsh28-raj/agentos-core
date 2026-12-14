@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from app.ai.redaction import find_codes, has_code_keyword, redact_codes
-from app.core.gmail_metadata import get_metadata
+from app.ai.redaction import find_codes, has_code_keyword, redact_message
+from app.core.gmail_metadata import get_metadata, snippet_text
 from app.core.ttl_cache import TtlCache
 
 MailClass = Literal["important", "fyi", "promo", "spam"]
@@ -52,7 +52,7 @@ def _header(message: dict[str, Any], name: str) -> str:
 def parse_message(message: dict[str, Any]) -> MailMessage:
     millis = int(message.get("internalDate") or 0)
     return MailMessage(str(message.get("id", "")), _header(message, "From"), _header(message, "Subject") or NO_SUBJECT,
-                       str(message.get("snippet") or ""), datetime.fromtimestamp(millis / 1000, UTC),
+                       snippet_text(message), datetime.fromtimestamp(millis / 1000, UTC),
                        tuple(message.get("labelIds") or ()))
 
 
@@ -113,7 +113,8 @@ class MailDigest:
             expires = message.received + CODE_SHOWN_FOR
             if expires <= now or not (has_code_keyword(message.subject) or has_code_keyword(message.snippet)):
                 continue
-            code = next(iter(find_codes(message.snippet, context=message.subject) or find_codes(message.subject)), None)
+            code = next(iter(find_codes(message.snippet, context=message.subject)
+                             or find_codes(message.subject, context=message.snippet)), None)
             if code:
                 found.append({"message_id": message.id, "sender": message.sender, "code": code,
                               "received": message.received.isoformat(), "expires_at": expires.isoformat()})
@@ -124,8 +125,8 @@ class MailDigest:
 
 def _safe_view(message: MailMessage, kind: MailClass, source: Source) -> dict[str, Any]:
     """What may leave the core: codes redacted in subject and snippet (the subject is the snippet's context)."""
-    return {"id": message.id, "sender": message.sender, "subject": redact_codes(message.subject),
-            "snippet": redact_codes(message.snippet, context=message.subject),
+    subject, snippet = redact_message(message.subject, message.snippet)
+    return {"id": message.id, "sender": message.sender, "subject": subject, "snippet": snippet,
             "received": message.received.isoformat(), "class": kind, "source": source}
 
 

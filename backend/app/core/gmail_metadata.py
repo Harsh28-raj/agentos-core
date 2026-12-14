@@ -5,8 +5,15 @@ to `BATCH_SIZE` requests in one HTTP call. Shared by the Mail digest, the Gmail 
 """
 from __future__ import annotations
 
+import html
 from collections.abc import Sequence
 from typing import Any
+
+
+def snippet_text(message: dict[str, Any]) -> str:
+    """Gmail's `snippet` is HTML-escaped ("Here&#39;s"): plain text for display and for the model."""
+    return html.unescape(str(message.get("snippet") or ""))
+
 
 # Gmail allows 100 calls per batch but advises at most 50: larger batches get rate-limited
 BATCH_SIZE = 50
