@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from app.ai.redaction import find_codes, has_code_keyword, redact_codes
+from app.core.gmail_metadata import get_metadata
 from app.core.ttl_cache import TtlCache
 
 MailClass = Literal["important", "fyi", "promo", "spam"]
@@ -135,5 +136,4 @@ def gmail_fetch(user_id: str, query: str, limit: int) -> list[dict[str, Any]]:
     service = gmail_service(user_id)
     listed = service.users().messages().list(userId="me", q=query, maxResults=limit).execute()
     ids: Sequence[str] = [m["id"] for m in listed.get("messages") or ()]
-    return [service.users().messages().get(userId="me", id=msg_id, format="metadata",
-                                           metadataHeaders=["From", "Subject"]).execute() for msg_id in ids]
+    return get_metadata(service, ids, ["From", "Subject"])

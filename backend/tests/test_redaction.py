@@ -71,6 +71,15 @@ def _gmail(monkeypatch, subject: str, body: str, snippet: str):
         return call
 
     messages.get.side_effect = get
+
+    def batch(callback):  # Gmail batch: runs each added request and hands its result to the callback
+        added = []
+        fake = MagicMock()
+        fake.add.side_effect = lambda request, request_id: added.append((request, request_id))
+        fake.execute.side_effect = lambda: [callback(rid, req.execute(), None) for req, rid in added]
+        return fake
+
+    svc.new_batch_http_request.side_effect = batch
     monkeypatch.setattr("app.ai.tools.gmail.gmail_service", lambda uid: svc)
 
 

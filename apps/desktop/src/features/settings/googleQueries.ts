@@ -1,10 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { GoogleStatus } from 'api-client'
+import { useEffect, useRef } from 'react'
 
 import { requireClient } from '../../lib/api/requireClient'
 import { useApi } from '../../lib/api/useApi'
 
 export const googleKeys = { status: ['integrations', 'google', 'status'] as const }
+
+/** Pages whose data comes from Google: their cached answers ("not connected", or the old account's mail) are stale once
+ *  the connection changes. Prefixes of mailKeys, calendarKeys, watchKeys and briefKeys. */
+const GOOGLE_DATA = [['mail'], ['calendar'], ['watches'], ['brief']] as const
+
+export function refreshGoogleData(queryClient: QueryClient) {
+  for (const queryKey of GOOGLE_DATA) void queryClient.invalidateQueries({ queryKey })
+}
+
+/** Refreshes the Google-backed pages when `connected` changes (connected in the browser, or disconnected). */
+export function useRefreshOnGoogleChange(connected: boolean | undefined) {
+  const queryClient = useQueryClient()
+  const previous = useRef(connected)
+  useEffect(() => {
+    if (previous.current !== undefined && connected !== undefined && previous.current !== connected) {
+      refreshGoogleData(queryClient)
+    }
+    previous.current = connected
+  }, [connected, queryClient])
+}
 
 /** How often and how long to poll while the user finishes sign-in in the browser (SPEC-P5.1b). */
 export const POLL_MS = 2_000

@@ -49,8 +49,11 @@ export function fakeClient(view: SettingsView = settingsView(), google: GoogleSt
 }
 
 /** Renders with a fresh query cache and the given client as if the backend were ready. */
-export function renderWithApi(ui: ReactElement, client: ApiClient) {
-  const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+export function renderWithApi(
+  ui: ReactElement,
+  client: ApiClient,
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={queries}>
       <ApiContext value={{ status: { state: 'ready' }, client }}>{ui}</ApiContext>

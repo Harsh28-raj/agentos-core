@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from email.message import EmailMessage
 from typing import Any
 
+from app.core.gmail_metadata import get_metadata
 from app.core.watches import InboundMessage, SentMessage
 
 HISTORY_PAGES = 5          # ≤ 500 history records per poll; a bigger gap jumps to now
@@ -72,25 +73,16 @@ class GmailWatchApi:
         if token:  # more than the cap: skip ahead rather than fall behind for good
             latest = self.current_history_id(user_id)
         unique = list(dict.fromkeys(ids))[:MESSAGES_PER_POLL]
-        return [self._inbound(service, msg_id) for msg_id in unique], latest
-
-    def _inbound(self, service: Any, msg_id: str) -> InboundMessage:
-        m = service.users().messages().get(userId="me", id=msg_id, format="metadata",
-                                           metadataHeaders=["From", "Subject"]).execute()
-        return InboundMessage(str(m.get("id", msg_id)), str(m.get("threadId", "")), _header(m, "From"),
-                              _header(m, "Subject"), str(m.get("snippet") or ""), _received(m))
+        return [_inbound(m) for m in get_metadata(service, unique, ["From", "Subject"])], latest
 
     def sent_messages(self, user_id: str, days: int) -> list[SentMessage]:
         service = self._service_for(user_id)
         listed = service.users().messages().list(userId="me", q=f"in:sent newer_than:{days}d",
                                                  maxResults=SENT_LIMIT).execute()
-        found = []
-        for item in listed.get("messages") or ():
-            m = service.users().messages().get(userId="me", id=item["id"], format="metadata",
-                                               metadataHeaders=["To", "Subject"]).execute()
-            found.append(SentMessage(str(m.get("threadId", "")), _header(m, "To"), _header(m, "Subject"),
-                                     str(m.get("snippet") or ""), _received(m)))
-        return found
+        ids = [item["id"] for item in listed.get("messages") or ()]
+        return [SentMessage(str(m.get("threadId", "")), _header(m, "To"), _header(m, "Subject"),
+                            str(m.get("snippet") or ""), _received(m))
+                for m in get_metadata(service, ids, ["To", "Subject"])]
 
     def answered_threads(self, user_id: str, days: int) -> set[str]:
         """Threads with an inbox message in the last `days` (someone answered)."""
@@ -107,3 +99,8 @@ class GmailWatchApi:
             draft["threadId"] = thread_id
         created = self._service_for(user_id).users().drafts().create(userId="me", body={"message": draft}).execute()
         return str(created.get("id", ""))
+
+
+def _inbound(m: dict[str, Any]) -> InboundMessage:
+    return InboundMessage(str(m.get("id", "")), str(m.get("threadId", "")), _header(m, "From"),
+                          _header(m, "Subject"), str(m.get("snippet") or ""), _received(m))

@@ -11,6 +11,7 @@ from langgraph.types import interrupt
 from app.ai.guardrails import untrusted
 from app.ai.redaction import redact_codes
 from app.ai.tools.google_auth import gmail_service, user_id_from
+from app.core.gmail_metadata import get_metadata
 from app.core.hitl import resolve_approval
 
 DRAFT_DEDUP_SECONDS = 120
@@ -78,16 +79,13 @@ def search_emails(query: str, max_results: int = 5, config: RunnableConfig = Non
         if not messages:
             return "No messages found matching the query."
         output = []
-        for msg in messages:
-            data = service.users().messages().get(
-                userId="me", id=msg["id"], format="metadata", metadataHeaders=["Subject", "From"]
-            ).execute()
+        for data in get_metadata(service, [m["id"] for m in messages], ["Subject", "From"]):
             headers = data.get("payload", {}).get("headers", [])
             # One-time codes never reach the model (D-7): redact the sender-written fields
             subject = redact_codes(_header(headers, "Subject", "No Subject"))
             snippet = redact_codes(data.get("snippet", ""), context=subject)
             output.append(
-                f"ID: {msg['id']}\nFrom: {_header(headers, 'From', 'Unknown Sender')}\n"
+                f"ID: {data['id']}\nFrom: {_header(headers, 'From', 'Unknown Sender')}\n"
                 f"Subject: {subject}\nSnippet: {snippet}\n---"
             )
         # Senders control subjects and snippets: hand them to the model as data

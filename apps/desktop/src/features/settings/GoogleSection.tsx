@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
-import { POLL_MS, useGoogleConnect, useGoogleDisconnect, useGoogleStatus, WAIT_LIMIT_MS } from './googleQueries'
+import {
+  POLL_MS, useGoogleConnect, useGoogleDisconnect, useGoogleStatus, useRefreshOnGoogleChange, WAIT_LIMIT_MS,
+} from './googleQueries'
 import { useUpdateSettings } from './queries'
 
 interface Props {
@@ -23,6 +25,7 @@ export function GoogleSection({ pollMs = POLL_MS, waitLimitMs = WAIT_LIMIT_MS, o
   const polling = started && !timedOut
   const status = useGoogleStatus(polling, pollMs)
   const connected = status.data?.connected ?? false
+  useRefreshOnGoogleChange(status.data?.connected)
   const waiting = polling && !connected
 
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { vi } from 'vitest'
 
@@ -38,6 +39,19 @@ describe('GoogleSection', () => {
     const calls = integrations.googleStatus.mock.calls.length
     await new Promise((r) => setTimeout(r, 100))
     expect(integrations.googleStatus.mock.calls.length).toBe(calls) // polling stops once connected
+  })
+
+  it('refreshes Mail, Calendar, Watches and the Brief once Google connects', async () => {
+    const { client, integrations } = fakeClient(undefined, { configured: true, connected: false })
+    const queries = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queries.setQueryData(['mail', 'digest', 24], { connected: false })
+    queries.setQueryData(['search', 'status'], { available: true })
+    renderWithApi(<GoogleSection pollMs={20} />, client, queries)
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect' }))
+    integrations.googleStatus.mockResolvedValue({ configured: true, connected: true })
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    await waitFor(() => expect(queries.getQueryState(['mail', 'digest', 24])?.isInvalidated).toBe(true))
+    expect(queries.getQueryState(['search', 'status'])?.isInvalidated).toBe(false)
   })
 
   it('gives up waiting after the time limit', async () => {
