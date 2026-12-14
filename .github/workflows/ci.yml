@@ -36,6 +36,7 @@ jobs:
           filters: |
             ci: &ci
               - ".github/workflows/ci.yml"
+              - "scripts/check_all.py"
             backend:
               - *ci
               - "backend/**"

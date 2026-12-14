@@ -13,6 +13,7 @@ tests → `docs/TESTING.md`, known issues → `docs/BUG_AUDIT.md`.
 ## Commands
 - Backend tests (no keys needed): `cd backend && pip install -r requirements-dev.txt && pytest`
 - Backend lint: `cd backend && ruff check .` (CI runs it; tests run on Ubuntu and Windows per push, macOS on a manual run; jobs run only for changed areas, see `docs/TESTING.md`)
+- Before a push: `python scripts/check_all.py --changed` (CI's steps on this machine), then push with `[skip ci]` in the last commit message (no Actions minutes); run CI by hand before a release
 - Backend dev server: `cd backend && uvicorn app.main:app --reload --port 10000` (or, after `pip install -e .`, `agentos serve --reload`)
 - Schema change: edit `app/db/models.py`, then `cd backend && alembic revision --autogenerate -m "..."` and commit the new file in `app/db/migrations/versions/` (applied automatically on startup)
 - Frontend checks: `cd frontend && npm run check` · dev server: `npm run dev`

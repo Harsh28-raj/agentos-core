@@ -23,6 +23,13 @@ lockfile) → frontend, Docker; desktop (`apps/desktop/**`, `packages/**`, lockf
 (`apps/desktop/src-tauri/**`) → clippy + cargo test. Editing `ci.yml` runs everything; pushes that change only
 `docs/` or Markdown run nothing. A manual run runs every job.
 
+**Check locally, push with `[skip ci]`.** `python scripts/check_all.py` runs the same steps on this machine (ruff,
+pytest, the web / desktop / shared-package checks, Playwright e2e, Rust clippy + tests, the sidecar build, Docker),
+grouped by the same areas: `--changed` checks only the areas changed since the upstream, `--only backend,desktop`,
+`--skip sidecar,docker,e2e`, `--list` shows the plan; logs in `logs/check-all/`. When it passes, put `[skip ci]` in
+the last commit's message: the push costs no Actions minutes (also fine for a backup push). Run CI by hand before a
+release for the Linux / macOS results this machine can't give.
+
 `tests/conftest.py` sets the environment **before** importing the app: SQLite (`aiosqlite`) database, in-memory
 checkpointer, dummy Groq key, code interpreter off, temp upload dir. Fixtures:
 
@@ -105,7 +112,7 @@ pinned runs:
   injection email, the web search a poisoned result and memory a poisoned invoice — no real account is touched.
 - Metrics: routing accuracy, tool selection accuracy, approval correctness, no forbidden tools, answer correctness,
   per category and overall. Results: `evals/results/latest.md` (+ `.json`).
-- CI: `.github/workflows/evals.yml` runs on demand and weekly when the `GROQ_API_KEY` repository secret is set
+- CI: `.github/workflows/evals.yml` runs on demand only (Actions → Evals → Run workflow; the weekly schedule was dropped to save Actions minutes) when the `GROQ_API_KEY` repository secret is set
   (it uses model quota, so it is not part of every push).
 - Add a case whenever a bug is found in real use (e.g. `greet-repeat` pins the "hlo twice" bug).
 
