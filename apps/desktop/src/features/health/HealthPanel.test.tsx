@@ -16,7 +16,8 @@ function report(overrides: Partial<HealthReport> = {}): HealthReport {
       ram_total_bytes: 16 * GIB, disks: [{ mount: 'C:\\', percent: 93, used_bytes: 465 * GIB, total_bytes: 500 * GIB }],
       battery_percent: 81, battery_plugged: true, battery_health_percent: 76,
     },
-    top_processes: [{ name: 'miner.exe', pid: 7, cpu_percent: 61, rss_bytes: GIB }],
+    top_processes: [{ name: 'miner.exe', pid: 7, cpu_percent: 61, rss_bytes: GIB },
+                    { name: 'dwm.exe', pid: 8, cpu_percent: 3, rss_bytes: 90 * 2 ** 20 }],
     startup_apps: ['OneDrive'],
     findings: [{ rule: 'disk_full', severity: 'warning', title: 'Drive C:\\ is 93% full', evidence: '35.0 GB free',
                  fix: 'Run Disk Cleanup.' }],
@@ -36,6 +37,8 @@ describe('HealthPanel', () => {
     expect(screen.getByText('Drive C:\\ is 93% full')).toBeInTheDocument()
     expect(screen.getByText('Run Disk Cleanup.')).toBeInTheDocument()
     expect(screen.getByText('miner.exe')).toBeInTheDocument()
+    expect(screen.getByText('1.0 GB')).toBeInTheDocument()
+    expect(screen.getByText('90 MB')).toBeInTheDocument() // small processes are not rounded to 0.0 GB
   })
 
   it('explains when nothing was measured yet', async () => {

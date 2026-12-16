@@ -1,6 +1,7 @@
 import type { HealthFinding, HealthReport, HealthStatus } from 'api-client'
 import { AlertTriangle, CheckCircle2, CircleHelp, Info, OctagonAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { formatBytes } from 'shared/format'
 
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
@@ -69,7 +70,7 @@ function ReportView({ report }: { report: HealthReport }) {
                 <tr key={p.pid} className="border-t border-line first:border-t-0">
                   <td className="selectable py-1.5">{p.name}</td>
                   <td className="py-1.5 text-right tabular-nums">{p.cpu_percent.toFixed(0)}%</td>
-                  <td className="py-1.5 text-right tabular-nums">{p.rss_bytes == null ? '—' : gb(p.rss_bytes)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{p.rss_bytes == null ? '—' : formatBytes(p.rss_bytes)}</td>
                 </tr>
               ))}
             </tbody>
