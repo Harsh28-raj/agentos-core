@@ -104,16 +104,20 @@ class AppUsageCollector:
 
 def summarize(intervals: Iterable[AppInterval], start: datetime, end: datetime, tz: tzinfo,
               top: int = 20) -> dict[str, Any]:
-    """Screen time, top apps and per-day totals for [start, end); intervals are clipped to the period."""
+    """Screen time, top apps (with how many times each was switched to) and per-day totals for [start, end);
+    intervals are clipped to the period."""
     per_app: dict[str, float] = defaultdict(float)
     sessions: dict[str, int] = defaultdict(int)
     per_day: dict[date, float] = defaultdict(float)
-    for interval in intervals:
+    previous: tuple[str, datetime] | None = None  # (app, end) of the last counted interval
+    for interval in sorted(intervals, key=lambda i: i.start):
         s, e = max(interval.start, start), min(interval.end, end)
         if e <= s:
             continue
         per_app[interval.app] += (e - s).total_seconds()
-        sessions[interval.app] += 1
+        if _new_session(previous, interval.app, s):
+            sessions[interval.app] += 1
+        previous = (interval.app, e)
         for day, seconds in _split_by_day(s, e, tz):
             per_day[day] += seconds
     total = sum(per_app.values())
@@ -125,6 +129,14 @@ def summarize(intervals: Iterable[AppInterval], start: datetime, end: datetime, 
                   "sessions": sessions[app]} for app, sec in apps],
         "days": [{"date": d.isoformat(), "seconds": round(per_day.get(d, 0.0))} for d in days],
     }
+
+
+def _new_session(previous: tuple[str, datetime] | None, app: str, start: datetime) -> bool:
+    """A session starts when the user switches to the app, or comes back after a gap (away, idle). Intervals cut
+    every MAX_INTERVAL_S or on a window-title change continue the same session."""
+    if previous is None or previous[0] != app:
+        return True
+    return (start - previous[1]).total_seconds() > SAMPLE_INTERVAL_S * GAP_FACTOR
 
 
 def _split_by_day(start: datetime, end: datetime, tz: tzinfo) -> Iterable[tuple[date, float]]:

@@ -125,6 +125,21 @@ def test_summary_clips_ranks_and_splits_days_in_the_user_timezone():
     assert report["days"] == [{"date": "2026-12-05", "seconds": 300 + 1800}, {"date": "2026-12-06", "seconds": 1800 + 1800}]
 
 
+def test_a_session_is_a_switch_to_the_app_not_every_stored_interval():
+    tz, t = ZoneInfo("UTC"), datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+
+    def at(minutes, length, app, title="h"):
+        return AppInterval(t + timedelta(minutes=minutes), t + timedelta(minutes=minutes + length), app, title)
+
+    intervals = [
+        at(0, 5, "code.exe"), at(5, 5, "code.exe"), at(10, 2, "code.exe", "other tab"),  # cut every 5 min / new title
+        at(12, 3, "chrome.exe"), at(15, 5, "code.exe"),                                   # switched away and back
+        at(30, 5, "code.exe"),                                                            # back after a break
+    ]
+    report = summarize(reversed(intervals), t, t + timedelta(hours=1), tz)
+    assert {a["app"]: a["sessions"] for a in report["apps"]} == {"code.exe": 3, "chrome.exe": 1}
+
+
 @pytest.fixture
 def store(tmp_path):
     engine = create_engine(f"sqlite:///{(tmp_path / 'collectors.db').as_posix()}")

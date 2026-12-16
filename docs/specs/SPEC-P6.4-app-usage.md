@@ -25,7 +25,8 @@ hash (FINAL_PLAN: "title hashed by default"). The `app-usage` built-in gives the
     An interval is also closed after 5 min so reports stay current. Closed intervals go to a `BatchWriter`; `aclose`
     (shutdown) closes and writes the open one. Title hash: HMAC-SHA256 with a per-install key, first 16 hex chars.
   - `summarize(intervals, start, end, tz) -> dict`: `{period_start, period_end, screen_time_s, apps: [{app, seconds,
-    share, sessions}], days: [{date, seconds}]}` (intervals clipped to the period; days in the user's timezone).
+    share, sessions}], days: [{date, seconds}]}` (intervals clipped to the period; days in the user's timezone; a session = switching to the app from
+    another one or coming back after a gap, not each stored interval, which is cut every 5 min and on title changes).
 - Host: `app/core/app_usage_sources.py` `AppUsageSources(store, tz, now).summary(period: day|week)`; the key lives in
   `<data>/app-usage.key` (32 random bytes, created once, user-only). `scheduler/lifespan.py` passes the platform's
   sampler to `CollectorsRuntime`, which registers job `app.usage` (5 s, no jitter).
@@ -39,7 +40,7 @@ URLs or content. Idle time is not counted. Desktop only; nothing on servers.
 
 ## Tests
 Collector: extend, switch, idle closes, gap closes, 5-min split, title hashing keyed and stable, aclose writes the
-open interval, Unsupported stores nothing; store round trip + retention; summarize: clipping, shares, sessions, days
+open interval, Unsupported stores nothing; store round trip + retention; summarize: clipping, shares, sessions (switches, not stored intervals), days
 across midnight in a timezone; sources; API (desktop only, unavailable, day/week); extension over stdio; Windows
 helpers on Windows (foreground window has an app name, idle seconds ≥ 0); no config import; panel.
 
