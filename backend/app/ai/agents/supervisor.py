@@ -45,8 +45,10 @@ class AgentState(TypedDict, total=False):
     hops: int
 
 
-_EXTENSIONS_LINE = ("- extensions_agent: questions an installed extension answers (for example AI spending and token"
-                    " usage, laptop health), or when the user asks about their extensions or extension tools.\n")
+_EXTENSIONS_LINE = ("- extensions_agent: watching for an email reply (\"tell me when Stripe replies\", \"watch for an"
+                    " answer from Acme\", listing or stopping watches; never gmail_agent for these), questions an"
+                    " installed extension answers (for example AI spending and token usage, laptop health), or when"
+                    " the user asks about their extensions or extension tools.\n")
 
 
 def system_prompt(members: Sequence[str]) -> str:

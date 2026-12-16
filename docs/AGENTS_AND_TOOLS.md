@@ -37,7 +37,7 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 | `vision_agent` | direct subgraph | `analyze_image(file_name)` | Works on images uploaded via `/upload`; takes the stored name from the message's "[Attached image …]" line (chat `attachments`) |
 | `gmail_agent` | **direct subgraph** | `search_emails`, `read_email_content`, `draft_email`, `send_email`⏸ | Draft first, send only when asked |
 | `calendar_agent` | **direct subgraph** | `check_calendar_availability`, `create_calendar_event`⏸ | Uses `DEFAULT_TIMEZONE` |
-| `extensions_agent` | direct subgraph | `list_extension_tools`, `call_extension_tool`⏸ | Only when extensions run (desktop mode, `EXTENSIONS_ENABLED`); calls go through the extension gateway ([EXTENSIONS.md](EXTENSIONS.md)). ⏸ unless the core treats the tool as read-only (D-45). Without it the router prompt is exactly the evaluated one |
+| `extensions_agent` | direct subgraph | `list_extension_tools`, `call_extension_tool`⏸ | Only when extensions run (desktop mode, `EXTENSIONS_ENABLED`); calls go through the extension gateway ([EXTENSIONS.md](EXTENSIONS.md)). ⏸ unless the core treats the tool as read-only (D-45). Its router line also claims reply watches ("tell me when Stripe replies", list / stop), so they never reach `gmail_agent`. Without it the router prompt is exactly the evaluated one |
 
 ⏸ = calls `interrupt()` and waits for human approval ([HITL.md](HITL.md)).
 

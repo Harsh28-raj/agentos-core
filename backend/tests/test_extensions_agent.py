@@ -8,7 +8,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from test_extension_gateway import FakeSupervisor, make_ext
 
 from app.ai.agents.extensions_agent import MAX_OUTPUT_CHARS, describe, extension_tools, render
-from app.ai.agents.supervisor import build_supervisor_graph
+from app.ai.agents.supervisor import ALL_MEMBERS, SYSTEM_PROMPT, build_supervisor_graph, system_prompt
 from app.extensions.gateway import Gateway
 from app.extensions.host import ExtensionHost, ExtensionTools, open_extension_host
 from app.extensions.loader import DiscoveryResult, ExtensionRoot
@@ -58,6 +58,14 @@ def test_extensions_worker_exists_only_with_a_host(llms):
     with_host = build_supervisor_graph(MemorySaver(), llm=router_llm, worker_llm=worker_llm,
                                        extensions=FakeHost(FakeSupervisor()))
     assert "extensions_agent" in with_host.nodes
+
+
+def test_router_sends_watch_requests_to_the_extensions_worker():
+    """'Tell me when X replies' is a watch (the watches extension), not an email search."""
+    prompt = system_prompt(ALL_MEMBERS)
+    line = next(text for text in prompt.splitlines() if text.startswith("- extensions_agent"))
+    assert "tell me when" in line and "watch" in line and "never gmail_agent" in line
+    assert "extensions_agent" not in SYSTEM_PROMPT  # without extensions the evaluated prompt is unchanged
 
 
 def test_chat_pauses_with_a_full_preview_and_runs_only_after_approval(client, llms, make_user):
