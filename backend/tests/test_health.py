@@ -208,6 +208,23 @@ def test_startup_apps_reads_this_machine():
     assert isinstance(apps, list) and all(isinstance(a, str) and a for a in apps)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows registry")
+def test_startup_apps_include_32_bit_entries_and_respect_each_views_switch(monkeypatch, tmp_path):
+    import winreg
+
+    from app.platform import windows
+
+    runs = {(winreg.HKEY_CURRENT_USER, windows.RUN_KEY): ["Teams", "Steam"],
+            (winreg.HKEY_LOCAL_MACHINE, windows.RUN_KEY): ["RtkAudUService"],
+            (winreg.HKEY_LOCAL_MACHINE, windows.RUN32_KEY): ["Old32", "Off32"]}
+    off = {(winreg.HKEY_CURRENT_USER, windows.APPROVED_RUN_KEY): {"Steam"},
+           (winreg.HKEY_LOCAL_MACHINE, windows.APPROVED_RUN32_KEY): {"Off32"}}
+    monkeypatch.setattr(windows, "_value_names", lambda hive, key: runs.get((hive, key), []))
+    monkeypatch.setattr(windows, "_disabled", lambda hive, key: off.get((hive, key), set()))
+    monkeypatch.setattr(windows, "_startup_folders", lambda: [tmp_path])
+    assert windows.WindowsPlatform().startup_apps() == ["Old32", "RtkAudUService", "Teams"]
+
+
 # --- the extension --------------------------------------------------------------------------------------------
 
 def _health_server():

@@ -18,6 +18,9 @@ logger = logging.getLogger(__name__)
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 APPROVED_FOLDER_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
+# 32-bit apps on 64-bit Windows register in the WOW6432Node view; Task Manager keeps their on/off flag in Run32
+RUN32_KEY = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+APPROVED_RUN32_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"
 POWERCFG_TIMEOUT_S = 30.0  # the report takes 1-5 s; a stuck WMI provider must not hang a health check
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -106,13 +109,17 @@ class WindowsPlatform(Platform):
         subprocess.Popen(["explorer.exe", f"/select,{os.path.normpath(path)}"], close_fds=True)  # noqa: S603
 
     def startup_apps(self) -> list[str] | Unsupported:
-        """Names of the apps that start at sign-in and are not disabled in Task Manager (Run keys + Startup folders)."""
+        """Names of the apps that start at sign-in and are not disabled in Task Manager (Run keys, 32-bit included, +
+        Startup folders)."""
         import winreg
 
         names: list[str] = []
-        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-            disabled = _disabled(hive, APPROVED_RUN_KEY)
-            names += [n for n in _value_names(hive, RUN_KEY) if n not in disabled]
+        run_keys = ((winreg.HKEY_CURRENT_USER, RUN_KEY, APPROVED_RUN_KEY),
+                    (winreg.HKEY_LOCAL_MACHINE, RUN_KEY, APPROVED_RUN_KEY),
+                    (winreg.HKEY_LOCAL_MACHINE, RUN32_KEY, APPROVED_RUN32_KEY))
+        for hive, run_key, approved_key in run_keys:
+            disabled = _disabled(hive, approved_key)
+            names += [n for n in _value_names(hive, run_key) if n not in disabled]
         disabled_files = _disabled(winreg.HKEY_CURRENT_USER, APPROVED_FOLDER_KEY) | _disabled(
             winreg.HKEY_LOCAL_MACHINE, APPROVED_FOLDER_KEY)
         for folder in _startup_folders():

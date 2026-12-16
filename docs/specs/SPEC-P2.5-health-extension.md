@@ -28,7 +28,7 @@ Status = `unknown` without samples, else the worst severity (`info` counts as `o
 - `app/core/health_sources.py`: `HealthSources(store, platform).report()` reads the last 30 min from
   `CollectorStore` and caches the OS facts for 10 min (powercfg takes seconds). It must not import
   `app.core.config` (it runs inside the extension process, D-46); a test enforces it for both built-ins.
-- Windows platform: `startup_apps()` = Run values (HKCU, HKLM) + Startup folders (user, common), minus those
+- Windows platform: `startup_apps()` = Run values (HKCU, HKLM, HKLM WOW6432Node for 32-bit apps, whose switch is `StartupApproved\Run32`) + Startup folders (user, common), minus those
   disabled in `Explorer\StartupApproved` (odd first byte); `battery_health()` = `powercfg /batteryreport /xml`
   summed over batteries (`Unsupported` without a battery or on error, 30 s timeout, no console window).
 - `GET /api/v1/health/report` (desktop only, 404 in server mode; auth required): `app.state.health`
