@@ -65,8 +65,12 @@ function SummaryView({ summary }: { summary: AppUsageSummary }) {
         <Section title="Per day">
           <ul className="flex h-32 items-end gap-2" aria-label="Per day">
             {summary.days.map((day) => (
-              <li key={day.date} className="flex flex-1 flex-col items-center gap-1" title={formatDuration(day.seconds)}>
-                <div className="w-full rounded-sm bg-accent" style={{ height: `${Math.round((day.seconds / maxDay) * 100)}%` }} />
+              <li key={day.date} className="flex h-full flex-1 flex-col items-center gap-1" title={formatDuration(day.seconds)}>
+                {/* the bar's % height needs a parent with a real height: the column's area above the day name */}
+                <div className="flex min-h-0 w-full flex-1 items-end">
+                  <div className="w-full rounded-sm bg-accent" data-testid="day-bar"
+                       style={{ height: `${Math.round((day.seconds / maxDay) * 100)}%` }} />
+                </div>
                 <span className="text-xs text-fg-subtle">
                   {new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}
                 </span>

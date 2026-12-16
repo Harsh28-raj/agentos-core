@@ -35,6 +35,13 @@ describe('AppUsagePanel', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Last 7 days' }))
     await waitFor(() => expect(appUsage).toHaveBeenCalledWith('week'))
     expect(await screen.findByRole('list', { name: 'Per day' })).toBeInTheDocument()
+    const bars = screen.getAllByTestId('day-bar')
+    expect(bars.map((bar) => bar.style.height)).toEqual(['3%', '100%'])
+    // jsdom has no layout: guard the structure that gives the % height a sized parent (bars were 0 px tall)
+    for (const bar of bars) {
+      expect(bar.parentElement).toHaveClass('flex-1')
+      expect(bar.parentElement?.parentElement).toHaveClass('h-full')
+    }
   })
 
   it('says when collection is off', async () => {
