@@ -15,8 +15,9 @@ import logging
 import os
 import secrets
 import tomllib
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core import brand
 from app.core.settings_store import APP_TABLE
@@ -74,7 +75,21 @@ def _generate(env_name: str) -> str:
     return secrets.token_urlsafe(48)
 
 
-def apply(environ: MutableMapping[str, str] | None = None, platform=None) -> None:
+def local_timezone() -> str | None:
+    """The computer's own IANA zone (Windows' zone mapped by tzlocal), or None when it cannot be read."""
+    try:
+        from tzlocal import get_localzone_name
+
+        name = get_localzone_name()
+        ZoneInfo(name or "")
+    except (ImportError, ZoneInfoNotFoundError, ValueError, OSError) as e:
+        logger.warning(f"Cannot read the computer's timezone ({type(e).__name__}); using UTC")
+        return None
+    return name
+
+
+def apply(environ: MutableMapping[str, str] | None = None, platform=None,
+          local_zone: Callable[[], str | None] = local_timezone) -> None:
     """Prepares the environment for desktop mode. Called by app.core.config before it reads any setting."""
     environ = os.environ if environ is None else environ
     platform = platform or _platform()
@@ -89,6 +104,10 @@ def apply(environ: MutableMapping[str, str] | None = None, platform=None) -> Non
     environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / f'{brand.NAME}.db').as_posix()}")
     environ.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
     environ.setdefault("EMBEDDING_CACHE_DIR", str(data_dir / "models"))
+    if not environ.get("DEFAULT_TIMEZONE"):  # a desktop app lives where its computer is; Settings still wins
+        zone = local_zone()
+        if zone:
+            environ["DEFAULT_TIMEZONE"] = zone
 
     for env_name, secret_name in KEYCHAIN_SECRETS.items():
         if not environ.get(env_name):

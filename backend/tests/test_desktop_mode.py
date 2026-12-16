@@ -1,5 +1,6 @@
 """Desktop mode (AGENTOS_MODE=desktop): config.toml, keychain secrets, local token, one local user, Host check."""
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import keyring
 import pytest
@@ -69,6 +70,24 @@ def test_apply_preserves_explicit_upload_directory(tmp_path, memory_keyring):
     env = {"UPLOAD_DIR": str(tmp_path / "custom")}
     desktop.apply(env, TmpPlatform(tmp_path / ".agentos"))
     assert env["UPLOAD_DIR"] == str(tmp_path / "custom")
+
+
+def test_apply_uses_the_computers_timezone_unless_one_is_set(tmp_path, memory_keyring):
+    platform = TmpPlatform(tmp_path / ".agentos")
+    env = {}
+    desktop.apply(env, platform, local_zone=lambda: "Asia/Kolkata")
+    assert env["DEFAULT_TIMEZONE"] == "Asia/Kolkata"
+    chosen = {"DEFAULT_TIMEZONE": "Europe/Berlin"}  # Settings / config.toml / environment win
+    desktop.apply(chosen, platform, local_zone=lambda: "Asia/Kolkata")
+    assert chosen["DEFAULT_TIMEZONE"] == "Europe/Berlin"
+    unknown = {}
+    desktop.apply(unknown, platform, local_zone=lambda: None)
+    assert "DEFAULT_TIMEZONE" not in unknown  # config falls back to UTC
+
+
+def test_local_timezone_is_a_valid_zone_or_none():
+    zone = desktop.local_timezone()
+    assert zone is None or ZoneInfo(zone)
 
 
 def test_apply_refuses_to_start_without_a_keychain(tmp_path):

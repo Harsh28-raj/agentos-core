@@ -47,6 +47,7 @@ pillow==13.0.0
 # Desktop platform layer (app/platform): OS keychain and per-OS paths
 keyring==25.7.0
 platformdirs==4.14.9
+tzlocal==5.4.4  # the computer's timezone in desktop mode (Windows zone -> IANA), MIT
 
 # Collectors (app/collectors): host metrics for the core scheduler. BSD-3-Clause
 psutil==7.2.2
