@@ -36,7 +36,7 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 | `coder_agent` | direct subgraph | `python_code_interpreter`⏸ | Tool replies "disabled" unless `ENABLE_CODE_INTERPRETER=true` (default on for desktop Windows, sandboxed, SPEC-P3.4) |
 | `vision_agent` | direct subgraph | `analyze_image(file_name)` | Works on images uploaded via `/upload`; takes the stored name from the message's "[Attached image …]" line (chat `attachments`) |
 | `gmail_agent` | **direct subgraph** | `search_emails`, `read_email_content`, `draft_email`, `send_email`⏸ | Draft first, send only when asked |
-| `calendar_agent` | **direct subgraph** | `check_calendar_availability`, `create_calendar_event`⏸ | Uses `DEFAULT_TIMEZONE` |
+| `calendar_agent` | **direct subgraph** | `list_calendar_events`, `check_calendar_availability`, `create_calendar_event`⏸ | Uses `DEFAULT_TIMEZONE` |
 | `extensions_agent` | direct subgraph | `list_extension_tools`, `call_extension_tool`⏸ | Only when extensions run (desktop mode, `EXTENSIONS_ENABLED`); calls go through the extension gateway ([EXTENSIONS.md](EXTENSIONS.md)). ⏸ unless the core treats the tool as read-only (D-45). Its router line also claims reply watches ("tell me when Stripe replies", list / stop), so they never reach `gmail_agent`. Without it the router prompt is exactly the evaluated one |
 
 ⏸ = calls `interrupt()` and waits for human approval ([HITL.md](HITL.md)).
@@ -60,7 +60,8 @@ only. Each agent's graph has a `model` and a `tools` step; the app's `RECURSION_
 | `read_email_content(message_id)` | none | Google connected | body capped at 8000 chars, marked untrusted; one-time codes in subject/body → `[REDACTED_CODE]` |
 | `draft_email(recipient, subject, body)` | creates a Gmail draft (private to the user, nothing is sent — no approval) | Google connected | |
 | `send_email(draft_id \| recipient+subject+body)` ⏸ | sends email | Google connected | "cancelled by the user" on reject |
-| `check_calendar_availability(start, end)` | none | Google connected | |
+| `list_calendar_events(start, end)` | none | Google connected | Titles, places, full start/end (events.list via `calendar_agenda.parse_events`); cancelled and declined left out; marked as untrusted data |
+| `check_calendar_availability(start, end)` | none | Google connected | Busy events with their **full** start/end (not cut to the window like free/busy) and "free again after"; events shown as free and all-day events don't count |
 | `create_calendar_event(summary, start, end, attendees?, description?)` ⏸ | creates event, emails attendees | Google connected | "cancelled by the user" on reject |
 
 Tools that return outside content (emails, web, memory, image text) wrap it with `guardrails.untrusted()` — new
