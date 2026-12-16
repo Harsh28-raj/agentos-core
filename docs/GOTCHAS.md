@@ -224,9 +224,10 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   with `\n` fails: normalise with `sed -i 's/\r$//' <file>` first (the index stays LF).
 - **Git Bash converts `/tmp/...` and `/c/...` only in arguments**, not inside scripts or heredocs. Use relative or
   `C:/...` paths in code.
-- **Extension children run with `PYTHONNOUSERSITE=1`.** Packages that pip put in the *user* site-packages (the
-  default here: `C:\Python314` is read-only) are invisible to them. Real extensions use their own venv; the SDK
-  round-trip test skips when the SDK is only in the user site. A project venv (`py -3.11 -m venv .venv`) avoids it.
+- **Isolated extension children run with `PYTHONNOUSERSITE=1`.** Packages that pip put in the *user* site-packages
+  (the default here: `C:\Python314` is read-only) are invisible to them; they use their own venv. Core-runtime
+  built-ins do **not** get the flag: they import the core's packages, and with a `--user` install those live in the
+  user site (before this fix every built-in crashed with `No module named 'mcp'` in `tauri dev`).
 - **A dependency that has no wheel / breaks on Python 3.14 → use Python 3.11** (`py -3.11`, installed; RULEBOOK §6).
 - **Git Bash turns `icacls` switches into paths** (`/grant` → `C:/Program Files/Git/grant`, also `/remove:g`). Use
   `MSYS_NO_PATHCONV=1 icacls ...` or call icacls from Python / PowerShell.

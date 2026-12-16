@@ -105,6 +105,7 @@ def test_checkout_launch_uses_the_core_interpreter_with_backend_on_the_path(tmp_
     assert spec.command == str(CHECKOUT.executable) and spec.args == ("-m", "mod")
     assert spec.env["PYTHONPATH"].split(os.pathsep) == [str(tmp_path / "core-ext" / "server"), str(REPO_BACKEND)]
     assert spec.env[CONTEXT_ENV] == '{"user_id": "1"}'
+    assert "PYTHONNOUSERSITE" not in spec.env  # the core's packages may live in the user site (pip --user)
 
 
 def test_frozen_launch_goes_through_ext_run(tmp_path):
@@ -117,6 +118,7 @@ def test_isolated_extensions_never_get_the_context(tmp_path):
     spec = build_launch(loaded(tmp_path, {"type": "python", "module": "mod"}), Path("venv/python"), {},
                         CoreLaunch(CHECKOUT, '{"secret": "no"}'))
     assert CONTEXT_ENV not in spec.env and spec.command == str(Path("venv/python"))
+    assert spec.env["PYTHONNOUSERSITE"] == "1"  # their own venv only, never the user's packages
 
 
 @pytest.mark.parametrize("builtin, core", [(True, None), (False, CoreLaunch(CHECKOUT, "{}"))])

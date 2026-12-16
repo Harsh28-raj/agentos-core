@@ -102,6 +102,9 @@ def child_env(manifest: ExtensionManifest, folder: Path, secrets: Mapping[str, s
         env["PYTHONPATH"] = core.runtime.python_path(server_root) if core else str(server_root)
     if core is not None:
         env[CONTEXT_ENV] = core.context
+        # A core-runtime built-in imports the core's own packages, wherever the core found them, the user site
+        # included (`pip install --user`); only isolated extensions are kept out of it.
+        del env["PYTHONNOUSERSITE"]
     env.update(extra or {})
     reserved = {name.upper() for name in (*DEFAULT_INHERITED_ENV_VARS, *env)}
     for secret in manifest.secrets:

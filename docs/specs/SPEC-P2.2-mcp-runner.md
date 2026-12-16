@@ -112,7 +112,7 @@ extension; unchanged `requirements.txt` → zero `uv` calls (hash check only).
 ## Security and privacy
 - **The AI key never reaches an extension** (FINAL_PLAN §5): the child gets the SDK's minimal allow-list
   (`PATH`, `SYSTEMROOT`, `TEMP`, user profile dirs…), `PYTHONPATH=<server root>`, `PYTHONIOENCODING=utf-8`,
-  `PYTHONNOUSERSITE=1` and only the secrets whose names the manifest declares; names that collide with those base
+  `PYTHONNOUSERSITE=1` (not for core-runtime built-ins, which use the core's packages, user site included) and only the secrets whose names the manifest declares; names that collide with those base
   variables are dropped. `uv` runs with the same minimal env plus proxy/certificate variables (package builds run
   third-party code).
 - cwd = the extension folder. Error texts and logs never include secret values or tool arguments.
