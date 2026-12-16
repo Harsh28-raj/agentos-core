@@ -59,6 +59,7 @@ function SummaryView({ summary, by, onBy }: { summary: UsageSummary; by: UsageGr
         <Tile label="Forecast" value={summary.forecast_cost_usd == null ? '—' : formatUsd(summary.forecast_cost_usd)}
               hint="at this pace" />
       </div>
+      {summary.cost_basis && <p className={ui.hint}>Costs are {summary.cost_basis}.</p>}
       {summary.budget && <Budget budget={summary.budget} />}
       <Section title="Breakdown">
         <Choice label="Group by" options={GROUPS} value={by} onChange={onBy} />

@@ -18,6 +18,7 @@ function summary(overrides: Partial<UsageSummary> = {}): UsageSummary {
     forecast_cost_usd: 30,
     budget: { limit_usd: 20, spent_usd: 12.5, percent: 62.5, status: 'ok', forecast_status: 'over' },
     claude_code: true,
+    cost_basis: 'API-equivalent list prices; free tiers and subscriptions are not charged these amounts',
     ...overrides,
   }
 }
@@ -45,6 +46,7 @@ describe('UsagePanel', () => {
     expect(screen.getByText('Within budget')).toBeInTheDocument()
     expect(screen.getByRole('meter', { name: 'Budget used' })).toHaveAttribute('aria-valuenow', '63')
     expect(screen.getByText('Claude Code')).toBeInTheDocument()
+    expect(screen.getByText(/Costs are API-equivalent list prices; .*subscriptions are not charged/)).toBeInTheDocument()
     expect(await screen.findByText('Fix: Start a new session')).toBeInTheDocument()
   })
 
