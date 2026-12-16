@@ -111,7 +111,18 @@ class WatchService:
         return self._store.list(user_id)
 
     def create(self, user_id: str, kind: str, label: str, rules: dict[str, Any]) -> dict[str, Any]:
-        return self._store.create(user_id, kind, label, rules)
+        """Nothing else watched → the poll has no live cursor, so it starts now: a reply before the next poll counts."""
+        idle = not self._store.watching(user_id)
+        view = self._store.create(user_id, kind, label, rules)
+        if idle:
+            self._start_cursor(user_id)
+        return view
+
+    def _start_cursor(self, user_id: str) -> None:
+        try:
+            self._store.set_cursor(user_id, self._gmail.current_history_id(user_id))
+        except Exception:  # Google not connected or unreachable: the next poll starts the cursor instead
+            logger.info("Watches: Gmail not reachable on create; the next poll starts the cursor")
 
     def stop(self, user_id: str, watch_id: int) -> dict[str, Any]:
         if not self._store.set_state(user_id, watch_id, "stopped"):

@@ -156,9 +156,33 @@ def test_store_is_scoped_by_user(world):
 
 
 def test_first_poll_sets_the_cursor_without_reading_history(world):
-    world.service.create("u1", "job", "Stripe", {"company": "Stripe"})
+    world.store.create("u1", "job", "Stripe", {"company": "Stripe"})  # made while Gmail was unreachable
     assert world.service.poll("u1") == 0
     assert world.store.cursor("u1") == "100" and world.gmail.history_calls == 0
+
+
+def test_a_reply_before_the_first_poll_still_counts(world):
+    world.service.create("u1", "job", "Stripe", {"domain": "stripe.com"})
+    assert world.store.cursor("u1") == "100"  # started on create, not on the next poll
+    world.gmail.messages = [inbound(minutes_ago=-1)]
+    assert world.service.poll("u1") == 1
+
+
+def test_create_restarts_a_stale_cursor_only_when_nothing_is_watched(world):
+    world.store.set_cursor("u1", "5")
+    world.service.create("u1", "reply", "A", {"domain": "a.io"})
+    assert world.store.cursor("u1") == "100"
+    world.gmail.history_id = "200"
+    world.service.create("u1", "reply", "B", {"domain": "b.io"})  # the poll's cursor is live: keep it
+    assert world.store.cursor("u1") == "100"
+
+
+def test_create_works_when_gmail_is_unreachable(world):
+    def down(user_id):
+        raise RuntimeError("offline")
+    world.gmail.current_history_id = down
+    assert world.service.create("u1", "reply", "A", {"domain": "a.io"})["status"] == "active"
+    assert world.store.cursor("u1") is None
 
 
 def test_nothing_watched_means_no_gmail_call(world):

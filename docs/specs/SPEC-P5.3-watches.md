@@ -69,7 +69,9 @@ Extension `watches` (core runtime, `permissions: ["gmail"]`): `watch_list` (read
   body)`), all Gmail details in one adapter.
 - `app/core/watch_service.py`: `WatchService(store_factory, gmail, classifier, clock)`: `poll(user_id)` (skips Gmail
   when nothing is watched; first run / expired cursor = start from now; ignores mail older than a watch; one match per
-  watch per poll; follow-up due check), `create`, `stop`, `suggest`, `dismiss`, `followup_draft`.
+  watch per poll; follow-up due check), `create` (when nothing else is watched it starts the cursor at now, so a reply
+  before the next poll counts; Gmail unreachable → the next poll starts it), `stop`, `suggest`, `dismiss`,
+  `followup_draft`.
 - Job `watch-poll` every 300 s (+30 s jitter), desktop + scheduler only, local user; Google not connected → skipped.
 - **Approved-call scope:** `HostTokens.approved_call(ext_id)` (context manager, counter) and
   `in_approved_call(ext_id)`. The gateway wraps an approved call (never a no-approval call) in it; host write
@@ -88,7 +90,8 @@ never sent. The follow-up preview is exactly `{watch_id, to, subject, body}` and
 ## Tests
 match: thread / domain (incl. subdomain) / company word / none, own mail ignored; classifier: categories, bad reply →
 other, prompt redacted + untrusted; suggestions: keyword, already replied, known thread, limit; store: user scoping;
-service.poll: first run sets cursor without fetching, nothing watched → no Gmail, reply → replied + event +
+service.create: starts the cursor when nothing else is watched, keeps a live one, works with Gmail down;
+service.poll: first run sets cursor without fetching, a reply before the first poll counts, nothing watched → no Gmail, reply → replied + event +
 notification (high for interview), mail older than the watch ignored, expired cursor resets, follow-up due once;
 followup_draft: status + draft args; API: CRUD + auth 401 + other user 404 + 422 + server-mode 404, suggestions,
 dismiss, notifications read; host: list, write 403 outside approved call, OK inside, 403 without `gmail`; gateway
