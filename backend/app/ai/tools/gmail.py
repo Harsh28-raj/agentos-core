@@ -94,6 +94,17 @@ def search_emails(query: str, max_results: int = 5, config: RunnableConfig = Non
 
 
 @tool
+def get_my_email_address(config: RunnableConfig = None) -> str:
+    """The user's own Gmail address (the connected account). Use it when the user says "me", "myself" or "my email"
+    as a recipient ("email me the summary", "send it to myself")."""
+    try:
+        profile = gmail_service(user_id_from(config)).users().getProfile(userId="me").execute()
+        return f"The user's own Gmail address is {profile['emailAddress']}."
+    except Exception as e:
+        return f"Gmail API Error: {e}"
+
+
+@tool
 def read_email_content(message_id: str, config: RunnableConfig = None) -> str:
     """Fetch the full body text and headers of one email.
 

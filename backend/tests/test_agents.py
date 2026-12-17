@@ -57,3 +57,21 @@ def test_text_tool_call_runs_the_tool_and_continues_the_agent(monkeypatch):
     kinds = [type(m).__name__ for m in result["messages"]]
     assert kinds == ["HumanMessage", "AIMessage", "ToolMessage", "AIMessage"]
     assert result["messages"][-1].content == "I couldn't search."
+
+
+def test_gmail_agent_knows_the_users_own_address(monkeypatch):
+    """"Send it to myself" asked the user for their address although Gmail is connected (part-by-part testing)."""
+    from unittest.mock import MagicMock
+
+    from app.ai.tools.gmail import get_my_email_address
+
+    svc = MagicMock()
+    svc.users.return_value.getProfile.return_value.execute.return_value = {"emailAddress": "owner@example.com"}
+    monkeypatch.setattr("app.ai.tools.gmail.gmail_service", lambda uid: svc)
+    assert "owner@example.com" in get_my_email_address.invoke({}, config={"configurable": {"user_id": 1}})
+    svc.users.return_value.getProfile.assert_called_once_with(userId="me")
+    tools = build_gmail_agent(ScriptedChatModel(script=["ok"])).nodes["tools"].bound.tools_by_name
+    assert "get_my_email_address" in tools
+
+    monkeypatch.setattr("app.ai.tools.gmail.gmail_service", lambda uid: (_ for _ in ()).throw(RuntimeError("offline")))
+    assert get_my_email_address.invoke({}, config={"configurable": {"user_id": 1}}).startswith("Gmail API Error")

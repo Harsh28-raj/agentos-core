@@ -73,7 +73,7 @@ FastAPI + LangGraph, Python 3.11+ (tested on 3.13; the desktop sidecar ships on 
 | `agents/supervisor.py` | `build_supervisor_graph(checkpointer, llm=None, worker_llm=None)`, router prompt, hop limit, `MEMBERS` |
 | `agents/*_agent.py` | `build_<name>_agent(llm=None)` → `create_agent` with tools + `AgentContext` middleware |
 | `tools/__init__.py` | `web_search_tool` (Tavily, lazy), `remember_fact` (approval), `recall_fact` (user-scoped), re-exports calculator/weather |
-| `tools/gmail.py` | `search_emails`, `read_email_content` (both redact one-time codes in subject/snippet/body), `draft_email`, `send_email` (**interrupt**), `extract_body()` |
+| `tools/gmail.py` | `search_emails`, `read_email_content` (both redact one-time codes in subject/snippet/body), `get_my_email_address` (the connected account, for "email me"), `draft_email`, `send_email` (**interrupt**), `extract_body()` |
 | `tools/calendar_tools.py` | `check_calendar_availability`, `create_calendar_event` (**interrupt**) |
 | `tools/google_auth.py` | Loads/refreshes a user's Google credentials through `core/google_tokens.token_store()`; `gmail_service`, `calendar_service`, `is_connected`, `user_id_from(config)` |
 | `tools/code_interpreter.py` | `python_code_interpreter` — disabled unless `ENABLE_CODE_INTERPRETER`; approval of the exact code. Server: no secrets in env, rlimits incl. process count, capped output files, process-group kill. Desktop: only through `Platform.run_sandboxed`, `NO_SANDBOX` text when unsupported (SPEC-P3.4) |
