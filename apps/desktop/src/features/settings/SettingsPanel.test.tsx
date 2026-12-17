@@ -34,4 +34,14 @@ describe('SettingsPanel', () => {
     await waitFor(() => expect(settings.update).toHaveBeenCalledWith({ default_timezone: 'Asia/Kolkata' }))
     expect(await screen.findByRole('button', { name: 'Restart now' })).toBeInTheDocument()
   })
+
+  it('an emptied timezone or model goes back to the default instead of failing', async () => {
+    const { client, settings } = fakeClient()
+    renderWithApi(<SettingsPanel />, client)
+    const save = await screen.findByRole('button', { name: 'Save changes' })
+    fireEvent.change(screen.getByLabelText('Timezone'), { target: { value: '  ' } })
+    fireEvent.change(screen.getByLabelText('Groq model'), { target: { value: '' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(settings.update).toHaveBeenCalledWith({ default_timezone: null, groq_model: null }))
+  })
 })

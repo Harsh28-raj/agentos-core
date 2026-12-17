@@ -11,6 +11,13 @@ interface Props {
   onRestartNeeded: () => void
 }
 
+/** Text settings left empty go back to their default (the default model, this computer's timezone). */
+const RESETTABLE: ReadonlySet<keyof SettingValues> = new Set(['groq_model', 'default_timezone'])
+
+function saved<K extends keyof SettingValues>(key: K, value: SettingValues[K]): SettingValues[K] | null {
+  return RESETTABLE.has(key) && typeof value === 'string' && value.trim() === '' ? null : value
+}
+
 /** Model, timezone, budgets, background collection and search folders; saved together. */
 export function PreferencesForm({ effective, onRestartNeeded }: Props) {
   const [draft, setDraft] = useState<SettingValues>(effective)
@@ -18,7 +25,7 @@ export function PreferencesForm({ effective, onRestartNeeded }: Props) {
   const set = <K extends keyof SettingValues>(key: K, value: SettingValues[K]) => setDraft((d) => ({ ...d, [key]: value }))
 
   const changes = (Object.keys(draft) as (keyof SettingValues)[]).reduce<SettingsChanges>((acc, key) => {
-    if (JSON.stringify(draft[key]) !== JSON.stringify(effective[key])) Object.assign(acc, { [key]: draft[key] })
+    if (JSON.stringify(draft[key]) !== JSON.stringify(effective[key])) Object.assign(acc, { [key]: saved(key, draft[key]) })
     return acc
   }, {})
   const dirty = Object.keys(changes).length > 0
@@ -33,14 +40,15 @@ export function PreferencesForm({ effective, onRestartNeeded }: Props) {
       <Section title="Assistant" description="Which model answers and which timezone it uses.">
         <label className={ui.label}>
           Groq model
-          <input className={ui.input} value={draft.groq_model} onChange={(e) => set('groq_model', e.target.value)} />
+          <input className={ui.input} value={draft.groq_model} placeholder="Empty: the default model"
+                 onChange={(e) => set('groq_model', e.target.value)} />
         </label>
         <label className={ui.label}>
           Timezone
           <input
             className={ui.input}
             value={draft.default_timezone}
-            placeholder="Asia/Kolkata"
+            placeholder="Empty: this computer's timezone"
             onChange={(e) => set('default_timezone', e.target.value)}
           />
         </label>
