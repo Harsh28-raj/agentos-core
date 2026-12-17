@@ -22,6 +22,10 @@ SHORTCUTS = [START / "Google Chrome.lnk", START / "Visual Studio Code" / "Visual
              START / "Zoom" / "Zoom Workplace.lnk", START / "Python 3.11" / "Python 3.11 Manuals.url",
              START / "Python 3.11" / "Python 3.11 (64-bit).lnk", START / "desktop.ini",
              START / "Steam" / "Steam Support Center.url", START / "VLC media player.lnk"]
+NOTEPAD = "Microsoft.WindowsNotepad_8wekyb3d8bbwe!App"
+PACKAGED = [("Notepad", NOTEPAD), ("Calculator", "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"),
+            ("Google Chrome", "Google.Chrome_abcdefghijklm!App"), ("Get Help", "Microsoft.GetHelp_8wekyb3d8bbwe!App"),
+            ("Evil", "C:/Windows/System32/cmd.exe"), ("Odd", "x_8wekyb3d8bbwe!App & calc")]
 
 
 # --- math -------------------------------------------------------------------------------------------------------
@@ -87,6 +91,16 @@ def test_user_shortcut_wins_duplicates():
     assert AppCatalog.from_paths([user, machine]).match("chrome")[0].path == user
 
 
+def test_catalog_adds_store_apps_with_checked_ids():
+    catalog = AppCatalog.from_paths(SHORTCUTS, PACKAGED)
+    notepad = catalog.match("open notepad".removeprefix("open "))[0]
+    assert (notepad.name, notepad.aumid, notepad.path) == ("Notepad", NOTEPAD, None) and notepad.id == app_id(NOTEPAD)
+    assert catalog.match("calculator")[0].aumid.startswith("Microsoft.WindowsCalculator")
+    assert catalog.match("chrome")[0].path == START / "Google Chrome.lnk"  # the shortcut wins over a same-name Store app
+    names = {e.name for e in catalog._entries}
+    assert {"Get Help", "Evil", "Odd"}.isdisjoint(names)  # not an app to open; not an AppUserModelID
+
+
 def test_parse_open_prefix_and_plain_text():
     catalog = AppCatalog.from_paths(SHORTCUTS)
     assert [a.name for a in parse("open chrome", catalog).apps] == ["Google Chrome"]
@@ -111,21 +125,46 @@ class FakePlatform(Platform):
         self.listed += 1
         return self.shortcuts
 
+    def packaged_apps(self):
+        return PACKAGED
+
     def open_path(self, path: str):
         self.opened.append(path)
         return None
 
+    def open_packaged_app(self, aumid: str):
+        self.opened.append(f"store:{aumid}")
+        return None
 
-def test_catalog_cached_then_refreshed():
-    now = [0.0]
+
+def test_catalog_cached_then_refreshed_in_the_background():
+    now, queued = [0.0], []
     platform = FakePlatform()
-    fast = FastCommands(platform, clock=lambda: now[0])
+    fast = FastCommands(platform, clock=lambda: now[0], spawn=queued.append)
     fast.parse("chrome")
     fast.parse("zoom")
-    assert platform.listed == 1
+    assert platform.listed == 1 and queued == []
     now[0] = 601
-    fast.parse("zoom")
-    assert platform.listed == 2
+    old = fast.catalog()
+    assert fast.parse("zoom").apps[0].name == "Zoom Workplace"  # the stale list still answers, nobody waits
+    assert fast.catalog() is old and len(queued) == 1  # one refresh only, however many keystrokes
+    queued.pop()()
+    assert platform.listed == 2 and fast.catalog() is not old
+
+
+def test_warm_lists_once_ahead_of_the_first_keystroke():
+    platform = FakePlatform()
+    fast = FastCommands(platform, spawn=lambda task: task())
+    fast.warm()
+    fast.parse("notepad")
+    assert platform.listed == 1
+
+
+def test_open_store_app_by_id():
+    platform = FakePlatform()
+    fast = FastCommands(platform)
+    assert fast.open_app(fast.parse("open notepad").apps[0].id) == "Notepad"
+    assert platform.opened == [f"store:{NOTEPAD}"]
 
 
 def test_open_app_by_id_only():
@@ -195,3 +234,29 @@ def test_windows_start_menu_listing(monkeypatch, tmp_path):
     monkeypatch.setenv("PROGRAMDATA", str(tmp_path / "missing"))
     assert WindowsPlatform().start_menu_shortcuts() == [user / "Tools" / "App.lnk"]
     assert isinstance(Platform().start_menu_shortcuts(), Unsupported)
+
+
+def test_windows_store_app_listing(monkeypatch):
+    import subprocess
+
+    from app.platform import windows
+
+    out = f"Notepad\t{NOTEPAD}\r\nB＆O Audio Control\tB_0123456789abc!App\r\n\r\nno tab here\r\n"
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(windows.subprocess, "run", fake_run)
+    apps = windows.WindowsPlatform().packaged_apps()
+    assert apps == [("Notepad", NOTEPAD), ("B＆O Audio Control", "B_0123456789abc!App")]
+    assert calls[0][0] == "powershell.exe" and "Get-StartApps" in calls[0][-1]
+
+    def broken(args, **kwargs):
+        raise subprocess.TimeoutExpired(args, 30)
+
+    monkeypatch.setattr(windows.subprocess, "run", broken)
+    assert windows.WindowsPlatform().packaged_apps() == []
+    assert isinstance(Platform().packaged_apps(), Unsupported)
+    assert isinstance(Platform().open_packaged_app(NOTEPAD), Unsupported)

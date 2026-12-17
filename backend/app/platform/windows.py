@@ -21,6 +21,11 @@ APPROVED_FOLDER_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Start
 # 32-bit apps on 64-bit Windows register in the WOW6432Node view; Task Manager keeps their on/off flag in Run32
 RUN32_KEY = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
 APPROVED_RUN32_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"
+STORE_APPS_TIMEOUT_S = 30.0  # Get-StartApps takes 1-4 s; it runs in the background at app start
+# Store (packaged) apps have no .lnk; Get-StartApps lists them with an AppUserModelID containing "!". UTF-8 out for names
+# like "B＆O Audio Control"; one "name<TAB>id" per line.
+_STORE_APPS_SCRIPT = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-StartApps | Where-Object AppID -like '*!*' "
+                      "| ForEach-Object { $_.Name + [char]9 + $_.AppID }")
 POWERCFG_TIMEOUT_S = 30.0  # the report takes 1-5 s; a stuck WMI provider must not hang a health check
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -87,6 +92,24 @@ class WindowsPlatform(Platform):
             if folder and folder.is_dir():
                 found += sorted(p for p in folder.rglob("*") if p.suffix.lower() in {".lnk", ".url"})
         return found
+
+    def packaged_apps(self) -> list[tuple[str, str]]:
+        """Store apps in the Start Menu (Notepad, Calculator, Settings…) as (name, AppUserModelID); [] if the listing
+        fails (the shortcuts still work)."""
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed command, no user input
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _STORE_APPS_SCRIPT],
+                capture_output=True, encoding="utf-8", errors="replace", timeout=STORE_APPS_TIMEOUT_S,
+                creationflags=_NO_WINDOW, check=False)
+        except (OSError, subprocess.SubprocessError) as e:
+            logger.warning("Could not list Store apps: %s", e)
+            return []
+        return [(name, aumid.strip()) for name, _, aumid in
+                (line.partition("\t") for line in done.stdout.splitlines()) if aumid.strip()]
+
+    def open_packaged_app(self, aumid: str) -> None:
+        # shell:AppsFolder\<AppUserModelID> is how the Start Menu launches a Store app; a new explorer.exe comes to the front
+        subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{aumid}"], close_fds=True)  # noqa: S603
 
     def shell_data_dirs(self) -> list[Path]:
         """Tauri keeps its WebView data under the bundle identifier in both AppData folders (SPEC-P7.2)."""

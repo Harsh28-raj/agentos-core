@@ -122,6 +122,12 @@ class Platform:
     def start_menu_shortcuts(self) -> list[Path] | Unsupported:  # Windows: apps for "open <app>" (SPEC-P6.3)
         return Unsupported("start_menu_shortcuts", self.name)
 
+    def packaged_apps(self) -> list[tuple[str, str]] | Unsupported:  # Windows: Store apps as (name, AppUserModelID)
+        return Unsupported("packaged apps", self.name)
+
+    def open_packaged_app(self, aumid: str) -> None | Unsupported:  # Windows: callers pass only a listed, checked id
+        return Unsupported("opening packaged apps", self.name)
+
     def shell_data_dirs(self) -> list[Path]:  # the desktop shell's own folders (WebView data); `wipe` removes them
         return []
 

@@ -121,8 +121,8 @@ the same JSON.
 ## Fast commands (desktop mode only) — `/fast`
 Auth required; 404 in server mode (SPEC-P6.3). No model, no key.
 - `POST /fast/parse` `{text}` (1–200 chars) → `{math: {expression, display} | null, apps: [{id, name}]}`: arithmetic
-  (`15% of 2400`, `sqrt(2)*3`, `2^10`) and Start Menu apps matching the text (`open <app>` searches apps only).
-- `POST /fast/open-app` `{id}` → 204: opens that Start Menu shortcut. Ids come from `/fast/parse`; paths are never
+  (`15% of 2400`, `sqrt(2)*3`, `2^10`) and Start Menu apps (Store apps too) matching the text (`open <app>` searches apps only).
+- `POST /fast/open-app` `{id}` → 204: opens that Start Menu shortcut or Store app. Ids come from `/fast/parse`; paths are never
   accepted. 404 unknown id, 501 on an OS without support. The user's own action: no approval, not an agent tool.
 
 ## Calendar — `GET /calendar/agenda?day=today|tomorrow`

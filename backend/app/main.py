@@ -39,6 +39,7 @@ logger = logging.getLogger(brand.NAME)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
+    _warm_app_catalog()
     try:
         async with _content_search() as content_search, _file_search() as file_search:
             app_jobs = _app_jobs(content_search, file_search)
@@ -57,6 +58,13 @@ async def lifespan(app: FastAPI):
                 yield
     finally:
         await optimize_async(engine)  # refresh SQLite planner statistics; no-op on Postgres
+
+
+def _warm_app_catalog() -> None:
+    """The palette's app list takes seconds to build (SPEC-P6.3): start it now, in the background. Desktop only."""
+    if config.DESKTOP:
+        from app.routers.fast import get_fast_commands
+        get_fast_commands().warm()
 
 
 def _search_enabled() -> bool:
