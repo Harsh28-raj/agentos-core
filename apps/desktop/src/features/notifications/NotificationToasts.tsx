@@ -7,6 +7,11 @@ import { useMarkRead, useUnreadNotifications } from './queries'
 /** At most this many toasts at once; the rest wait until these are read. */
 const SHOWN = 3
 
+/** Important ones first, so a routine notice never hides one; newest first within each (the API's order). */
+function toastOrder(items: readonly AppNotification[]): AppNotification[] {
+  return items.toSorted((a, b) => Number(b.priority === 'high') - Number(a.priority === 'high'))
+}
+
 interface Props {
   onOpen: (panelId: string) => void
 }
@@ -15,7 +20,7 @@ interface Props {
 export function NotificationToasts({ onOpen }: Props) {
   const { data } = useUnreadNotifications()
   const markRead = useMarkRead()
-  const shown = (data?.notifications ?? []).slice(0, SHOWN)
+  const shown = toastOrder(data?.notifications ?? []).slice(0, SHOWN)
   if (shown.length === 0) return null
   const open = (item: AppNotification) => {
     markRead.mutate(item.id)

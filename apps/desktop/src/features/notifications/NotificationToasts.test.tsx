@@ -31,6 +31,13 @@ describe('NotificationToasts', () => {
     expect(screen.queryByText('Note 4')).not.toBeInTheDocument()
   })
 
+  it('never hides an important notification behind newer routine ones', async () => {
+    const { client } = fake([note(9), note(8), note(7), note(6, { priority: 'high' })])
+    renderWithApi(<NotificationToasts onOpen={vi.fn()} />, client)
+    const titles = (await screen.findAllByRole('heading')).map((h) => h.textContent)
+    expect(titles).toEqual(['Important ·Note 6', 'Note 9', 'Note 8'])
+  })
+
   it('opens the linked panel and marks the notification read', async () => {
     const onOpen = vi.fn()
     const { client, service } = fake([note(5)])
