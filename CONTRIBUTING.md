@@ -1,6 +1,6 @@
-# Contributing to AgentOS Core
+# Contributing to Orbavel Core
 
-Thanks for helping. AgentOS is a local-first, multi-agent assistant: a FastAPI + LangGraph backend (`backend/`) and
+Thanks for helping. Orbavel is a local-first, multi-agent assistant: a FastAPI + LangGraph backend (`backend/`) and
 a React + Vite frontend (`frontend/`). Small, focused pull requests are the easiest to review.
 
 ## Find your way around

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Let a desktop user show or hide AgentOS with a global shortcut, keep it running after
+Let a desktop user show or hide Orbavel with a global shortcut, keep it running after
 closing its window, and control visibility, autostart, and quitting from the system tray.
 
 ## Non-goals
@@ -17,7 +17,7 @@ shell exposes typed IPC for the existing and future settings UI.
 1. User presses `Ctrl+Shift+Space` anywhere → the main window toggles visible/hidden and
    is focused when shown. If registration fails, the app remains usable and logs the reason.
 2. User closes the main window → the close event is prevented and the window hides while
-   the sidecar remains running. User chooses **Show AgentOS** in the tray → it is shown and focused.
+   the sidecar remains running. User chooses **Show Orbavel** in the tray → it is shown and focused.
 3. User chooses **Launch at login** in the tray or invokes `set_autostart` → the native
    autostart entry is enabled/disabled and the checkmark reflects the resulting state. OS/plugin errors return a
    friendly IPC error; they never terminate the shell.
@@ -35,7 +35,7 @@ shell exposes typed IPC for the existing and future settings UI.
 - IPC: `get_autostart() -> bool`; `set_autostart(enabled: bool) -> Result<bool, String>`;
   `set_global_shortcut(shortcut: String) -> Result<String, String>`. Invalid or unavailable shortcuts return a
   user-safe error string.
-- Tray: **Show AgentOS**, checked **Launch at login**, disabled **Backend: starting**, separator, **Quit**.
+- Tray: **Show Orbavel**, checked **Launch at login**, disabled **Backend: starting**, separator, **Quit**.
   The backend item is updated from `backend://status` events.
 - Initial global shortcut: `Ctrl+Shift+Space`. It toggles the `main` window. **Since P6.1 it opens the radial menu at
   the pointer** (SPEC-P6.1); the main window is reached from the menu's centre or the tray.

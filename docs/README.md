@@ -1,4 +1,4 @@
-# AgentOS Core — Documentation Index
+# Orbavel Core — Documentation Index
 
 Each file is self-contained. **Load only the file your task needs** — this is cheaper than reading the code.
 
@@ -35,7 +35,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 ## 30-second summary
 
 - **Monorepo**: `backend/` = FastAPI + LangGraph backend (Python 3.11+), `frontend/` = React 19 + Vite + Tailwind 4 SPA.
-- **Desktop (v1.0)**: `apps/desktop/` = Tauri 2 shell + React UI; it starts the same backend as a local sidecar (`agentosd`, SQLite, a local token instead of JWT). Shared TS packages in `packages/` (pnpm workspace).
+- **Desktop (v1.0)**: `apps/desktop/` = Tauri 2 shell + React UI; it starts the same backend as a local sidecar (`orbaveld`, SQLite, a local token instead of JWT). Shared TS packages in `packages/` (pnpm workspace).
 - **Flow**: browser → `POST /api/v1/chat/stream` (JWT) → supervisor LangGraph → worker agent (research / coder / vision / gmail / calendar) → tools. Side-effecting tools (`send_email`, `create_calendar_event`) call `interrupt()` and wait for human approval.
 - **State**: Postgres holds users, audit logs, encrypted Google tokens, pgvector memory and LangGraph checkpoints (paused approvals survive restarts).
 - **LLM**: Groq (`GROQ_MODEL`, default `qwen/qwen3.8-27b`).

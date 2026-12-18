@@ -117,5 +117,5 @@ at most `max_bytes + 1` and refuses larger; checks that the opened file (`fstat`
   folder, secret name, unsupported type, directory, missing file, size bound; suffix → kind map.
 - [x] Pipeline: chunks, cache hit without parsing, changed bytes re-extracted, oversized cached value ignored,
   failures not cached, refused files never parsed, PDF revision follows the parser version.
-- [x] 140 search tests pass (2 skipped), lint clean, Python 3.11. The frozen `agentosd` (spawn + `freeze_support`) is
+- [x] 140 search tests pass (2 skipped), lint clean, Python 3.11. The frozen `orbaveld` (spawn + `freeze_support`) is
   verified with the P1.9 installer smoke test.

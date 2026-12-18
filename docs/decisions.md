@@ -500,3 +500,14 @@ text instead. SPEC-P4.4.
 file-search text and cost quota. Alternatives rejected: the model on every keystroke (latency, cost, privacy), no
 model at all (misses "the slides I made for the board in March"), trusting the model's output as filters (it could
 invent words or dates and silently hide files).
+
+## D-56 The product is named Orbavel; old installs keep their data (2026-12-18)
+**Decision:** Display name Orbavel; CLI, package, data folder and keychain service `orbavel`; sidecar `orbaveld`; env
+prefix `ORBAVEL`; identifier `dev.orbavel.desktop`. Kept on purpose: the GitHub repository (`agentos-core`, also in the
+update feed URL), the extension publisher identity `agentos` (signatures and the shipped key belong to it) and the
+stored ids of D-31. An old data folder is renamed as a whole on the first desktop start; when that is not safe the old
+folder stays in use and the log and `doctor` say so. An existing database file keeps its name. Old keychain entries are
+read and copied forward, and deleted together with the new ones. `AGENTOS_*` variables still work. Details: SPEC-P7.4
+"Existing data".
+**Why:** The owner delegated the choice. Renaming the folder in one step cannot leave half-moved data, and renaming a
+database next to its `-wal` file could. A silent fresh start would look like data loss, so every other case is reported.

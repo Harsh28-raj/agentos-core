@@ -9,7 +9,7 @@ Build an NSIS installer containing the desktop shell and frozen backend locally.
 Code signing, automatic updates, and data wiping are release work in phase 7.
 
 ## User flows
-1. Download and run the installer; launch AgentOS and wait for the bundled backend to become ready.
+1. Download and run the installer; launch Orbavel and wait for the bundled backend to become ready.
 2. Close the window to the tray, restore it, and quit; the backend stops with the shell.
 3. Reinstall or uninstall without losing user data. Errors in building or finding the bundle fail the local build.
 
@@ -40,10 +40,10 @@ pricing. Record the installer size and installed startup measurements when a rea
 - 2026-12-06 part 2: the first hand click on tray → Quit **hung** the installed app (both processes alive, 0 % CPU):
   `RunEvent::Exit` blocks the main thread on `supervisor.stop()`, whose `Stopped` status reached the tray's
   `MenuItem::set_text`, which waits for the main thread from a background thread. Fix: `tray::update_backend_status`
-  queues the label change with `run_on_main_thread` (GOTCHAS). Killing the hung shell took `agentosd` down in 1.4 s
+  queues the label change with `run_on_main_thread` (GOTCHAS). Killing the hung shell took `orbaveld` down in 1.4 s
   (Job Object safety net). Rebuilt installer 65.53 MiB (8 min, `-j 2`, loaded machine); reinstalled over the test
   copy, `/health` 200 after 39.6 s (first start after install, CPU 76-88 %); tray → Quit by hand: `desktop.exe` and
-  `agentosd.exe` both gone within 2.7 s. `uninstall.exe /S` removed the program files; `~\.agentos` unchanged
+  `orbaveld.exe` both gone within 2.7 s. `uninstall.exe /S` removed the program files; `~\.orbavel` unchanged
   (6 files, 3 MB, `config.toml` + `data`).
 - NSIS installer: 62.96 MiB. Silent installation into an isolated test folder succeeded; its bundled sidecar
   passed handshake, health and shutdown checks (10.17 s startup, 167 MiB idle, 0.70 s shutdown).

@@ -1,16 +1,16 @@
-# AgentOS — Product Vision & Build Spec
+# Orbavel — Product Vision & Build Spec
 
 > **Superseded in part (2026-12-02, D-37):** the build plan is now [FINAL_PLAN.md](FINAL_PLAN.md). Where the two conflict
 > (extensions instead of in-process plugins, phase order, estimates, search scope), follow FINAL_PLAN.md. Detailed
 > feature specs here still apply where FINAL_PLAN.md is silent.
 
-> **Purpose of this file:** Single source of truth for what AgentOS is becoming. Any developer or AI coding agent working on this repo should read this first, then follow the Release Plan in order.
+> **Purpose of this file:** Single source of truth for what Orbavel is becoming. Any developer or AI coding agent working on this repo should read this first, then follow the Release Plan in order.
 
 ---
 
 ## 1. One-line Vision
 
-**AgentOS is an open-source, local-first desktop AI agent** that lives on your laptop, opens with one hotkey as a radial (donut) menu at your cursor, and proactively tells you what matters: your mail, calendar, laptop health, app usage, AI token spend, and any file you need — with a full multi-agent assistant behind it.
+**Orbavel is an open-source, local-first desktop AI agent** that lives on your laptop, opens with one hotkey as a radial (donut) menu at your cursor, and proactively tells you what matters: your mail, calendar, laptop health, app usage, AI token spend, and any file you need — with a full multi-agent assistant behind it.
 
 Installable by anyone with one terminal command. All data stays on the user's machine.
 
@@ -71,14 +71,14 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - Sandboxed code execution
 - Tool outputs (emails, web pages, files) treated as untrusted data, never as instructions (prompt-injection defense — already built)
 - Localhost API: the token is always required; a Host-header check is added on top of it against DNS rebinding, never instead of it (D-5)
-- **No telemetry.** Nothing is sent to the AgentOS project unless the user opts in
-- **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `agentos wipe` deletes `~/.agentos/` and keychain entries
+- **No telemetry.** Nothing is sent to the Orbavel project unless the user opts in
+- **Data retention:** collectors keep raw samples 30 days, then daily aggregates only (configurable). `orbavel wipe` deletes `~/.orbavel/` and keychain entries
 
 ### 3.4 Open Source
-- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install agentos`) and a downloadable installer
+- One-command install (`irm .../install.ps1 | iex`, `curl -fsSL .../install.sh | sh`, `uv tool install orbavel`) and a downloadable installer
 - **v1.0 ships unsigned builds** with step-by-step bypass instructions in the docs (SmartScreen "More info → Run anyway", and the equivalent for `irm | iex`). Code signing for the installer and Tauri binary comes after v1.0 (D-22)
-- Auto-update (Tauri updater for the app, version check for the daemon) and an **uninstaller** that removes the app, the daemon autostart entry and, if the user chooses, `~/.agentos/` and keychain entries (v1.0)
-- `agentos init` setup wizard (LLM key, Gmail connect, folders to index)
+- Auto-update (Tauri updater for the app, version check for the daemon) and an **uninstaller** that removes the app, the daemon autostart entry and, if the user chooses, `~/.orbavel/` and keychain entries (v1.0)
+- `orbavel init` setup wizard (LLM key, Gmail connect, folders to index)
 - BYOK (Groq / OpenAI / Anthropic / any OpenAI-compatible host) or fully offline via Ollama — see §4.3
 - Plugin system so the community can add segments
 - Windows first (v0.1–v1.1), then macOS (v1.2) and Linux (v1.3) — see §4.2
@@ -86,13 +86,13 @@ Verified against the code on 2026-11-27; the full audit is in [GAP_LIST.md](GAP_
 - **v0.2 launch kit:** `LICENSE`, `CONTRIBUTING.md`, a root `SECURITY.md` (how to report a vulnerability; the internal rules stay in `docs/SECURITY.md`), issue and PR templates, `good first issue` labels on a starter set of issues, and a README with install steps and a demo GIF
 
 ### 3.5 Token Optimization (track → find waste → optimize)
-LLM cost is the biggest running cost of any agent. AgentOS measures it, explains where it is wasted, and reduces it
+LLM cost is the biggest running cost of any agent. Orbavel measures it, explains where it is wasted, and reduces it
 in its own agent — and proves the saving on the eval set without losing quality.
 
 **Level 1 — Track** (v0.2, the AI Usage Tracker): how much was spent, where, on which model and project.
 
 **Level 2 — Insights / waste detector** (v0.2.x): analyses the tracker data and reports concrete waste. This is
-what sets AgentOS apart from existing Claude Code usage parsers, so it ships right after the tracker. Examples:
+what sets Orbavel apart from existing Claude Code usage parsers, so it ships right after the tracker. Examples:
 - "Your system prompt is 3k tokens and repeats on every call — turn on prompt caching."
 - "The same file was read 6 times in this session."
 - "A tool output was 15k tokens but only ~200 were used."
@@ -101,7 +101,7 @@ what sets AgentOS apart from existing Claude Code usage parsers, so it ships rig
 
 Each insight = `(detector, evidence, estimated tokens/$ wasted, suggested fix)`.
 
-**Level 3 — Optimize** (v1.1, after v1.0): applied automatically inside AgentOS's own agent.
+**Level 3 — Optimize** (v1.1, after v1.0): applied automatically inside Orbavel's own agent.
 
 | Technique | What it does | Today |
 |---|---|---|
@@ -126,9 +126,9 @@ agreed threshold.
 
 
 ### 3.6 Works without an LLM key
-AgentOS must be useful before the user adds any key (D-21):
+Orbavel must be useful before the user adds any key (D-21):
 - **No key needed:** AI Usage tracker and waste detector (parsing and rules only), Usage segment and collectors,
-  Health, semantic file search, the Morning Brief's cached cards, the OTP card, and the `agentos usage` CLI.
+  Health, semantic file search, the Morning Brief's cached cards, the OTP card, and the `orbavel usage` CLI.
 - **Key (or Ollama) needed:** chat and the agents, mail summaries and Important/FYI classification, Watches reply
   classification, and the brief's streamed LLM summary. Without one, these show "Add a key or install Ollama" and
   the rest of the segment still works (e.g. mail falls back to Gmail's own categories; a watch still reports "new
@@ -148,7 +148,7 @@ AgentOS must be useful before the user adds any key (D-21):
 └──────────────────┬──────────────────────────┘
                    │ HTTP/SSE on localhost + auth token
 ┌──────────────────▼──────────────────────────┐
-│  agentosd — background daemon (FastAPI)      │
+│  orbaveld — background daemon (FastAPI)      │
 │  ├── core/        agent, memory, HITL        │
 │  ├── collectors/  system, app usage, AI usage│
 │  ├── indexer/     file watcher + embeddings  │
@@ -157,7 +157,7 @@ AgentOS must be useful before the user adds any key (D-21):
 │  ├── providers/   groq, openai, ollama, ...  │
 │  └── platform/    windows / macos / linux    │
 └──────────────────┬──────────────────────────┘
-          Local storage in ~/.agentos/
+          Local storage in ~/.orbavel/
           (SQLite + local vector store)
 ```
 
@@ -170,7 +170,7 @@ AgentOS must be useful before the user adds any key (D-21):
 6. **Storage behind an interface.** Default for desktop installs: SQLite tables + async SQLite LangGraph checkpointer + local vector store (e.g. sqlite-vec). Existing Postgres/pgvector path stays supported for server/Docker mode. Paused approvals must survive a restart in both modes (D-3).
 7. **Plugin contract.** Every segment (including built-ins) = `manifest.json` + backend router + React component. Built-in segments use the same contract community plugins will use.
 8. **Platform layer.** All OS-specific calls (foreground window, battery report, startup apps) go through `platform/`. Never call Windows APIs directly from features. See §4.2.
-9. **Config** at `~/.agentos/config.toml` in desktop mode (env vars still override, and stay the only source in server mode); data at `~/.agentos/data/`.
+9. **Config** at `~/.orbavel/config.toml` in desktop mode (env vars still override, and stay the only source in server mode); data at `~/.orbavel/data/`.
 
 ### 4.2 Cross-platform
 Windows ships first; macOS follows in v1.2 and Linux in v1.3 (D-9). The code is written for all three from day one
@@ -202,8 +202,8 @@ fakes for the shared logic. The Tauri build job joins the matrix as each OS ship
 v1.2, Linux in v1.3.
 
 ### 4.3 Scaling and rate limits
-**Why scale is not a central problem.** AgentOS is local-first and BYOK: every install runs on the user's own machine
-with the user's own provider keys (or Ollama with no key). There is no central AgentOS server, so 1,000 users means
+**Why scale is not a central problem.** Orbavel is local-first and BYOK: every install runs on the user's own machine
+with the user's own provider keys (or Ollama with no key). There is no central Orbavel server, so 1,000 users means
 1,000 separate provider quotas, not one shared one. The project's own key is only used by the maintainer and the
 public demo.
 
@@ -245,7 +245,7 @@ The existing layout stays; new packages are added inside it (D-2). No folder ren
 ```
 agentos-core/
 ├── apps/desktop/          # NEW: Tauri + React (donut, brief, chat)
-├── backend/               # = the daemon (agentosd)
+├── backend/               # = the daemon (orbaveld)
 │   ├── app/
 │   │   ├── ai/            # existing: agent graph, agents, tools, guardrails
 │   │   ├── core/          # existing: config, auth, HITL
@@ -281,7 +281,7 @@ ai_usage(source, model, project, input_tokens, output_tokens,
          cache_read_tokens, cache_write_tokens, cost_usd, timestamp)
 ```
 Sources (in priority order):
-1. AgentOS itself — exact. Comes from `turn_metrics` once the provider layer records cost and cache tokens per call (v0.1); episodic logs have no token data today
+1. Orbavel itself — exact. Comes from `turn_metrics` once the provider layer records cost and cache tokens per call (v0.1); episodic logs have no token data today
 2. Claude Code local session logs (`~/.claude/projects/**/*.jsonl`) — exact, parse incrementally, usage fields only (D-6)
 3. Provider usage/cost APIs (Anthropic, OpenAI) with user-supplied admin key — optional
 4. Web chat apps (claude.ai, ChatGPT): tokens unavailable → show time spent from app-usage collector only
@@ -291,7 +291,7 @@ Features: day/week/month totals, breakdown by source/model/project, cache saving
 
 Two front ends over the same backend queries:
 - **Web UI:** the existing Insights page.
-- **CLI:** `agentos usage` prints the same numbers in the terminal, e.g. `agentos usage --period week --by model`,
+- **CLI:** `orbavel usage` prints the same numbers in the terminal, e.g. `orbavel usage --period week --by model`,
   with `--json` for scripts. It reads the local SQLite store directly, so it works without the server or UI running.
 
 ### 6.3 Semantic File Search
@@ -391,7 +391,7 @@ human approval with the full preview. Nothing is sent automatically.
 any follow-up suggestions (§6.7).
 
 **Privacy:** matching, polling and storage are local; only the matched message is sent to the LLM for
-classification. No email bodies are stored or logged; `agentos wipe` deletes watches.
+classification. No email bodies are stored or logged; `orbavel wipe` deletes watches.
 
 ### 6.10 Scheduler (v0.3)
 A minimal job runner inside the daemon, not a separate service: `scheduler.every(seconds, job)` runs async jobs on
@@ -411,22 +411,22 @@ existing backend and web UI (D-4).
 - **Launch after v1.0.** The project is built end-to-end through v1.0 first, then launched publicly (D-32). v0.1 to
   v0.6 are internal milestones: the repo stays private, the launch kit is prepared along the way and published at the
   v1.0 launch. The existing public web demo stays up with its protections.
-- **New name before launch.** "AgentOS" is a working name (too common, and taken on PyPI). The product name lives in
-  one constant so the rename is one small change; no final logo or brand assets until then (D-31).
+- **New name before launch.** Done: the working name "AgentOS" (too common, and taken on PyPI) became Orbavel (D-56).
+  The product name lives in one constant (D-31).
 - **Standalone packages after v1.0.** The usage tracker, file search, health/collectors and providers are published
   as separate packages after v1.0. They are built as self-contained modules now: no imports from agent or core code,
   minimal dependencies, their own tests; the main app depends on them, never the reverse (D-33).
 
 | Version | Scope |
 |---|---|
-| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `agentos` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq (thin wrapper on a generic OpenAI-compatible provider) + Ollama**, fallback across providers, retry with backoff + `Retry-After`, circuit breaker, friendly limit messages with reset time (§4.3) · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.agentos/` paths via `platformdirs`) · desktop mode: local user, localhost token **and LLM keys** in keychain, Host check, `~/.agentos/config.toml`. Daemon starts and keyless features work **without an LLM key** (no-key test in CI, §3.6). Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
-| **v0.2 — AI Usage Tracker** | **launch kit** (MIT `LICENSE`, `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates, `good first issue` labels, README with install steps + demo GIF) · **OpenAI + Anthropic providers** · **demo protections** (20 messages/day, session-only BYOK, out-of-quota banner; §4.3) · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · AgentOS + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `agentos usage` CLI command. **Open-source launch hook** |
+| **v0.1 — Foundations** | ruff + backend tests on the Windows/macOS/Ubuntu CI matrix · `create_agent` migration · packaging (`pyproject.toml`, `orbavel` command) · Alembic migrations (`render_as_batch=True` for SQLite) · cost + cache tokens per call in `turn_metrics` + `pricing.json` · provider interface with **Groq (thin wrapper on a generic OpenAI-compatible provider) + Ollama**, fallback across providers, retry with backoff + `Retry-After`, circuit breaker, friendly limit messages with reset time (§4.3) · SQLite checkpointer + local vector store (approvals survive restart) · **`platform/` layer skeleton** (abstract `Platform` class, OS selection, "unsupported" results; first users: keychain access and `~/.orbavel/` paths via `platformdirs`) · desktop mode: local user, localhost token **and LLM keys** in keychain, Host check, `~/.orbavel/config.toml`. Daemon starts and keyless features work **without an LLM key** (no-key test in CI, §3.6). Web version unchanged. Work order: [GAP_LIST.md §6](GAP_LIST.md) |
+| **v0.2 — AI Usage Tracker** | **launch kit** (MIT `LICENSE`, `CONTRIBUTING.md`, root `SECURITY.md`, issue/PR templates, `good first issue` labels, README with install steps + demo GIF) · **OpenAI + Anthropic providers** · **demo protections** (20 messages/day, session-only BYOK, out-of-quota banner; §4.3) · **plugin contract** (`manifest.json` + backend router + React component; AI Usage is the first segment built on it, rendered in the web UI) · Orbavel + Claude Code sources; day/week/month totals, by source/model/project, cache savings, budget alerts, forecast — on the existing Insights page **and** the `orbavel usage` CLI command. **Open-source launch hook** |
 | **v0.2.x — Waste detector** | Token-waste insights (§3.5 Level 2) · baseline cost/tokens-per-task on the eval set |
 | **v0.3 — Desktop shell** | Tauri app + hotkey + donut · daemon autostart · Windows `platform/` implementations (autostart, notifications, startup apps, OS updates) · **scheduler** (minimal, §6.10) · **system collector** (CPU / RAM / disk every 30 s → SQLite, 30-day retention) · then Chat segment + Health segment (disk / RAM / CPU rules) on the plugin contract · Windows code sandbox · Tauri build in CI. Requires the plugin contract (v0.2) and the `platform/` skeleton (v0.1) |
 | **v0.4** | App usage + battery collectors + Usage segment + battery-health rule (< 80%) in the Health segment |
 | **v0.5** | Semantic File Search (local embeddings, works without a key) · **search eval set of 30–50 labelled queries**; target: right file in top 5 for 80%+ |
 | **v0.6** | Mail (OTP redaction + card, summary, classification) + **Watches** (§6.9) + Calendar plugins |
-| **v1.0 — public launch** | Rename to the final name (D-31) · repo made public with the launch kit (D-32) · Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `agentos wipe` · `agentos init` wizard · docs · eval metrics in README · demo video |
+| **v1.0 — public launch** | Rename to the final name (D-31) · repo made public with the launch kit (D-32) · Morning Brief · one-command installer + downloadable installer (**unsigned**, bypass steps in docs) · auto-update · **uninstaller** + `orbavel wipe` · `orbavel init` wizard · docs · eval metrics in README · demo video |
 | **after v1.0** | Publish the standalone packages: usage tracker, file search, health/collectors, providers (D-33) |
 | **v1.1** | **Optimizer layer** (§3.5 Level 3) + before/after cost-vs-quality eval report in the README |
 | **v1.2 — macOS** | `platform/macos.py` (§4.2 table) · launchd autostart · permission prompts (Screen Recording for window titles) · macOS sandbox · signed + notarized `.dmg` · macOS Tauri build in CI |

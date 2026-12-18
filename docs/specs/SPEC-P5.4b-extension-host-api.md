@@ -24,7 +24,7 @@ tomorrow, when am I free?". Mail (P5.2) adds its endpoints on the same API.
   user = the local desktop user (same lookup as the local-token path) → `ExtensionCaller(ext, user)`.
 - `app/routers/ext_host.py` (`/api/v1/ext-host`, desktop only): `GET /calendar/agenda?day=` → `require(ext,
   "calendar")` (403 `PermissionDenied`) → the same `CalendarAgenda` as `/calendar/agenda` (P5.4a) for the local user.
-- Base URL: `http://127.0.0.1:<PORT>`; `agentos serve` sets `PORT` from `--port` before the app loads
+- Base URL: `http://127.0.0.1:<PORT>`; `orbavel serve` sets `PORT` from `--port` before the app loads
   (`config.PORT`, default 10000).
 - `extensions/calendar` (core runtime, `permissions: ["calendar"]`, `read_only_tools: ["calendar_agenda"]`): module
   `calendar_ext`, `HostClient` from the env (httpx, 15 s timeout), tool `calendar_agenda(day="today"|"tomorrow")`

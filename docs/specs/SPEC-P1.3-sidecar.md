@@ -7,7 +7,7 @@ Opening the desktop app starts the local backend automatically; the UI knows whe
 a crash restarts it; closing the app (or the app crashing) never leaves a backend process behind.
 
 ## Non-goals
-Freezing the backend into `agentosd.exe` (P1.4: until then the shell runs `agentos` from PATH, i.e.
+Freezing the backend into `orbaveld.exe` (P1.4: until then the shell runs `orbavel` from PATH, i.e.
 `pip install -e backend`). Tray/hotkey (P1.5). API calls from the UI (P1.2/P1.7).
 
 ## Reuse (OpenJarvis `frontend/src-tauri/src/lib.rs`, commit 2e3203b, Apache-2.0)
@@ -17,7 +17,7 @@ direct child; we add a Windows Job Object and an exit-with-parent pipe for the w
 
 ## User flows
 1. App opens → status `starting` → backend healthy → `ready {baseUrl, token}` (UI shows "Connected").
-2. Backend fails to start (no `agentos` on PATH, port taken, crash on import) → retries with back-off
+2. Backend fails to start (no `orbavel` on PATH, port taken, crash on import) → retries with back-off
    (1 s, 2 s, 4 s … 30 s); 5 failures within 2 minutes → `failed {reason, stderrTail}`; UI shows the reason and a
    **Retry** button (`restart_backend`).
 3. Backend dies while running → `restarting {attempt}` → same back-off → `ready` again (new port and token reuse).
@@ -25,11 +25,11 @@ direct child; we add a Windows Job Object and an exit-with-parent pipe for the w
    backend also exits when its stdin closes (all OSes).
 
 ## Contract
-**Backend (`agentos serve`)**
+**Backend (`orbavel serve`)**
 - `GET /health` → `200 {"status": "ok"}`. No auth, no data. The desktop Host check still applies.
 - `--handshake` (desktop mode only, else exit 2): before serving, prints exactly one line to stdout:
   `{"event": "handshake", "port": <int>, "token": "<local token>"}`. Stdout is a private pipe to the shell; the
-  token is the same one `agentos token` prints.
+  token is the same one `orbavel token` prints.
 - `--exit-with-parent`: a daemon thread reads stdin; at EOF (parent gone) it asks uvicorn to shut down gracefully
   and hard-exits after 5 s. Not combinable with `--reload`.
 
@@ -38,9 +38,9 @@ direct child; we add a Windows Job Object and an exit-with-parent pipe for the w
   payload on every change.
 - `BackendStatus = {state: "starting"|"ready"|"restarting"|"failed"|"stopped", baseUrl?, token?, attempt?,
   reason?, stderrTail?}`; `baseUrl`/`token` only when `ready`.
-- Sidecar command resolution: env `AGENTOS_SIDECAR` (path to an executable, dev override) → bundled `agentosd` next
-  to the shell executable (P1.4) → `agentos` on PATH. Args: `serve --port <free port> --handshake
-  --exit-with-parent`; env `AGENTOS_MODE=desktop`. Names come from `src-tauri/src/brand.rs` (rename touchpoint, D-31).
+- Sidecar command resolution: env `ORBAVEL_SIDECAR` (path to an executable, dev override) → bundled `orbaveld` next
+  to the shell executable (P1.4) → `orbavel` on PATH. Args: `serve --port <free port> --handshake
+  --exit-with-parent`; env `ORBAVEL_MODE=desktop`. Names come from `src-tauri/src/brand.rs` (rename touchpoint, D-31).
   Debug builds with no override and no bundled sidecar run `python -m app.cli` from the repo's `backend/`.
 
 ## Design (Rust, one concern per module, `lib.rs` wires)
@@ -75,7 +75,7 @@ the existing keychain token.
 - Rust: handshake parsing (valid, garbage, missing token, wrong event); back-off schedule and give-up window;
   `health_ok` against a local test listener (200, 503, closed port); command resolution order; stderr tail cap.
 - Manual (Windows): `pnpm --filter desktop tauri dev` → Connected; kill the backend in Task Manager → restarts;
-  close the app → no `python`/`agentos` processes left.
+  close the app → no `python`/`orbavel` processes left.
 
 ## Acceptance criteria
 - [x] All flows above work on Windows; checks green (clippy, cargo test 14/14, desktop lint/TS 7/related tests, changed

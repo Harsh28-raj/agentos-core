@@ -93,22 +93,22 @@ approvals_requested, errors, fallback_turns, tool_calls}, top_tools: [{tool, cou
 
 ## AI usage — `GET /usage/summary?period=week&by=source`
 The caller's AI spending for the current `day` / `week` / `month` (in `DEFAULT_TIMEZONE`; weeks start Monday),
-broken down `by` `source` (AgentOS, Claude Code), `model`, `project` or `day`. Each call first pulls in new usage
-(AgentOS turns; Claude Code logs **in desktop mode only**, D-28). Response:
+broken down `by` `source` (Orbavel, Claude Code), `model`, `project` or `day`. Each call first pulls in new usage
+(Orbavel turns; Claude Code logs **in desktop mode only**, D-28). Response:
 `{period, by, timezone, start, end, now, totals: {requests, input_tokens, output_tokens, cache_read_tokens,
 cache_write_tokens, cost_usd, unpriced_requests, cache_savings_usd}, breakdown: [{key, ...same fields}],
 forecast_cost_usd, budget: {limit_usd, spent_usd, percent, status, forecast_status} | null, claude_code, cost_basis}`.
 `forecast_cost_usd` is linear to the end of the period (null in its first 2%). `budget` uses
 `USAGE_BUDGET_WEEKLY_USD` / `USAGE_BUDGET_MONTHLY_USD`; `status` is `ok`, `warning` (≥ 80%) or `over` (≥ 100%).
 Costs are API-equivalent list prices. Strictly per user. Bad `period` / `by` → 422.
-The same report in a terminal: `agentos usage [--period day|week|month] [--by source|model|project|day] [--json]`.
+The same report in a terminal: `orbavel usage [--period day|week|month] [--by source|model|project|day] [--json]`.
 
 ## Waste insights — `GET /usage/waste?period=week`
 Where the caller could save (waste detector, vision §3.5 Level 2), from usage fields only (D-6, D-35):
 `{period, note, insights: [{detector, title, evidence, wasted_tokens, wasted_usd, fix, scope}], more, wasted_usd,
 spent_usd, share, claude_code}`, most expensive first (top 10; `more` = how many were left out). Detectors:
 `bloated_context`, `low_cache`, `unused_cache_writes`, `big_model_small_job`. Amounts are **upper-bound** estimates at
-API list prices. Refreshes usage first, like `/usage/summary`. Strictly per user. Terminal: `agentos usage --waste`.
+API list prices. Refreshes usage first, like `/usage/summary`. Strictly per user. Terminal: `orbavel usage --waste`.
 
 ## Laptop health (desktop mode only) — `GET /health/report`
 Auth required; 404 in server mode (SPEC-P2.5). Returns `{status: ok|warning|critical|unknown, checked_at, metrics:
@@ -287,6 +287,6 @@ Settings: `groq_model`, `default_timezone`, `usage_budget_weekly_usd`, `usage_bu
 normally written by `PUT /extensions/{id}/enabled`).
 
 ## Health
-`GET /` → `{"status": "AgentOS Backend is running smoothly! 🚀"}` (no `/api/v1` prefix, no auth).
+`GET /` → `{"status": "Orbavel Backend is running smoothly! 🚀"}` (no `/api/v1` prefix, no auth).
 `GET /health` → `{"status": "ok"}`: liveness for the desktop shell (SPEC-P1.3). No prefix, no auth, no data; the
 desktop Host check still applies. Readiness details stay in `GET /api/v1/system/status`.

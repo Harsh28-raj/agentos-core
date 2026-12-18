@@ -1,6 +1,6 @@
-# AgentOS Frontend
+# Orbavel Frontend
 
-React 19 + TypeScript + Vite + Tailwind CSS 4 single-page app for AgentOS (landing page, auth, dashboard with
+React 19 + TypeScript + Vite + Tailwind CSS 4 single-page app for Orbavel (landing page, auth, dashboard with
 streaming chat, approval card, live tool status, tool activity and episodic memory).
 
 ```bash
