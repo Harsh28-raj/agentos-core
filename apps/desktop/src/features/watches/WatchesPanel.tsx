@@ -1,5 +1,8 @@
 import type { Watch, WatchEvent, WatchSuggestion } from 'api-client'
+import { Radar, Plus } from 'lucide-react'
+import { useState } from 'react'
 
+import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
 import { setChatDraft } from '../../lib/chatDraft'
@@ -24,28 +27,66 @@ const date = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numer
 /** Watches (SPEC-P5.3): what the user waits for, what came back, and suggestions from sent mail. */
 export function WatchesPanel() {
   const { data, error, isPending } = useWatches()
+  const [followupsOnly, setFollowupsOnly] = useState(false)
+  const navigate = useNavigate()
   const watches = data?.watches ?? []
   const watching = watches.filter((w) => WATCHING.includes(w.status))
   const past = watches.filter((w) => !WATCHING.includes(w.status))
+  const followups = watching.filter((w) => w.status === 'followup_due')
+  const visible = followupsOnly ? followups : watching
+  const openChat = () => {
+    setChatDraft('Tell me when ')
+    navigate('chat')
+  }
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="font-display text-2xl font-semibold">Watches</h1>
-      <p className="text-sm text-fg-muted">
-        Get told when someone replies. Ask in Chat (&ldquo;tell me when Stripe replies&rdquo;) or pick a suggestion.
-      </p>
-      {isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
-      {error && <p className={ui.error}>{error.message}</p>}
-      {data && (
-        <Section title="Watching">
-          {watching.length === 0 ? <p className={ui.hint}>Nothing watched yet.</p> : <WatchList watches={watching} />}
-        </Section>
-      )}
-      <Suggestions />
+    <div className="workspace-page @container">
+      <PageHeader icon={Radar} title="Watches" description="Track replies and keep follow-ups in view.">
+        <button type="button" className={cx(ui.button, ui.primary)} onClick={openChat}>
+          <Plus aria-hidden size={17} />
+          New watch in Chat
+        </button>
+      </PageHeader>
+      {isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
+      {error && <p className={ui.error} role="alert">{error.message}</p>}
+      <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1.4fr)_minmax(17rem,1fr)]">
+        {data && (
+          <Section title="Watching">
+            <WatchFilters activeCount={watching.length} followupCount={followups.length}
+                          followupsOnly={followupsOnly} onChange={setFollowupsOnly} />
+            {visible.length > 0 ? <WatchList watches={visible} /> : (
+              <p className={ui.hint}>{followupsOnly ? 'No follow-ups are due.' : 'Nothing watched yet.'}</p>
+            )}
+          </Section>
+        )}
+        <Suggestions />
+      </div>
       {past.length > 0 && (
         <Section title="Done">
           <WatchList watches={past} />
         </Section>
       )}
+    </div>
+  )
+}
+
+interface WatchFiltersProps {
+  activeCount: number
+  followupCount: number
+  followupsOnly: boolean
+  onChange: (followupsOnly: boolean) => void
+}
+
+function WatchFilters({ activeCount, followupCount, followupsOnly, onChange }: WatchFiltersProps) {
+  return (
+    <div role="group" aria-label="Show watches" className="flex flex-wrap gap-2 pb-1">
+      <button type="button" aria-pressed={!followupsOnly} onClick={() => onChange(false)}
+              className={cx(ui.button, followupsOnly ? ui.secondary : ui.primary)}>
+        All active <span aria-hidden>{activeCount}</span>
+      </button>
+      <button type="button" aria-pressed={followupsOnly} onClick={() => onChange(true)}
+              className={cx(ui.button, followupsOnly ? ui.primary : ui.secondary)}>
+        Needs follow-up <span aria-hidden>{followupCount}</span>
+      </button>
     </div>
   )
 }
@@ -67,16 +108,16 @@ function WatchRow({ watch }: { watch: Watch }) {
   }
   const isWatching = WATCHING.includes(watch.status)
   return (
-    <li className="flex flex-col gap-1 text-sm">
+    <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-medium text-fg">{watch.label}</span>
-        <span className={cx('text-xs', watch.status === 'followup_due' ? 'text-warning' : 'text-fg-muted')}>
+        <span className={cx('max-w-1/2 rounded-full bg-subtle/70 px-2 py-0.5 text-right text-xs', watch.status === 'followup_due' ? 'text-warning' : 'text-fg-muted')}>
           {STATUS_TEXT[watch.status]}
         </span>
       </div>
       {watch.last_event && <EventLine event={watch.last_event} />}
       {isWatching && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {watch.status === 'followup_due' && (
             <button type="button" className={cx(ui.button, ui.primary)} onClick={draft}>
               Draft follow-up
@@ -129,9 +170,9 @@ function SuggestionRow({ suggestion }: { suggestion: WatchSuggestion }) {
     })
   const busy = create.isPending || dismiss.isPending
   return (
-    <li className="flex items-center gap-2 text-sm">
-      <span className="min-w-0 flex-1 truncate">{suggestion.label}</span>
-      <span className="text-xs text-fg-muted">{date(suggestion.sent_at)}</span>
+    <li className="grid grid-cols-[auto_auto] items-center justify-start gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
+      <span className="col-span-2 break-words font-medium">{suggestion.label}</span>
+      <span className="col-span-2 text-xs text-fg-muted">{date(suggestion.sent_at)}</span>
       <button type="button" className={cx(ui.button, ui.primary)} disabled={busy} onClick={watch}
               aria-label={`Watch ${suggestion.label}`}>
         Watch

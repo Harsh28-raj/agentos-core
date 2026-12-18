@@ -1,7 +1,9 @@
 import type { UsageGroup, UsagePeriod, UsageSummary, WasteSummary } from 'api-client'
+import { ChartNoAxesCombined } from 'lucide-react'
 import { useState } from 'react'
 import { formatTokens, formatUsd } from 'shared/format'
 
+import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
 import { Choice } from './Choice'
@@ -31,13 +33,12 @@ export function UsagePanel() {
   const waste = useUsageWaste(period)
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl font-semibold">AI Usage</h1>
+    <div className="workspace-page @container">
+      <PageHeader icon={ChartNoAxesCombined} title="AI Usage" description="What your AI tools cost and where you could save.">
         <Choice label="Period" options={PERIODS} value={period} onChange={setPeriod} />
-      </header>
-      {summary.isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
-      {summary.error && <p className={ui.error}>{summary.error.message}</p>}
+      </PageHeader>
+      {summary.isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
+      {summary.error && <p className={ui.error} role="alert">{summary.error.message}</p>}
       {summary.data && <SummaryView summary={summary.data} by={by} onBy={setBy} />}
       {waste.data && <WasteView waste={waste.data} />}
     </div>
@@ -50,8 +51,8 @@ function SummaryView({ summary, by, onBy }: { summary: UsageSummary; by: UsageGr
     return <p className="text-fg-muted">No AI usage recorded in this period yet.</p>
   }
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="grid min-w-0 gap-4">
+      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
         <Tile label="Spent" value={formatUsd(totals.cost_usd)} hint={`${totals.requests} requests`} />
         <Tile label="Tokens" value={formatTokens(totals.input_tokens + totals.output_tokens)}
               hint={`${formatTokens(totals.output_tokens)} out`} />
@@ -60,33 +61,52 @@ function SummaryView({ summary, by, onBy }: { summary: UsageSummary; by: UsageGr
               hint="at this pace" />
       </div>
       {summary.cost_basis && <p className={ui.hint}>Costs are {summary.cost_basis}.</p>}
-      {summary.budget && <Budget budget={summary.budget} />}
-      <Section title="Breakdown">
-        <Choice label="Group by" options={GROUPS} value={by} onChange={onBy} />
-        <table className="w-full text-sm">
-          <thead className="text-left text-fg-subtle">
-            <tr><th className="py-1 font-normal">{GROUPS.find((g) => g.id === by)?.label}</th>
-              <th className="py-1 text-right font-normal">Tokens</th><th className="py-1 text-right font-normal">Cost</th></tr>
-          </thead>
-          <tbody>
-            {summary.breakdown.slice(0, TOP_ROWS).map((row) => (
-              <tr key={row.key} className="border-t border-line">
-                <td className="selectable max-w-0 truncate py-1.5" title={row.key}>{row.key}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatTokens(row.input_tokens + row.output_tokens)}</td>
-                <td className="py-1.5 text-right tabular-nums">{formatUsd(row.cost_usd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Section>
+      <div className={summary.budget ? 'grid items-start gap-4 @3xl:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)]' : 'grid gap-4'}>
+        <Breakdown summary={summary} by={by} onBy={onBy} />
+        {summary.budget && <Budget budget={summary.budget} />}
+      </div>
       {!summary.claude_code && <p className={ui.hint}>Claude Code usage is read in desktop mode only.</p>}
-    </>
+    </div>
+  )
+}
+
+function Breakdown({ summary, by, onBy }: { summary: UsageSummary; by: UsageGroup; onBy: (g: UsageGroup) => void }) {
+  const rows = summary.breakdown.slice(0, TOP_ROWS)
+  const highestCost = Math.max(0, ...rows.map((row) => row.cost_usd))
+  return (
+    <Section title="Breakdown">
+      <Choice label="Group by" options={GROUPS} value={by} onChange={onBy} />
+      <table className="w-full text-sm">
+        <thead className="text-left text-fg-subtle">
+          <tr>
+            <th scope="col" className="py-1 font-normal">{GROUPS.find((group) => group.id === by)?.label}</th>
+            <th scope="col" className="py-1 text-right font-normal">Tokens</th>
+            <th scope="col" className="py-1 text-right font-normal">Cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-t border-line">
+              <th scope="row" className="selectable max-w-0 py-2 pr-3 text-left font-medium">
+                <span className="block truncate" title={row.key}>{row.key}</span>
+                <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-subtle/65" aria-hidden>
+                  <span className="block h-full rounded-full bg-linear-to-r from-accent/65 to-accent"
+                        style={{ width: `${highestCost > 0 ? (row.cost_usd / highestCost) * 100 : 0}%` }} />
+                </span>
+              </th>
+              <td className="py-2 text-right tabular-nums">{formatTokens(row.input_tokens + row.output_tokens)}</td>
+              <td className="py-2 pl-2 text-right tabular-nums">{formatUsd(row.cost_usd)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
   )
 }
 
 function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-3">
+    <div className="glass-panel flex min-w-0 flex-col gap-1 rounded-xl p-4">
       <p className="hud-label text-fg-subtle">{label}</p>
       <p className="font-display text-xl font-semibold tabular-nums">{value}</p>
       <p className={ui.hint}>{hint}</p>
@@ -97,19 +117,22 @@ function Tile({ label, value, hint }: { label: string; value: string; hint: stri
 const BUDGET_TEXT = { ok: 'Within budget', warning: 'Close to budget', over: 'Over budget' } as const
 
 function Budget({ budget }: { budget: NonNullable<UsageSummary['budget']> }) {
-  const percent = Math.min(budget.percent, 100)
+  const percent = Math.max(0, Math.min(budget.percent, 100))
   return (
-    <div className="flex flex-col gap-1" aria-label="Budget">
-      <div className="flex justify-between text-sm">
+    <Section title="Budget">
+      <p className="font-display text-2xl font-semibold tabular-nums">{Math.round(budget.percent)}% used</p>
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
         <span>{BUDGET_TEXT[budget.status]}</span>
-        <span className="tabular-nums">{formatUsd(budget.spent_usd)} of {formatUsd(budget.limit_usd)}</span>
+        <span className="tabular-nums text-fg-muted">
+          {formatUsd(budget.spent_usd)} of {formatUsd(budget.limit_usd)}
+        </span>
       </div>
-      <div className="h-1.5 rounded-full bg-subtle" role="meter" aria-valuenow={Math.round(budget.percent)}
+      <div className="h-2.5 overflow-hidden rounded-full bg-subtle" role="meter" aria-valuenow={Math.round(percent)}
            aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
         <div className={cx('h-full rounded-full', budget.status === 'ok' ? 'bg-accent' : 'bg-danger')}
              style={{ width: `${percent}%` }} />
       </div>
-    </div>
+    </Section>
   )
 }
 

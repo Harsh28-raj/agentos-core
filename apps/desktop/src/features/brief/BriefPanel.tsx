@@ -1,9 +1,13 @@
+/* The morning overview and links to its source screens (SPEC-P6.5, SPEC-P1.10d). */
 import type { MorningBrief } from 'api-client'
+import { ArrowUpRight, Sunrise } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatDuration, formatUsd } from 'shared/format'
 
+import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
+import { useNavigate } from '../../lib/navigation/useNavigate'
 import { useBrief, useBriefSummary } from './queries'
 
 type Sections = MorningBrief['sections']
@@ -22,14 +26,14 @@ export function BriefPanel() {
   const { data, error, isPending } = useBrief()
   const { text, state } = useBriefSummary(Boolean(data?.complete))
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="font-display text-2xl font-semibold">Brief</h1>
-      {isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
+    <div className="workspace-page">
+      <PageHeader icon={Sunrise} title="Brief" description="Your meetings, important mail, and follow-ups for the day." />
+      {isPending && <Section title="Summary"><p className={ui.hint}>Waiting for the assistant to start…</p></Section>}
       {error && <p className={ui.error}>{error.message}</p>}
       {data && (
         <>
           <Section title="Summary">
-            {text && <p className="selectable whitespace-pre-line text-sm text-fg" aria-live="polite">{text}</p>}
+            {text && <p className="selectable max-w-prose whitespace-pre-line text-base leading-relaxed text-fg" aria-live="polite">{text}</p>}
             {!text && state.status !== 'error' && <p className={ui.hint}>Writing your summary…</p>}
             {state.status === 'error' && <p className={ui.hint}>{state.message}</p>}
           </Section>
@@ -42,26 +46,32 @@ export function BriefPanel() {
 
 function CardSections({ sections }: { sections: Sections }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Part title="Today" section={sections.calendar}>{(s) => <Calendar data={s} />}</Part>
-      <Part title="Mail" section={sections.mail}>{(s) => <Mail data={s} />}</Part>
-      <Part title="Watches" section={sections.watches}>{(s) => <Watches data={s} />}</Part>
-      <Part title="AI spend" section={sections.usage}>{(s) => <Usage data={s} />}</Part>
-      <Part title="Computer" section={sections.health}>{(s) => <Health data={s} />}</Part>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-4">
+      <Part title="Today" destination="calendar" action="Open Calendar" section={sections.calendar}>{(s) => <Calendar data={s} />}</Part>
+      <Part title="Mail" destination="mail" action="Open Mail" section={sections.mail}>{(s) => <Mail data={s} />}</Part>
+      <Part title="Watches" destination="watches" action="Open Watches" section={sections.watches}>{(s) => <Watches data={s} />}</Part>
+      <Part title="AI spend" destination="usage" action="Open AI Usage" section={sections.usage}>{(s) => <Usage data={s} />}</Part>
+      <Part title="Computer" destination="health" action="Open Health" section={sections.health}>{(s) => <Health data={s} />}</Part>
     </div>
   )
 }
 
 type Ok<K extends keyof Sections> = Extract<Sections[K], { status: 'ok' }>
 
-function Part<T extends { status: string }>({ title, section, children }: {
+function Part<T extends { status: string }>({ title, section, children, destination, action }: {
   title: string
   section: T
+  destination: string
+  action: string
   children: (ok: Extract<T, { status: 'ok' }>) => ReactNode
 }) {
+  const navigate = useNavigate()
   return (
     <Section title={title}>
       {section.status === 'ok' ? children(section as Extract<T, { status: 'ok' }>) : <p className={ui.hint}>{NOT_OK[section.status]}</p>}
+      <button type="button" className={cx(ui.button, ui.secondary, 'mt-auto self-start')} onClick={() => navigate(destination)}>
+        {action} <ArrowUpRight aria-hidden className="size-3.5" />
+      </button>
     </Section>
   )
 }

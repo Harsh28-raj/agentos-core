@@ -7,7 +7,7 @@ import { chooseRadial, hideRadial, type RadialTarget } from '../../lib/tauri'
 import { useDarkTheme } from '../../theme/useDarkTheme'
 import { extensionKeys } from '../extensions/queries'
 import { RadialMenu } from './RadialMenu'
-import { radialSlices, type SlicePanel } from './slices'
+import { primaryRadialSlices, radialSlices, type SlicePanel } from './slices'
 
 /** The window is hidden most of the time: no polling, the list is re-read when the menu takes focus. */
 const EXTENSIONS_STALE_MS = 60_000
@@ -22,7 +22,8 @@ export function RadialRoot({ panels }: { panels: readonly SlicePanel[] }) {
     enabled: Boolean(client),
     staleTime: EXTENSIONS_STALE_MS,
   })
-  const slices = radialSlices(panels, extensions.data?.extensions)
+  const slices = primaryRadialSlices(panels)
+  const alternateSlices = radialSlices(panels, extensions.data?.extensions)
 
   useLayoutEffect(() => {
     document.documentElement.classList.add('floating-window')
@@ -33,7 +34,7 @@ export function RadialRoot({ panels }: { panels: readonly SlicePanel[] }) {
   const close = useCallback(() => void hideRadial(), [])
   return (
     <div className="flex h-full items-center justify-center">
-      <RadialMenu slices={slices} onChoose={choose} onOpenMain={() => choose({ panel: 'home' })} onClose={close} />
+      <RadialMenu slices={slices} alternateSlices={alternateSlices} onChoose={choose} onOpenMain={() => choose({ panel: 'home' })} onClose={close} />
     </div>
   )
 }

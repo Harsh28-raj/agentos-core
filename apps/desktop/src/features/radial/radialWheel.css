@@ -1,0 +1,161 @@
+/* The 320px shortcut window owns these effects; visual and interactive edges share the same paths. */
+.shortcut-wheel {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  flex: 0 0 320px;
+  color: var(--color-fg);
+  isolation: isolate;
+  user-select: none;
+}
+.shortcut-wheel-glass {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.shortcut-wheel-title {
+  position: absolute;
+  inset: 2px 0 auto;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  color: #d5e5ff;
+  font: 650 11px var(--font-display, sans-serif);
+  line-height: 20px;
+  text-shadow: 0 1px 6px #030916, 0 0 9px #192b53;
+  pointer-events: none;
+}
+.shortcut-wheel-title::before, .shortcut-wheel-title::after {
+  content: "";
+  width: 20px;
+  height: 1px;
+  background: #90b6f181;
+}
+.shortcut-wheel-base {
+  stroke-width: .9px;
+  filter: drop-shadow(0 2px 9px #030612);
+}
+.shortcut-wheel-orbit {
+  stroke-width: 1.75px;
+  filter: drop-shadow(0 0 3px #7dcbff);
+  transform-origin: 160px 160px;
+  animation: shortcut-wheel-orbit 24s linear infinite;
+}
+.shortcut-wheel-sector {
+  stroke: #9ab6eb;
+  stroke-opacity: .58;
+  stroke-width: .95px;
+  stroke-linejoin: round;
+}
+.shortcut-wheel-sector-lit {
+  opacity: 0;
+  stroke: #7ef4ff;
+  stroke-width: 1.55px;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #4bfaff) drop-shadow(0 0 7px #29a9f9a0);
+  transition: opacity .18s ease;
+}
+.shortcut-wheel-sector-lit[data-lit="true"] { opacity: 1; }
+.shortcut-wheel-needle {
+  fill: #c2fbff;
+  filter: drop-shadow(0 0 4px #3beaff);
+  transform-origin: 160px 160px;
+  transition: transform .22s cubic-bezier(.2, .8, .24, 1);
+}
+.shortcut-wheel-wedge {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #dbe8ff;
+}
+.shortcut-wheel-wedge[data-lit="true"],
+.shortcut-wheel-wedge:focus-visible { color: #f2fdff; }
+.shortcut-wheel-label {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 76px;
+  min-height: 43px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  text-shadow: 0 1px 5px #030b21;
+}
+.shortcut-wheel-label span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 11px var(--font-display, sans-serif);
+}
+.shortcut-wheel-wedge[data-lit="true"] svg { filter: drop-shadow(0 0 4px #6aeaffaa); }
+.shortcut-wheel-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 105px;
+  height: 105px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #83ebff;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 34% 10%, #294e7d, #121c37 48%, #080f25 85%);
+  color: #f2f8ff;
+  box-shadow: inset 0 0 12px #3d83d052, 0 0 9px #58d7f680;
+  cursor: pointer;
+}
+.shortcut-wheel-hub:hover, .shortcut-wheel-hub:focus-visible { box-shadow: inset 0 0 16px #5eaeed91, 0 0 13px #77efffb7; }
+.shortcut-wheel-hub strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 16px var(--font-display, sans-serif);
+}
+.shortcut-wheel-mark {
+  width: 16px;
+  height: 15px;
+  clip-path: polygon(50% 1%, 100% 94%, 69% 85%, 50% 48%, 31% 85%, 0 94%);
+  background: linear-gradient(130deg, #6ffcff, #2a81ed 62%, #b984ff);
+}
+.shortcut-wheel-brand {
+  color: #bbd0ed;
+  font: 650 8px var(--font-display, sans-serif);
+}
+.shortcut-wheel-more {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 23px;
+  border: 1px solid #7ca5efad;
+  border-radius: 12px;
+  background: #101a35;
+  color: #dae8ff;
+  padding: 0 10px;
+  font: 650 10px var(--font-display, sans-serif);
+  cursor: pointer;
+}
+.shortcut-wheel-more:hover, .shortcut-wheel-more:focus-visible { border-color: #8deaff; color: #fff; }
+@keyframes shortcut-wheel-orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-wheel-orbit { animation: none; }
+  .shortcut-wheel-needle, .shortcut-wheel-sector-lit { transition: none; }
+}

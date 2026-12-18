@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ApiClient, HealthReport } from 'api-client'
 import { vi } from 'vitest'
 
@@ -39,6 +39,13 @@ describe('HealthPanel', () => {
     expect(screen.getByText('miner.exe')).toBeInTheDocument()
     expect(screen.getByText('1.0 GB')).toBeInTheDocument()
     expect(screen.getByText('90 MB')).toBeInTheDocument() // small processes are not rounded to 0.0 GB
+  })
+
+  it('requests a new health report when refreshed', async () => {
+    const client = fake(report())
+    renderWithApi(<HealthPanel />, client)
+    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(client.system.healthReport).toHaveBeenCalledTimes(2))
   })
 
   it('explains when nothing was measured yet', async () => {

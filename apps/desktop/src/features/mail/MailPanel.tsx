@@ -1,7 +1,12 @@
+/* Daily mail summary, message groups, and login-code placement (SPEC-P5.2a/b, SPEC-P1.10d). */
 import type { MailDigest, MailItem, MailTriage } from 'api-client'
 
+import { Mail, Settings2 } from 'lucide-react'
+
+import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
-import { ui } from '../../components/ui'
+import { cx, ui } from '../../components/ui'
+import { useNavigate } from '../../lib/navigation/useNavigate'
 import { OtpCard } from './OtpCard'
 import { useMailDigest, useMailTriage } from './queries'
 
@@ -20,10 +25,10 @@ export function MailPanel() {
   const triage = useMailTriage()
   const shown = triage.data ?? data
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="font-display text-2xl font-semibold">Mail</h1>
+    <div className="workspace-page">
+      <PageHeader icon={Mail} title="Mail" description="Review recent messages by priority." />
       <OtpCard />
-      {isPending && !shown && <p className={ui.hint}>Waiting for the assistant to start…</p>}
+      {isPending && !shown && <Section title="Recent mail"><p className={ui.hint}>Waiting for the assistant to start…</p></Section>}
       {error && !shown && <p className={ui.error}>{error.message}</p>}
       {shown?.connected && <SummaryView triage={triage.data} isPending={triage.isPending} />}
       {shown && <DigestView digest={shown} />}
@@ -39,7 +44,15 @@ function SummaryView({ triage, isPending }: { triage: MailTriage | undefined; is
 }
 
 function DigestView({ digest }: { digest: MailDigest }) {
-  if (!digest.connected) return <p className={ui.hint}>Google is not connected. Connect it in Settings → Google.</p>
+  const navigate = useNavigate()
+  if (!digest.connected) return (
+    <Section title="Google Mail">
+      <p className={ui.hint}>Google is not connected. Connect it in Settings → Google.</p>
+      <button type="button" className={cx(ui.button, ui.secondary, 'self-start')} onClick={() => navigate('settings')}>
+        <Settings2 aria-hidden className="size-4" /> Open Settings
+      </button>
+    </Section>
+  )
   const spam = digest.counts.spam ?? 0
   return (
     <>
@@ -47,29 +60,33 @@ function DigestView({ digest }: { digest: MailDigest }) {
         {`${digest.total} messages in the last ${digest.hours} hours`}
         {spam > 0 && ` (${spam} spam, not shown)`}
       </p>
-      {GROUPS.map((group) => {
-        const items = digest.messages.filter((m) => m.class === group.id)
-        return (
-          <Section key={group.id} title={`${group.title} (${digest.counts[group.id] ?? 0})`}>
-            {items.length === 0 ? (
-              <p className={ui.hint}>{group.empty}</p>
-            ) : (
-              <ul className="flex flex-col gap-2" aria-label={group.title}>
-                {items.map((item) => <MailRow key={item.id} item={item} />)}
-              </ul>
-            )}
-          </Section>
-        )
-      })}
+      <div className="@container">
+        <div className="grid items-start gap-4 @min-[40rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] @min-[40rem]:[&>section:first-child]:row-span-2">
+          {GROUPS.map((group) => {
+            const items = digest.messages.filter((m) => m.class === group.id)
+            return (
+              <Section key={group.id} title={`${group.title} (${digest.counts[group.id] ?? 0})`}>
+                {items.length === 0 ? (
+                  <p className={ui.hint}>{group.empty}</p>
+                ) : (
+                  <ul className="grid gap-2" aria-label={group.title}>
+                    {items.map((item) => <MailRow key={item.id} item={item} />)}
+                  </ul>
+                )}
+              </Section>
+            )
+          })}
+        </div>
+      </div>
     </>
   )
 }
 
 function MailRow({ item }: { item: MailItem }) {
   return (
-    <li className="flex gap-3 text-sm">
-      <span className="w-14 shrink-0 tabular-nums text-fg-muted">{time(item.received)}</span>
-      <span className="selectable flex min-w-0 flex-col">
+    <li className="flex flex-wrap items-start gap-2 rounded-lg border border-line bg-surface/55 p-3 text-sm">
+      <time dateTime={item.received} className="shrink-0 rounded-md bg-accent/10 px-2 py-0.5 font-mono text-xs tabular-nums text-accent-text">{time(item.received)}</time>
+      <span className="selectable flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">
           <span className="truncate font-medium text-fg">{item.subject}</span>
           {item.source === 'model' && (

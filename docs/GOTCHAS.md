@@ -272,3 +272,7 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   loading (numpy's OpenBLAS) waited too, holding the loader lock, so every later thread start hung and even
   `/health` stopped answering (the first memory upload froze the app; numpy at startup made every start loop).
   `sidecar._wait_for_eof` polls with `PeekNamedPipe` on Windows. Diagnose a frozen backend with `py-spy dump --pid`.
+
+- **Keep the shortcut wheel geometry in the window's logical pixels.** The SVG wedge and CSS hit area share the
+  same path. If the native 320 px window changes size, update their shared coordinate mapping so the label,
+  pointer and visible edge still agree on high-DPI monitors (SPEC-P1.10d).

@@ -81,6 +81,22 @@ describe('ChatPanel', () => {
     expect(await screen.findByText(/processed and saved to memory/)).toBeInTheDocument()
   })
 
+  it('toggles conversation history without clearing the draft', async () => {
+    renderPanel({ chat: fakeChat() } as unknown as ApiClient)
+    const history = await screen.findByRole('navigation', { name: 'Conversations' })
+    const toggle = screen.getByRole('button', { name: 'Conversations' })
+    const draft = screen.getByLabelText('Message')
+
+    fireEvent.change(draft, { target: { value: 'what is next today?' } })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(history).not.toBeVisible()
+    expect(draft).toHaveValue('what is next today?')
+
+    fireEvent.click(toggle)
+    expect(history).toBeVisible()
+  })
+
   it('shows the backend state instead of the chat until it is ready', () => {
     renderPanel(null, { state: 'starting' })
     expect(screen.getByRole('status')).toHaveTextContent('Starting the assistant')

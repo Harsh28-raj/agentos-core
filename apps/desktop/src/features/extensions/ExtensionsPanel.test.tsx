@@ -58,6 +58,16 @@ describe('ExtensionsPanel', () => {
     expect(screen.getByText('Not used yet.')).toBeInTheDocument()
   })
 
+  it('filters installed extensions by name without filtering the registry', async () => {
+    renderWithApi(<ExtensionsPanel />, fake({}, { entries: [offer()] }).client)
+    const input = await screen.findByRole('searchbox', { name: 'Find installed extensions' })
+    fireEvent.change(input, { target: { value: '  HealTH ' } })
+    expect(screen.getByRole('region', { name: 'Health' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument()
+    const available = await screen.findByRole('region', { name: 'Available' })
+    expect(await within(available).findByRole('article', { name: 'Notes Plus' })).toBeInTheDocument()
+  })
+
   it('turns an extension off and restarts a failed one', async () => {
     const { client, extensions } = fake()
     renderWithApi(<ExtensionsPanel />, client)

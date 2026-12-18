@@ -98,7 +98,7 @@ export function ThreadSidebar({ threads, loaded, activeId, busy, onSelect, onNew
                       }`}
                       title={t.title}
                     >
-                      <MessageSquare size={15} className={active ? 'text-accent-text' : 'text-fg-subtle'} aria-hidden="true" />
+                      <MessageSquare size={15} className={`shrink-0 ${active ? 'text-accent-text' : 'text-fg-subtle'}`} aria-hidden="true" />
                       <span className="truncate">{t.title}</span>
                     </button>
                     <div className={`absolute inset-y-0 right-1 flex items-center gap-0.5 ${active ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`}>

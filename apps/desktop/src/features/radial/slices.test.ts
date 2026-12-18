@@ -1,7 +1,8 @@
 import type { ExtensionView } from 'api-client'
 import { Bot, Mail, Search } from 'lucide-react'
 
-import { extensionDraft, MAX_SLICES, radialSlices, type SlicePanel, slicePositions } from './slices'
+import { extensionDraft, MAX_SLICES, primaryRadialSlices, radialSlices, type SlicePanel } from './slices'
+import { wheelSegments } from './wheelGeometry'
 
 const panels: SlicePanel[] = [
   { id: 'home', title: 'Home', icon: Bot },
@@ -14,6 +15,12 @@ const ext = (id: string, overrides: Partial<ExtensionView> = {}) =>
   ({ id, name: id.toUpperCase(), enabled: true, ui_slot: 'radial', ...overrides }) as ExtensionView
 
 describe('radialSlices', () => {
+  it('arranges six primary shortcuts in the reference order', () => {
+    const shortcuts = primaryRadialSlices(panels)
+    expect(shortcuts.map(({ id }) => id)).toEqual(['home', 'brief', 'calendar', 'health', 'search', 'chat'])
+    expect(shortcuts[0]).toMatchObject({ label: 'Today', target: { panel: 'home' } })
+  })
+
   it('fills the ring with the built-ins in order, never Home', () => {
     const slices = radialSlices(panels)
     expect(slices.map((s) => s.id)).toEqual(['chat', 'search', 'brief', 'mail', 'watches', 'calendar', 'usage', 'health'])
@@ -35,9 +42,9 @@ describe('radialSlices', () => {
   })
 })
 
-describe('slicePositions', () => {
-  it('starts at 12 o’clock and goes clockwise', () => {
-    expect(slicePositions(4, 100)).toEqual([{ x: 0, y: -100 }, { x: 100, y: 0 }, { x: 0, y: 100 }, { x: -100, y: 0 }])
-    expect(slicePositions(0, 100)).toEqual([])
+describe('wheelSegments', () => {
+  it('places the reference slices clockwise from the top boundary', () => {
+    expect(wheelSegments(6).map(({ rotation }) => rotation)).toEqual([30, 90, 150, 210, 270, 330])
+    expect(wheelSegments(0)).toEqual([])
   })
 })

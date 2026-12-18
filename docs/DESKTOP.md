@@ -36,12 +36,19 @@ Home (`features/home/`, SPEC-P1.10c):
 - **Assistant:** the greeting is built from the Brief's data; prompts go to Chat as unsent drafts.
 - **Glass (`theme/desktop.css`):** clear dark surfaces with a masked neon edge and no backdrop blur.
 
+## Navigation and page scenes
+
+Ctrl+Shift+Space opens the segmented glass wheel at the cursor. The first ring opens Today (Home), Brief, Calendar, Health, Search and Chat. More opens the original numbered destinations and eligible extension shortcuts. Pointer hover and keyboard focus highlight a slice. Press a visible slice's number or use the arrows and Enter to choose it. The center opens Home and Escape dismisses the wheel.
+
+The eleven destinations beyond Home have animated backgrounds with different motifs and a shared color palette. Backgrounds dissolve as you switch pages. Moving the mouse gently shifts the lighting and artwork. Reduced motion keeps the scenes still, and hidden documents pause their background animations. The pages use responsive glass layouts and keep their existing data and actions.
+
 ## File map
 
 | Path | Responsibility |
 |---|---|
 | `src/main.tsx` | Fonts, CSS, `QueryClientProvider` → `App` |
 | `src/app/App.tsx` | Layout: sidebar (brand + one button per panel, `aria-current`) and the active panel; follows the OS theme |
+| `src/app/scenes/` | Page scene themes and line art keyed by panel ID, animated behind the main scroll surface by `WorkspaceStage`. Home has its own artwork and skips this scene layer. |
 | `src/app/panels.ts` | `Panel` (`id`, `title`, `icon`, `Component`) and the `PANELS` registry: a new feature is one entry |
 | `src/features/<name>/` | One folder per feature, exporting its `Panel` from `panel.ts` (`home` now) |
 | `src/lib/tauri.ts` | The only module that calls Tauri; typed wrappers that return `null` outside Tauri (`getAppInfo`, backend status/restart/events, `pickFolder`, `checkForUpdate` / `installUpdate` / `onUpdateAvailable`, `windowView` (main / radial / orb by window label), `chooseRadial` / `hideRadial` / `onRadialOpen`, `expandOrb` / `openMainFromOrb` / `setOrbEnabled` / `onOrbCollapsed`) |
@@ -59,7 +66,7 @@ Home (`features/home/`, SPEC-P1.10c):
 | `src/components/` | Shared UI: `ui.ts` (class recipes: button / primary / secondary / danger / input / label / hint / error, `cx`), `Section` |
 | `src/features/core/` | The AI core (SPEC-P1.10): `AiCore` (3D when WebGL works, CSS `CoreFallback` while the lazy chunk loads or without WebGL, `CoreRings` HUD rings), `AiCoreCanvas` (three.js, lazy chunk: icosphere `ShaderMaterial` + additive glow plane = 2 draw calls; runs at the display refresh rate; pauses on `visibilitychange` / off-screen; one still frame under reduced motion; uniforms glide to the target look; disposes everything; `?perf` collects render times in `window.__coreStats`), `look.ts` (`coreLook(state)`: colours, energy, speed, label per backend state), `shaders.ts` (GLSL, simplex noise MIT), `webgl.ts` |
 | `src/components/HudFrame.tsx` | Decorative 1 px corner brackets around content |
-| `src/features/radial/` | Radial menu (SPEC-P6.1): `slices.ts` (`radialSlices`: up to 3 enabled `ui_slot: radial` extensions by name, then Chat, Search, Brief, Mail, Watches, Calendar, Usage, Health, 8 in all; `slicePositions`), `RadialMenu` (`role=menu` ring, 1-8 / arrows / Enter / Esc, centre = Home), `RadialRoot` (the `radial` window: transparent page, extensions list cached 60 s, no polling). `main.tsx` renders it when `windowView() === 'radial'`; the shell opens the chosen panel on `radial://open`; `lib/chatDraft.onChatDraft` reaches an open Chat panel |
+| `src/features/radial/` | Shortcut wheel (SPEC-P6.1, SPEC-P1.10d). `RadialMenu` and `wheelGeometry` share the geometry for each visible wedge and its hit area. `slices.ts` provides the primary six and an alternate ring with up to three eligible extensions. `RadialRoot` uses the transparent `radial` window. The shell opens the chosen panel via `radial://open` and passes extension drafts to Chat. |
 | `src/features/orb/` | Floating orb (SPEC-P6.2): `OrbRoot` (the `orb` window: orb ⇄ quick chat, resized by the shell first, `orb://collapsed` resets it), `OrbButton` (CSS core, no WebGL; click → quick chat after 250 ms, double-click → app; drag from the ring; unread badge, 9+), `QuickChat` (`useChatSession` on a fresh thread, `ChatTranscript`, New chat / Open app / Collapse / Esc), `orbSetting.ts` + `OrbSection` (Settings → Floating orb, localStorage, sent to the shell by the main window on start) |
 | `src/features/palette/` | Command palette (SPEC-P6.3): Ctrl+K / Cmd+K toggles, ↑/↓ + Enter, Esc; rows: math answer (Enter copies), Start Menu apps (Enter opens via `fast.openApp`), matching panels, "Ask the agent" (fills the Chat composer through `lib/chatDraft.ts`, never sends); `useFastAnswer(text)` debounced 80 ms |
 | `src/features/calendar/` | Calendar panel (SPEC-P5.4a): Today / Tomorrow tabs, events (time range or "All day", title, location) and free slots from `/calendar/agenda`; times shown as sent (the backend's timezone); `useAgenda(day)` refetches every 5 min; points to Settings → Google when not connected |

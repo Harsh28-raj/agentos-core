@@ -1,0 +1,31 @@
+/* The chat transcript and history scroll separately on wide windows. */
+.workspace-page.workspace-chat {
+  container: workspace-chat / inline-size;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: min(34rem, 100%);
+  height: 100%;
+  gap: clamp(.65rem, 2vw, 1.15rem);
+  padding: clamp(.7rem, 2vw, 1.65rem);
+}
+.workspace-chat .workspace-header { margin: 0; }
+.chat-body {
+  display: grid;
+  grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
+  gap: clamp(.55rem, 1.6vw, 1rem);
+  min-height: 0;
+}
+.chat-body[data-history-open="false"] { grid-template-columns: minmax(0, 1fr); }
+.chat-history, .chat-conversation { min-width: 0; min-height: 0; border-radius: 1rem; }
+/* Explicit 0-minimum column: an implicit `auto` column grows to the longest unwrapped title and spills. */
+.chat-history { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; }
+.chat-history[hidden] { display: none; }
+.chat-conversation { display: flex; flex-direction: column; overflow: hidden; }
+.chat-composer { background: rgb(var(--surface) / .57); }
+.chat-suggestion:hover, .chat-suggestion:focus-visible { border-color: var(--color-accent); }
+
+@container workspace-chat (max-width: 39rem) {
+  .chat-body { grid-template-columns: minmax(0, 1fr); }
+  .chat-body[data-history-open="true"] { grid-template-rows: minmax(0, 9rem) minmax(15rem, 1fr); }
+  .chat-history { max-height: 9rem; }
+}

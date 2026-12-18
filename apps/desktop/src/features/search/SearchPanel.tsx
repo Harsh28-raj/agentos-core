@@ -1,8 +1,11 @@
+/* Local file and content search workspace (SPEC-P4.5, SPEC-P1.10d). */
 import type { SearchIntent, SearchResults, SearchStatus } from 'api-client'
-import { File, Folder, FolderOpen, Sparkles } from 'lucide-react'
+import { File, Folder, FolderOpen, Search, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { formatBytes } from 'shared/format'
 
+import { PageHeader } from '../../components/PageHeader'
+import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { type FileRequest, fileRequest } from './intent'
@@ -11,6 +14,7 @@ import {
 } from './queries'
 
 const DEBOUNCE_MS = 150
+const EXAMPLES = { files: ['invoice pdf from last month', 'slides'], content: ['meeting notes', 'project budget'] } as const
 const MODES: { id: SearchMode; label: string }[] = [
   { id: 'files', label: 'Files' },
   { id: 'content', label: 'Contents' },
@@ -43,27 +47,45 @@ export function SearchPanel() {
   }
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="font-display text-2xl font-semibold">Search</h1>
-      <input
-        className={ui.input}
-        type="search"
-        autoFocus
-        aria-label="Search"
-        placeholder={mode === 'files' ? 'File or folder name…' : 'What the document says…'}
-        value={text}
-        onChange={(e) => changeText(e.target.value)}
-        onKeyDown={(e) => onKeyDown(e.key)}
-      />
-      <div role="tablist" aria-label="Search in" className="flex gap-2">
-        {MODES.map((m) => (
-          <button key={m.id} type="button" role="tab" aria-selected={mode === m.id}
-                  className={cx(ui.button, mode === m.id ? ui.primary : ui.secondary)} onClick={() => changeMode(m.id)}>
-            {m.label}
-          </button>
-        ))}
+    <div className="workspace-page">
+      <PageHeader icon={Search} title="Search" description="Find a file by name or search inside your indexed documents." />
+      <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+        <div className="relative">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-accent-text" />
+          <input
+            className={cx(ui.input, 'min-h-12 rounded-xl pl-10 text-base')}
+            type="search"
+            autoFocus
+            aria-label="Search"
+            placeholder={mode === 'files' ? 'File or folder name…' : 'What the document says…'}
+            value={text}
+            onChange={(e) => changeText(e.target.value)}
+            onKeyDown={(e) => onKeyDown(e.key)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div role="tablist" aria-label="Search in" className="flex gap-1 rounded-lg border border-line-strong bg-canvas/65 p-1">
+            {MODES.map((m) => (
+              <button key={m.id} type="button" role="tab" aria-selected={mode === m.id}
+                      className={cx(ui.button, mode === m.id ? ui.primary : ui.secondary)} onClick={() => changeMode(m.id)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <StatusLine mode={mode} />
+        </div>
       </div>
-      <StatusLine mode={mode} />
+      {!text.trim() && (
+        <Section title="Try a search">
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLES[mode].map((example) => (
+              <button key={example} type="button" className={cx(ui.button, ui.secondary)} onClick={() => changeText(example)}>
+                {example}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
       {open.error && <p className={ui.error}>{open.error.message}</p>}
       {settled && (mode === 'files'
         ? <FileSearch text={settled} model={modelFor === settled} exact={exactFor === settled}
@@ -168,9 +190,11 @@ function Results({ data, error, isFetching, children }: ResultsProps) {
   if (!data.available) return <p className={ui.hint}>{data.reason}</p>
   if (data.results.length === 0) return isFetching ? null : <p className={ui.hint}>Nothing found.</p>
   return (
-    <ul className="flex flex-col divide-y divide-line rounded-lg border border-line bg-surface" aria-label="Results">
-      {children}
-    </ul>
+    <Section title="Results">
+      <ul className="grid gap-2" aria-label="Results">
+        {children}
+      </ul>
+    </Section>
   )
 }
 
@@ -185,14 +209,14 @@ interface RowProps {
 
 function ResultRow({ path, icon, title, subtitle, meta, onOpen }: RowProps) {
   return (
-    <li className="flex items-start gap-3 p-3">
-      <span className="mt-0.5 text-fg-subtle">{icon}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-line bg-surface/60 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+      <span className="rounded-lg bg-accent/10 p-2 text-accent-text">{icon}</span>
+      <div className="flex min-w-0 flex-col gap-0.5">
         <p className="selectable truncate text-sm font-medium" title={path}>{title}</p>
         <p className="selectable line-clamp-2 text-xs text-fg-muted">{subtitle}</p>
         <p className={ui.hint}>{meta}</p>
       </div>
-      <div className="flex shrink-0 gap-1">
+      <div className="col-start-2 flex flex-wrap gap-1 sm:col-start-3">
         <button type="button" className={cx(ui.button, ui.secondary)} aria-label={`Open ${title}`}
                 onClick={() => onOpen({ path, action: 'open' })}>
           Open

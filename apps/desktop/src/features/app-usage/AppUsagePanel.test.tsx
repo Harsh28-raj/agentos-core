@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ApiClient, AppUsageSummary } from 'api-client'
 import { vi } from 'vitest'
 
@@ -34,9 +34,13 @@ describe('AppUsagePanel', () => {
     expect(screen.queryByRole('list', { name: 'Per day' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Last 7 days' }))
     await waitFor(() => expect(appUsage).toHaveBeenCalledWith('week'))
-    expect(await screen.findByRole('list', { name: 'Per day' })).toBeInTheDocument()
+    const chart = await screen.findByRole('list', { name: 'Per day' })
     const bars = screen.getAllByTestId('day-bar')
     expect(bars.map((bar) => bar.style.height)).toEqual(['3%', '100%'])
+    const firstDay = within(chart).getAllByRole('button')[0]!
+    fireEvent.click(firstDay)
+    expect(firstDay).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/1 min$/)).toBeInTheDocument()
     // jsdom has no layout: guard the structure that gives the % height a sized parent (bars were 0 px tall)
     for (const bar of bars) {
       expect(bar.parentElement).toHaveClass('flex-1')

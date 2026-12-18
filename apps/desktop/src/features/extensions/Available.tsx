@@ -24,10 +24,10 @@ export function Available() {
 function Offer({ entry }: { entry: RegistryEntry }) {
   const [reviewing, setReviewing] = useState(false)
   return (
-    <article aria-label={entry.name} className="flex flex-col gap-2 border-t border-line pt-3 first-of-type:border-t-0 first-of-type:pt-0">
-      <header className="flex items-start justify-between gap-4">
+    <article aria-label={entry.name} className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h3 className="flex items-center gap-2 font-medium">
+          <h3 className="flex flex-wrap items-center gap-2 font-medium">
             {entry.name}
             <span className={ui.hint}>v{entry.version}</span>
             {entry.full_trust && <span className="rounded-sm bg-danger/10 px-1.5 py-0.5 text-xs text-danger">Full trust</span>}

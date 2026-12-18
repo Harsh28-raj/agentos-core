@@ -10,6 +10,8 @@ import { useShellEvent } from '../lib/useShellEvent'
 import { useDarkTheme } from '../theme/useDarkTheme'
 import { DesktopSidebar } from './DesktopSidebar'
 import { type Panel, PANELS } from './panels'
+import { sceneColors, sceneFor } from './scenes/themes'
+import { WorkspaceStage } from './scenes/WorkspaceStage'
 
 interface AppProps {
   panels?: readonly Panel[]
@@ -22,6 +24,7 @@ export function App({ panels = PANELS }: AppProps) {
   useDarkTheme()
   const [activeId, setActiveId] = useState(() => panels.find(({ id }) => id === 'home')?.id ?? panels[0]?.id ?? '')
   const active = panels.find((panel) => panel.id === activeId) ?? panels[0]
+  const scene = sceneFor(active?.id ?? '')
   useRadialOpen(panels, setActiveId)
 
   return (
@@ -29,12 +32,13 @@ export function App({ panels = PANELS }: AppProps) {
       <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}>
         <div className="hud-backdrop desktop-shell flex h-full text-fg">
           <DesktopSidebar panels={panels} activeId={active?.id} onOpen={setActiveId} />
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <WorkspaceStage panelId={active?.id ?? ''}>
             <AnimatePresence mode="wait" initial={false}>
               {active && (
                 <motion.div
                   key={active.id}
-                  className="h-full"
+                  className={scene ? 'workspace-destination h-full' : 'h-full'}
+                  style={scene ? sceneColors(scene) : undefined}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
@@ -43,7 +47,7 @@ export function App({ panels = PANELS }: AppProps) {
                 </motion.div>
               )}
             </AnimatePresence>
-          </main>
+          </WorkspaceStage>
           <CommandPalette panels={panels} onNavigate={setActiveId} />
           <NotificationToasts onOpen={setActiveId} />
         </div>

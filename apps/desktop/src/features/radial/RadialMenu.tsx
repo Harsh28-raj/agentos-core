@@ -1,82 +1,181 @@
-import { useEffect, useRef } from 'react'
+/* Segmented glass navigation in the shortcut window (SPEC-P1.10d). */
+import { Ellipsis } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { BRAND } from 'shared/brand'
 
 import type { RadialTarget } from '../../lib/tauri'
-import { type RadialSlice, slicePositions } from './slices'
-
-/** Ring radius (centre of each button) inside the 320 px window (SPEC-P6.1). */
-const RING_RADIUS = 112
+import type { RadialSlice } from './slices'
+import { wheelSegments } from './wheelGeometry'
+import './radialWheel.css'
 
 interface RadialMenuProps {
-  slices: readonly RadialSlice[]
-  onChoose: (target: RadialTarget) => void
-  /** The centre button: show the main window (on Home). */
-  onOpenMain: () => void
-  onClose: () => void
+  readonly slices: readonly RadialSlice[]
+  readonly alternateSlices?: readonly RadialSlice[]
+  readonly onChoose: (target: RadialTarget) => void
+  readonly onOpenMain: () => void
+  readonly onClose: () => void
 }
 
-/** The ring of slices. Keys: 1-8 choose a slice, arrows move between slices, Enter chooses, Esc closes. */
-export function RadialMenu({ slices, onChoose, onOpenMain, onClose }: RadialMenuProps) {
+const ENTRANCE_MS = 260
+
+const ARROW_STEP: Readonly<Record<string, number>> = {
+  ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1,
+}
+
+export function RadialMenu({ slices, alternateSlices, onChoose, onOpenMain, onClose }: RadialMenuProps) {
+  const [showMore, setShowMore] = useState(false)
+  const [pointer, setPointer] = useState<number | null>(null)
+  const [focus, setFocus] = useState<number | null>(null)
+  const wheel = useRef<HTMLDivElement>(null)
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
-  const positions = slicePositions(slices.length, RING_RADIUS)
+  const visible = showMore && alternateSlices?.length ? alternateSlices : slices
+  const segments = wheelSegments(visible.length)
+  const lit = pointer ?? focus ?? 0
+
+  function changeRing(next: boolean) {
+    setPointer(null)
+    setFocus(null)
+    setShowMore(next)
+  }
+
+  function choose(target: RadialTarget) {
+    changeRing(false)
+    onChoose(target)
+  }
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
+    let entrance: Animation | undefined
+    function reveal() {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      entrance?.cancel()
+      entrance = wheel.current?.animate?.(
+        [{ opacity: 0.44, scale: 0.94 }, { opacity: 1, scale: 1 }],
+        { duration: ENTRANCE_MS, easing: 'cubic-bezier(.2,.8,.25,1)' },
+      )
+    }
+    reveal()
+    window.addEventListener('focus', reveal)
+    return () => {
+      window.removeEventListener('focus', reveal)
+      entrance?.cancel()
+    }
+  }, [])
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
+        changeRing(false)
         onClose()
         return
       }
-      const number = Number(event.key)
-      if (Number.isInteger(number) && number >= 1 && number <= slices.length) {
+      const slice = /^[1-8]$/.test(event.key) ? visible[Number(event.key) - 1] : undefined
+      if (slice) {
         event.preventDefault()
-        onChoose(slices[number - 1]!.target)
+        changeRing(false)
+        onChoose(slice.target)
         return
       }
-      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-      if (step && slices.length > 0) {
-        event.preventDefault()
-        const current = buttons.current.findIndex((b) => b === document.activeElement)
-        const next = current < 0 ? (step > 0 ? 0 : slices.length - 1) : (current + step + slices.length) % slices.length
-        buttons.current[next]?.focus()
-      }
+      const step = ARROW_STEP[event.key]
+      if (!step || !visible.length) return
+      event.preventDefault()
+      const current = visible.findIndex((_, index) => buttons.current[index] === document.activeElement)
+      const next = current < 0 ? (step > 0 ? 0 : visible.length - 1) : (current + step + visible.length) % visible.length
+      buttons.current[next]?.focus()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [slices, onChoose, onClose])
+    function reset() { changeRing(false) }
+    window.addEventListener('keydown', handleKey)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', handleKey)
+      window.removeEventListener('blur', reset)
+    }
+  }, [visible, onChoose, onClose])
 
   return (
-    <div role="menu" aria-label="Radial menu" className="relative h-80 w-80 select-none">
-      <div aria-hidden="true" className="absolute inset-3 rounded-full border border-line bg-surface/90 shadow-[0_0_40px_rgb(var(--accent)/0.18)] backdrop-blur" />
-      {slices.map((slice, i) => {
-        const { x, y } = positions[i]!
-        const Icon = slice.icon
+    <div ref={wheel} role="menu" aria-label="Radial menu" className="shortcut-wheel">
+      <div aria-hidden="true" className="shortcut-wheel-title">Switch view</div>
+      <WheelGlass segments={segments} lit={lit} />
+      {visible.map(({ id, label, icon: Icon, target }, index) => {
+        const segment = segments[index]!
         return (
-          <button
-            key={slice.id}
-            ref={(el) => {
-              buttons.current[i] = el
-            }}
-            type="button"
-            role="menuitem"
-            aria-keyshortcuts={String(i + 1)}
-            onClick={() => onChoose(slice.target)}
-            style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
-            className="absolute flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 cursor-pointer flex-col items-center justify-center gap-1 rounded-full border border-transparent text-fg-muted transition-colors duration-150 hover:border-accent/40 hover:bg-accent/10 hover:text-fg focus-visible:border-accent/60 focus-visible:text-fg"
+          <button key={id} type="button" role="menuitem" aria-label={label}
+            aria-keyshortcuts={String(index + 1)} data-lit={index === lit}
+            className="shortcut-wheel-wedge" style={{ clipPath: `path("${segment.path}")` }}
+            ref={(node) => { buttons.current[index] = node }}
+            onPointerEnter={() => setPointer(index)} onPointerLeave={() => setPointer(null)}
+            onFocus={() => { setPointer(null); setFocus(index) }} onBlur={() => setFocus(null)}
+            onClick={() => choose(target)}
           >
-            <Icon aria-hidden size={20} />
-            <span className="max-w-14 truncate text-[10px] leading-tight">{slice.label}</span>
+            <span className="shortcut-wheel-label" style={{ left: segment.x, top: segment.y }} aria-hidden="true">
+              <Icon size={19} />
+              <span title={label}>{label}</span>
+            </span>
           </button>
         )
       })}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={onOpenMain}
-        className="absolute left-1/2 top-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-accent/40 bg-accent/10 text-center font-display text-xs font-semibold tracking-wide text-fg hover:bg-accent/20"
+      <button className="shortcut-wheel-hub" type="button" role="menuitem" aria-label={`Open ${BRAND.name} home`} title="Open Home"
+        onClick={() => { changeRing(false); onOpenMain() }}
       >
-        {`Open ${BRAND.name}`}
+        <strong>Today</strong>
+        <span className="shortcut-wheel-mark" aria-hidden="true" />
+        <span className="shortcut-wheel-brand">{BRAND.name}</span>
       </button>
+      {Boolean(alternateSlices?.length) && (
+        <button className="shortcut-wheel-more" type="button" role="menuitem"
+          aria-label={showMore ? 'Back to main shortcuts' : 'More shortcuts'}
+          onClick={() => changeRing(!showMore)}
+        >
+          <Ellipsis size={15} aria-hidden="true" />
+          {showMore ? 'Back' : 'More'}
+        </button>
+      )}
     </div>
+  )
+}
+
+interface GlassProps {
+  readonly segments: ReturnType<typeof wheelSegments>
+  readonly lit: number
+}
+
+function WheelGlass({ segments, lit }: GlassProps) {
+  const id = useId()
+  return (
+    <svg className="shortcut-wheel-glass" viewBox="0 0 320 320" aria-hidden="true">
+      <defs>
+        <radialGradient id={`${id}-base`} cx="50%" cy="48%">
+          <stop stopColor="#141c3d" /><stop offset="1" stopColor="#080e22" />
+        </radialGradient>
+        <linearGradient id={`${id}-rim`} x2="1" y2="1">
+          <stop stopColor="#66eaff" /><stop offset=".36" stopColor="#213963" />
+          <stop offset=".67" stopColor="#9d71f4" /><stop offset="1" stopColor="#65e8ff" />
+        </linearGradient>
+        <radialGradient id={`${id}-glass`} cx="27%" cy="16%" r="100%">
+          <stop stopColor="#3e5788" /><stop offset=".62" stopColor="#162447" /><stop offset="1" stopColor="#101935" />
+        </radialGradient>
+        <radialGradient id={`${id}-violet`} cx="50%" cy="19%" r="100%">
+          <stop stopColor="#514678" /><stop offset=".62" stopColor="#252c57" /><stop offset="1" stopColor="#161f42" />
+        </radialGradient>
+        <radialGradient id={`${id}-lit`} cx="64%" cy="19%" r="96%">
+          <stop stopColor="#1188a5" /><stop offset=".53" stopColor="#0d4d72" /><stop offset="1" stopColor="#163d62" />
+        </radialGradient>
+      </defs>
+      <circle className="shortcut-wheel-base" cx="160" cy="160" r="138" fill={`url(#${id}-base)`} stroke={`url(#${id}-rim)`} />
+      <circle cx="160" cy="160" r="143" fill="none" stroke={`url(#${id}-rim)`} strokeWidth=".65" opacity=".7" />
+      <circle className="shortcut-wheel-orbit" cx="160" cy="160" r="145" fill="none" stroke={`url(#${id}-rim)`}
+        pathLength="100" strokeDasharray="6 29 2 21 3 39" strokeLinecap="round" />
+      {segments.map(({ path, rotation }, index) => (
+        <g key={rotation}>
+          <path d={path} className="shortcut-wheel-sector" fill={`url(#${id}-${index % 2 ? 'violet' : 'glass'})`} />
+          <path d={path} className="shortcut-wheel-sector-lit" data-lit={index === lit} fill={`url(#${id}-lit)`} />
+        </g>
+      ))}
+      {segments[lit] && (
+        <g className="shortcut-wheel-needle" style={{ transform: `rotate(${segments[lit].rotation}deg)` }}>
+          <path d="M 160 93 L 153 111 L 167 111 Z" />
+        </g>
+      )}
+    </svg>
   )
 }

@@ -48,6 +48,18 @@ describe('SearchPanel', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(200) })
   }
 
+  it('uses the selected search mode when choosing an example', async () => {
+    const { client, search } = fake()
+    renderWithApi(<SearchPanel />, client)
+    fireEvent.click(screen.getByRole('tab', { name: 'Contents' }))
+    fireEvent.click(screen.getByRole('button', { name: 'project budget' }))
+
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('project budget')
+    await act(async () => { await vi.advanceTimersByTimeAsync(200) })
+    await waitFor(() => expect(search.content).toHaveBeenCalledWith('project budget'))
+    expect(search.files).not.toHaveBeenCalled()
+  })
+
   it('searches file names once typing settles and shows size and folder', async () => {
     const { client, search } = fake()
     renderWithApi(<SearchPanel />, client)

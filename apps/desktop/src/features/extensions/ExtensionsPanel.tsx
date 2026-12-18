@@ -1,6 +1,8 @@
 import type { ExtensionState, ExtensionView, ExtensionsOverview } from 'api-client'
+import { Puzzle, Search } from 'lucide-react'
 import { useState } from 'react'
 
+import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
 import { Available } from './Available'
@@ -30,10 +32,10 @@ const NEEDS_RESTART: ReadonlySet<ExtensionState> = new Set(['failed', 'crashed']
 export function ExtensionsPanel() {
   const { data, error, isPending } = useExtensions()
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="font-display text-2xl font-semibold">Extensions</h1>
-      {isPending && <p className={ui.hint}>Waiting for the assistant to start…</p>}
-      {error && <p className={ui.error}>{error.message}</p>}
+    <div className="workspace-page @container">
+      <PageHeader icon={Puzzle} title="Extensions" description="Add tools to the assistant and see how each one is doing." />
+      {isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
+      {error && <p className={ui.error} role="alert">{error.message}</p>}
       {data && <Overview overview={data} />}
     </div>
   )
@@ -42,21 +44,50 @@ export function ExtensionsPanel() {
 function Overview({ overview }: { overview: ExtensionsOverview }) {
   if (!overview.available) return <p className={ui.hint}>{overview.reason}</p>
   return (
-    <>
-      <p className={ui.hint}>Extensions start the first time the assistant needs them.</p>
-      {overview.extensions.length === 0 && <p className={ui.hint}>No extensions are installed.</p>}
-      {overview.extensions.map((ext) => <ExtensionCard key={ext.id} ext={ext} />)}
-      <Available />
-      {overview.problems.length > 0 && (
-        <Section title="Could not be loaded">
-          <ul className="flex flex-col gap-1 text-sm">
-            {overview.problems.map((p) => (
-              <li key={p.folder}><span className="font-medium">{p.folder}</span>: <span className="text-fg-muted">{p.reason}</span></li>
-            ))}
-          </ul>
-        </Section>
-      )}
-    </>
+    <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1.55fr)_minmax(17rem,1fr)]">
+      <Installed extensions={overview.extensions} />
+      <div className="grid min-w-0 content-start gap-4">
+        <Available />
+        {overview.problems.length > 0 && (
+          <Section title="Could not be loaded">
+            <ul className="flex flex-col gap-1 text-sm">
+              {overview.problems.map((problem) => (
+                <li key={problem.folder} className="break-words">
+                  <span className="font-medium">{problem.folder}</span>: <span className="text-fg-muted">{problem.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Installed({ extensions }: { extensions: ExtensionsOverview['extensions'] }) {
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLocaleLowerCase()
+  const matches = term
+    ? extensions.filter((extension) => extension.name.toLocaleLowerCase().includes(term))
+    : extensions
+  return (
+    <div className="grid min-w-0 content-start gap-3">
+      <Section title="Installed" description="Extensions start the first time the assistant needs them.">
+        {extensions.length > 0 && (
+          <label className={ui.label}>
+            Find installed extensions
+            <span className="relative">
+              <Search aria-hidden size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-accent" />
+              <input type="search" className={cx(ui.input, 'pl-9')} value={query}
+                     onChange={(event) => setQuery(event.target.value)} />
+            </span>
+          </label>
+        )}
+        {extensions.length === 0 && <p className={ui.hint}>No extensions are installed.</p>}
+        {extensions.length > 0 && matches.length === 0 && <p className={ui.hint} role="status">No matching extensions.</p>}
+      </Section>
+      {matches.map((ext) => <ExtensionCard key={ext.id} ext={ext} />)}
+    </div>
   )
 }
 
@@ -66,10 +97,10 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
   const [showLog, setShowLog] = useState(false)
   const failure = toggle.error ?? restart.error
   return (
-    <section aria-label={ext.name} className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
-      <header className="flex items-start justify-between gap-4">
+    <section aria-label={ext.name} className="glass-panel flex min-w-0 flex-col gap-3 rounded-xl p-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
-          <h2 className="flex items-center gap-2 font-display text-base font-semibold">
+          <h2 className="flex flex-wrap items-center gap-2 font-display text-base font-semibold">
             {ext.name}
             <span className={ui.hint}>v{ext.version}</span>
             {ext.builtin && <span className="rounded-sm bg-subtle px-1.5 py-0.5 text-xs text-fg-muted">Built-in</span>}
@@ -84,7 +115,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
         </label>
       </header>
 
-      <p className="text-sm" role="status" aria-label={`${ext.name} state`}>
+      <p className="rounded-lg border border-line bg-canvas/25 p-2.5 text-sm [overflow-wrap:anywhere]" role="status" aria-label={`${ext.name} state`}>
         <span className={cx('font-medium', NEEDS_RESTART.has(ext.state) && 'text-danger')}>
           {ext.enabled ? STATE_TEXT[ext.state] : 'Turned off'}
         </span>
@@ -95,7 +126,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
       {ext.secrets.length > 0 && <Secrets ext={ext} />}
       <Calls usage={ext.usage} />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {ext.enabled && NEEDS_RESTART.has(ext.state) && (
           <button type="button" className={cx(ui.button, ui.secondary)} disabled={restart.isPending}
                   onClick={() => restart.mutate(ext.id)}>
@@ -150,7 +181,7 @@ function Uninstall({ ext }: { ext: ExtensionView }) {
     )
   }
   return (
-    <span className="flex items-center gap-2" role="group" aria-label={`Uninstall ${ext.name}`}>
+    <span className="flex flex-wrap items-center gap-2" role="group" aria-label={`Uninstall ${ext.name}`}>
       <span className="text-sm">Remove {ext.name} and its saved secrets?</span>
       <button type="button" className={cx(ui.button, ui.danger)} disabled={uninstall.isPending}
               onClick={() => uninstall.mutate(ext.id)}>
@@ -192,7 +223,7 @@ function SecretField({ ext, secret }: { ext: ExtensionView; secret: ExtensionVie
         <input className={ui.input} type="password" autoComplete="off" value={value}
                aria-label={`${ext.name} ${secret.name}`} onChange={(e) => setValue(e.target.value)} />
       </label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button type="submit" className={cx(ui.button, ui.primary)} disabled={!value || save.isPending}>Save</button>
         {secret.set && (
           <button type="button" className={cx(ui.button, ui.danger)} disabled={remove.isPending}

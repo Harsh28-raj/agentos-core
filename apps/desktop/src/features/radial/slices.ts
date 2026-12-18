@@ -24,6 +24,18 @@ export const MAX_EXTENSION_SLICES = 3
 /** Built-in slices, in ring order (12 o'clock first, clockwise). */
 export const BUILTIN_SLICE_IDS = ['chat', 'search', 'brief', 'mail', 'watches', 'calendar', 'usage', 'health'] as const
 
+const PRIMARY_SLICE_IDS = ['home', 'brief', 'calendar', 'health', 'search', 'chat'] as const
+
+/** Six main destinations in the order of the glass wheel (SPEC-P1.10d). */
+export function primaryRadialSlices(panels: readonly SlicePanel[]): RadialSlice[] {
+  const byId = new Map(panels.map((panel) => [panel.id, panel]))
+  return PRIMARY_SLICE_IDS.flatMap((id) => {
+    const panel = byId.get(id)
+    if (!panel) return []
+    return [{ id, label: id === 'home' ? 'Today' : panel.title, icon: panel.icon, target: { panel: id } }]
+  })
+}
+
 /** Text an extension slice puts in the chat composer: the user finishes the request (never sent by itself). */
 export const extensionDraft = (name: string) => `Using ${name}: `
 
@@ -46,12 +58,4 @@ export function radialSlices(panels: readonly SlicePanel[], extensions: readonly
     return panel ? [{ id, label: panel.title, icon: panel.icon, target: { panel: id } }] : []
   })
   return [...fromExtensions, ...builtins].slice(0, MAX_SLICES)
-}
-
-/** Centre offsets of `n` buttons on a circle of `radius` px: the first at 12 o'clock, then clockwise. */
-export function slicePositions(n: number, radius: number): { x: number; y: number }[] {
-  return Array.from({ length: n }, (_, i) => {
-    const angle = -Math.PI / 2 + (2 * Math.PI * i) / n
-    return { x: Math.round(radius * Math.cos(angle) * 100) / 100, y: Math.round(radius * Math.sin(angle) * 100) / 100 }
-  })
 }

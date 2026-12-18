@@ -8,6 +8,8 @@ desktop shell, §5 (`ui.slot: "radial"`) · **Needs:** P1.5 (global shortcut), P
 The global hotkey opens a small round menu centred on the mouse pointer, over whatever app is in front. One click
 (or one key) jumps to a screen of the main window. Installed extensions can add a slice.
 
+The segmented glass wheel in [SPEC-P1.10d](SPEC-P1.10d-glass-destinations.md) adds a first ring for Today, Brief, Calendar, Health, Search and Chat. More opens the original numbered ring, including eligible extension shortcuts.
+
 ## Non-goals
 Running an extension's own JavaScript in the menu (D-53: later, in a sandboxed frame); the overlay window and the
 minimized orb (P6.2); dragging / reordering slices; a settings screen for slices; macOS / Linux polish (it builds

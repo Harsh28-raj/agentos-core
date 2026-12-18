@@ -1,6 +1,6 @@
 /*
  * Desktop identity (SPEC-P1.10, D-42): a dark-only layer over shared/tokens.css. AI-native base with restrained HUD
- * accents. Components keep using the semantic tokens (bg-surface, text-fg-muted, â€¦); only the values change here.
+ * accents. Components keep using the semantic tokens (bg-surface, text-fg-muted, …); only the values change here.
  * Contrast (on surface #0A1020): fg 16:1, fg-muted 7.4:1, fg-subtle 5.1:1, accent-text 11:1.
  */
 @theme {
@@ -94,3 +94,7 @@
 @media (prefers-reduced-motion: reduce) {
   .desktop-sidebar button, .desktop-sidebar button svg { transition: none; }
 }
+
+/* Thin scrollbars in the accent color instead of the grey system ones with arrow buttons (P1.10d). */
+* { scrollbar-width: thin; scrollbar-color: rgb(92 200 255 / .32) transparent; }
+*:hover { scrollbar-color: rgb(92 200 255 / .55) transparent; }

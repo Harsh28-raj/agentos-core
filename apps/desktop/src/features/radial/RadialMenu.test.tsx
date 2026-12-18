@@ -37,6 +37,29 @@ describe('RadialMenu', () => {
     expect(onOpenMain).toHaveBeenCalledOnce()
   })
 
+  it('lights a wedge on hover without choosing it', () => {
+    const { onChoose } = setup()
+    const mail = screen.getByRole('menuitem', { name: 'Mail' })
+    fireEvent.pointerEnter(mail)
+    expect(mail).toHaveAttribute('data-lit', 'true')
+    expect(onChoose).not.toHaveBeenCalled()
+    fireEvent.pointerLeave(mail)
+    expect(mail).toHaveAttribute('data-lit', 'false')
+  })
+
+  it('reveals the original extension-aware wheel and numbers its visible wedges', () => {
+    const onChoose = vi.fn()
+    const notes = slices.find(({ id }) => id === 'ext:notes')!
+    render(<RadialMenu slices={slices.slice(0, 2)} alternateSlices={[notes]}
+      onChoose={onChoose} onOpenMain={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.queryByRole('menuitem', { name: 'Notes' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'More shortcuts' }))
+    expect(screen.getByRole('menuitem', { name: 'Notes' })).toHaveAttribute('aria-keyshortcuts', '1')
+    fireEvent.keyDown(window, { key: '1' })
+    expect(onChoose).toHaveBeenCalledWith({ panel: 'chat', draft: 'Using Notes: ' })
+    expect(screen.getByRole('menuitem', { name: 'More shortcuts' })).toBeInTheDocument()
+  })
+
   it('moves focus with the arrows (wrapping) and closes on Escape', () => {
     const { onClose } = setup()
     fireEvent.keyDown(window, { key: 'ArrowRight' })

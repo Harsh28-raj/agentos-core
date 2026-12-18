@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ApiClient, Watch, WatchSuggestion } from 'api-client'
 import { vi } from 'vitest'
 
@@ -60,6 +60,16 @@ describe('WatchesPanel', () => {
     expect(done).toHaveTextContent('Finlytics')
     expect(done).toHaveTextContent('Interview invite')
     expect(done).toHaveTextContent('HR <hr@finlytics.io>: Interview invitation')
+  })
+
+  it('filters the active queue to watches that need a follow-up', async () => {
+    renderWithApi(<WatchesPanel />, fake().client)
+    const watching = within(await screen.findByRole('region', { name: 'Watching' }))
+    expect(watching.getByText('Stripe')).toBeInTheDocument()
+    fireEvent.click(watching.getByRole('button', { name: 'Needs follow-up' }))
+    expect(watching.queryByText('Stripe')).not.toBeInTheDocument()
+    expect(watching.getByText('Acme quote')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Done' })).toHaveTextContent('Finlytics')
   })
 
   it('stops a watch', async () => {
