@@ -5,7 +5,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQwRjMyRkNFNkQ2Rjc0QTkKUldTcGRHOXR6aS96MENqVFg5L1JQVVFFdmlCOFcwM0xkaHp5ZUhGM0tNZ1pTK1I5ekVtZTYwQ04K",
       "endpoints": [
         "https://github.com/Harsh28-raj/agentos-core/releases/latest/download/latest.json"
       ],

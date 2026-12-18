@@ -122,6 +122,11 @@ Release builds merge `src-tauri/tauri.updater.conf.json`: the bundler signs the 
 the app checks `latest.json` on GitHub Releases 60 s after start, then every 6 h; Settings → Updates checks on demand
 and installs after asking. Builds without the owner's public key (dev builds, the repo as it is) never update.
 
+**Done 2026-12-18:** the key pair exists and its public half is in `tauri.updater.conf.json`. On the owner's PC:
+`%USERPROFILE%\.tauri\agentos-updater.key` (updater), `agentos-publisher.pem` (extensions, SPEC-P3.2, no password), and
+the updater password in Windows Credential Manager (`agentos-release-signing`). **Still owner:** copy both files and the
+password to a password manager and an offline disk. The steps below are for making a new key.
+
 **Owner, once: the signing key** (never commit it; `tests/test_release_config.py` fails if a private key is tracked)
 1. PowerShell, repo root: `pnpm --filter desktop tauri signer generate -w "$env:USERPROFILE\.tauri\agentos-updater.key"`.
    Choose a strong password when asked. It writes `agentos-updater.key` (private) and `agentos-updater.key.pub`.

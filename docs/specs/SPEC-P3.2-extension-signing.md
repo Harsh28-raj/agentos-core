@@ -54,4 +54,5 @@ temp zip; CLI keygen refuses overwrite and sign prints a verifiable entry.
 - 22 tests in `tests/test_extension_signing.py` (round trip, replay for each field, unknown publisher, wrong key,
   rotation, malformed signatures and key files, checksum, CLI keygen + sign). `app/extensions` may import
   `cryptography` in `signing.py` only (boundary test). The sidecar bundle ships `trusted_keys.json`.
-- Owner action: create the real publisher key and add its public key before P3.3 can install anything.
+- 2026-12-18: the first-party publisher key was created (private half on the owner's PC only) and its public half ships in
+  `trusted_keys.json`; a test pins the list to that one publisher.

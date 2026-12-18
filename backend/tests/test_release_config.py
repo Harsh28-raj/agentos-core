@@ -1,6 +1,7 @@
 """Release configuration of the desktop shell (SPEC-P7.1): auto-update is signed, HTTPS-only and off in dev builds."""
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 from pathlib import Path
@@ -23,7 +24,8 @@ def test_updater_config_requires_signed_versions_over_https():
     assert updater["endpoints"] and all(url.startswith("https://") for url in updater["endpoints"])
     assert updater["windows"]["installMode"] == "passive"
     assert not any(key.startswith("dangerous") for key in updater)
-    assert isinstance(updater["pubkey"], str)
+    key = base64.b64decode(updater["pubkey"], validate=True).decode()
+    assert key.startswith("untrusted comment: minisign public key")  # the public half; never the secret one
 
 
 def test_dev_builds_cannot_update():

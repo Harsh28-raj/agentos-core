@@ -4,10 +4,13 @@ from __future__ import annotations
 import base64
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from app import cli
+from app.core import brand
+from app.extensions import signing
 from app.extensions.signing import (
     ReleaseStatement,
     SignatureError,
@@ -96,10 +99,19 @@ def test_key_files_are_strict():
         TrustedKeys.from_json(json.dumps({"format": 1, "publishers": {"agentos": [base64.b64encode(b"x").decode()]}}))
 
 
-def test_shipped_key_file_loads_and_trusts_nobody_yet():
-    """Fail closed: nothing verifies until the owner adds the real publisher key (never generated in the repo)."""
+def test_shipped_key_file_trusts_only_the_first_party_publisher():
+    """A new publisher must be a deliberate change here too: its key lets releases install on every machine."""
     keys = TrustedKeys.shipped()
-    assert len(keys) == 0
+    assert len(keys) == 1
+    shipped = json.loads((Path(signing.__file__).parent / "trusted_keys.json").read_text(encoding="utf-8"))
+    assert list(shipped["publishers"]) == [brand.NAME]
+
+
+def test_a_release_signed_with_another_key_is_refused_by_the_shipped_keys(pair):
+    pem, _ = pair
+    signed = statement(publisher=brand.NAME)
+    with pytest.raises(SignatureError):
+        verify_statement(signed, sign_statement(signed, pem), TrustedKeys.shipped())
 
 
 def test_verify_release_checks_the_file(pair, tmp_path):
