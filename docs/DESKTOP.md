@@ -105,7 +105,9 @@ pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   #
 The smoke test starts it like the shell does (handshake, `/health`, 10 s idle, memory, close stdin, clean exit) with
 a temporary data root, and fails above 200 MB idle. CI job `sidecar` (windows-latest) builds it and uploads
 `binaries/` as the artifact `agentosd-windows`. Output in `backend/build/` and `src-tauri/binaries/` is never
-committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-sidecar-freeze.md).
+committed. The build also puts the license texts of every bundled Python package, Python's own, our `LICENSE` and
+`NOTICE` and an index (`THIRD_PARTY.txt`) in `_internal/licenses/` (`backend/scripts/third_party_licenses.py`, D-56). The
+notices of the shell's Rust crates, the UI's npm packages and its fonts are **not** collected yet. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-sidecar-freeze.md).
 
 | Path | Responsibility |
 |---|---|

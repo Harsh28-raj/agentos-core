@@ -2,6 +2,7 @@
 # from backend/ inside the build venv (packaging/requirements-build.txt); that script also copies and smoke-tests it.
 # -*- mode: python -*-
 import sys
+from importlib.metadata import distributions
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules, copy_metadata
@@ -11,6 +12,7 @@ sys.path.insert(0, str(BACKEND))
 
 from app.core import brand  # noqa: E402 (needs BACKEND on sys.path)
 from scripts.build_sidecar import SIDECAR_NAME  # noqa: E402
+from scripts.third_party_licenses import license_data  # noqa: E402
 
 ENTRY = BACKEND / "packaging" / "agentosd.py"
 
@@ -39,6 +41,8 @@ DATAS = [
     *source_files("app/db/migrations", (".py", ".mako")),
     (str(BACKEND / "app" / "usage" / "pricing.json"), "app/usage"),
     (str(BACKEND / "app" / "extensions" / "trusted_keys.json"), "app/extensions"),  # publisher keys (SPEC-P3.2)
+    (str(BACKEND.parent / "LICENSE"), "licenses"),
+    (str(BACKEND.parent / "NOTICE"), "licenses"),
     *copy_metadata(brand.NAME),  # `agentos --version` reads the installed distribution
 ]
 
@@ -85,6 +89,9 @@ a = Analysis(  # noqa: F821 (PyInstaller spec globals)
     noarchive=False,
 )
 a.datas = [entry for entry in a.datas if not is_unused_google_api(entry[0])]
+third_party = [dist for dist in distributions() if dist.name != brand.NAME]
+a.datas += license_data(third_party, [entry[1] for toc in (a.pure, a.binaries, a.datas) for entry in toc],
+                        Path(workpath), EXCLUDES)  # noqa: F821 (injected by PyInstaller)
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
     pyz,
