@@ -8,7 +8,7 @@ import posixpath
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from typing import Literal
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from .text import ExtractionError, ExtractionLimits
 
@@ -18,6 +18,8 @@ _PRES = "http://schemas.openxmlformats.org/presentationml/2006/main"
 _SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 _REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
+# The only methods Office files use. zipfile unpacks the others (bzip2, LZMA) without an output limit.
+_COMPRESSION = frozenset((ZIP_STORED, ZIP_DEFLATED))
 
 
 def _tag(namespace: str, name: str) -> str:
@@ -54,14 +56,25 @@ def _preflight(archive: ZipFile, limits: ExtractionLimits) -> None:
     if len(entries) > limits.max_archive_entries or sum(entry.file_size for entry in entries) > limits.max_uncompressed_bytes:
         raise ExtractionError("Document archive is too large.")
     names = [entry.filename for entry in entries]
-    if len(names) != len(set(names)) or any(entry.flag_bits & 1 for entry in entries):
+    if (len(names) != len(set(names)) or any(entry.flag_bits & 1 for entry in entries)
+            or any(entry.compress_type not in _COMPRESSION for entry in entries)):
         raise ExtractionError("Cannot read the document archive.")
 
 
+def _read(archive: ZipFile, name: str) -> bytes:
+    """At most the declared size is unpacked: `ZipFile.read()` unpacks everything first and then cuts it to that size,
+    so a false size in the header would get past `max_uncompressed_bytes`."""
+    info = archive.getinfo(name)
+    with archive.open(info) as part:
+        return part.read(info.file_size + 1)
+
+
 def _xml(archive: ZipFile, name: str) -> ET.Element:
-    data = archive.read(name).decode("utf-8-sig")
+    data = _read(archive, name).decode("utf-8-sig")
     upper = data.upper()
-    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+    # NUL is never valid in UTF-8 XML. It means UTF-16 without a BOM: the checks below would miss its declarations,
+    # but expat detects the encoding by itself and would expand them.
+    if "\0" in data or "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         raise ExtractionError("Cannot read the document XML.")
     return ET.fromstring(data)
 
@@ -192,7 +205,7 @@ def extract_office(data: bytes, kind: Literal["docx", "pptx", "xlsx"], limits: E
             output = _Output(limits)
             {"docx": _word, "pptx": _presentation, "xlsx": _spreadsheet}[kind](archive, output)
             return output.result()
-    except ExtractionError:
+    except (ExtractionError, MemoryError):  # the worker replaces itself after a MemoryError
         raise
     except Exception:
         # Untrusted parsers can raise varied exceptions; do not leak file content or parser details.

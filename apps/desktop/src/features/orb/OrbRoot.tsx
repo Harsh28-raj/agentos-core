@@ -1,3 +1,4 @@
+import { newThreadId } from 'chat-ui'
 import { useCallback, useLayoutEffect, useState } from 'react'
 
 import { useApi } from '../../lib/api/useApi'
@@ -19,6 +20,8 @@ export function OrbRoot() {
   const { status } = useApi()
   const unread = useUnreadNotifications().data?.notifications.length ?? 0
   const [expanded, setExpanded] = useState(false)
+  // Kept here, not in QuickChat: collapsing unmounts the chat, and opening it again must show the same conversation.
+  const [threadId, setThreadId] = useState(newThreadId)
 
   useShellEvent<void>(onOrbCollapsed, () => setExpanded(false))
   const expand = useCallback(() => {
@@ -34,7 +37,7 @@ export function OrbRoot() {
   }, [])
 
   return expanded ? (
-    <QuickChat onCollapse={collapse} onOpenMain={openMain} />
+    <QuickChat threadId={threadId} onNewChat={() => setThreadId(newThreadId())} onCollapse={collapse} onOpenMain={openMain} />
   ) : (
     <OrbButton state={status?.state ?? 'offline'} unread={unread} onExpand={expand} onOpenMain={openMain} />
   )

@@ -50,3 +50,16 @@ Ported files (source path @ 2e3203b -> path in this repository):
    src/openjarvis/connectors/hybrid_search.py (_quote_fts)
       -> backend/app/search/rank/fts.py (adapted: term cap)
 -------------------------------------------------------------------------------
+
+===============================================================================
+Parts of the Windows installer
+===============================================================================
+
+The setup program is made with NSIS 3.13 (https://nsis.sourceforge.io), unmodified.
+Copyright (C) 1999-2026 Contributors. zlib/libpng license; its LZMA compression
+module is under the Common Public License 1.0, with the authors' exception that
+programs linked with it are not subject to that license. License texts and
+source code: https://nsis.sourceforge.io/License
+
+It also uses nsis_tauri_utils (https://github.com/tauri-apps/nsis-tauri-utils),
+MIT or Apache-2.0.

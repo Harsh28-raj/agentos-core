@@ -5,6 +5,7 @@ import { vi } from 'vitest'
 import { renderWithApi } from '../../test/api'
 import { DOUBLE_CLICK_MS, OrbButton } from './OrbButton'
 import { OrbSection } from './OrbSection'
+import { OrbRoot } from './OrbRoot'
 import { isOrbEnabled, saveOrbEnabled } from './orbSetting'
 import { QuickChat } from './QuickChat'
 
@@ -86,7 +87,7 @@ describe('OrbButton', () => {
 describe('QuickChat', () => {
   it('sends through the chat service and approves the paused action', async () => {
     const chat = fakeChat()
-    renderWithApi(<QuickChat onCollapse={vi.fn()} onOpenMain={vi.fn()} />, { chat } as unknown as ApiClient)
+    renderWithApi(<QuickChat threadId="t_1" onNewChat={vi.fn()} onCollapse={vi.fn()} onOpenMain={vi.fn()} />, { chat } as unknown as ApiClient)
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'email Ana' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
     expect(await screen.findByText('Send this email?')).toBeInTheDocument()
@@ -99,7 +100,8 @@ describe('QuickChat', () => {
     const chat = fakeChat()
     const onCollapse = vi.fn()
     const onOpenMain = vi.fn()
-    renderWithApi(<QuickChat onCollapse={onCollapse} onOpenMain={onOpenMain} />, { chat } as unknown as ApiClient)
+    const onNewChat = vi.fn()
+    renderWithApi(<QuickChat threadId="t_1" onNewChat={onNewChat} onCollapse={onCollapse} onOpenMain={onOpenMain} />, { chat } as unknown as ApiClient)
     await waitFor(() => expect(chat.history).toHaveBeenCalledOnce())
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
@@ -107,7 +109,26 @@ describe('QuickChat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open app' }))
     expect(onOpenMain).toHaveBeenCalledOnce()
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(onNewChat).toHaveBeenCalledOnce()
+  })
+})
+
+describe('OrbRoot', () => {
+  it('keeps the conversation when the quick chat is collapsed and opened again, until a new chat (D-54)', async () => {
+    const chat = fakeChat()
+    const notifications = { unread: vi.fn(async () => ({ notifications: [] })) }
+    renderWithApi(<OrbRoot />, { chat, notifications } as unknown as ApiClient)
+    const open = async () => {
+      fireEvent.click(screen.getByRole('button', { name: /quick chat/ }))
+      return screen.findByRole('button', { name: 'Collapse' })
+    }
+    fireEvent.click(await open())
+    await open()
     await waitFor(() => expect(chat.history).toHaveBeenCalledTimes(2))
-    expect(chat.history.mock.calls[0]![0]).not.toBe(chat.history.mock.calls[1]![0])
+    expect(chat.history.mock.calls[1]![0]).toBe(chat.history.mock.calls[0]![0])
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await waitFor(() => expect(chat.history).toHaveBeenCalledTimes(3))
+    expect(chat.history.mock.calls[2]![0]).not.toBe(chat.history.mock.calls[1]![0])
   })
 })

@@ -1,9 +1,10 @@
 """Alembic migrations (app/db/migrate.py, app/db/migrations/)."""
 import sqlalchemy as sa
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 
-from app.db.migrate import BASELINE_REVISION, migrate
+from app.db.migrate import BASELINE_REVISION, alembic_config, migrate
 from app.db.migrations import baseline
 from app.db.models import Base, all_metadata
 
@@ -77,3 +78,26 @@ def test_other_tables_are_left_alone(tmp_path):
     _migrate(engine)
     with engine.connect() as conn:
         assert conn.execute(sa.text("SELECT COUNT(*) FROM checkpoints")).scalar() == 1
+
+
+def test_watches_revision_goes_up_and_down_without_touching_existing_data(tmp_path):
+    """0004 → 0005 → 0004 on a database in use (SPEC-P5.3): only the three new tables come and go."""
+    engine = _engine(tmp_path)
+    new_tables = {"watches", "mail_cursors", "notifications"}
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0004")
+        conn.execute(sa.text("INSERT INTO chat_threads (user_id, thread_id, title) VALUES ('1', 't', 'Kept')"))
+    assert not new_tables & set(sa.inspect(engine).get_table_names())
+
+    with engine.begin() as conn:
+        command.upgrade(alembic_config(conn), "0005")
+        conn.execute(sa.text("INSERT INTO mail_cursors (user_id, history_id, updated_at) VALUES ('1', 'h', '2026-12-18')"))
+    inspector = sa.inspect(engine)
+    assert new_tables <= set(inspector.get_table_names())
+    assert all(inspector.get_indexes(t)[0]["column_names"] == ["user_id"] for t in ("watches", "notifications"))
+
+    with engine.begin() as conn:
+        command.downgrade(alembic_config(conn), "0004")
+    assert not new_tables & set(sa.inspect(engine).get_table_names()) and _version(engine) == "0004"
+    with engine.connect() as conn:
+        assert conn.execute(sa.text("SELECT title FROM chat_threads")).scalar() == "Kept"
