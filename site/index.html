@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgentOS — Download</title>
+  <meta name="description" content="AgentOS: a private multi-agent assistant for your desktop. Download for Windows, macOS and Ubuntu.">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="hud-backdrop">
+  <header class="topbar">
+    <a class="brand" href="#top"><img src="icon.png" alt="" width="28" height="28"> AgentOS</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#download" class="nav-glow">Download</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="core" aria-hidden="true"><div class="core-ring"></div><div class="core-orb"></div></div>
+      <p class="hud-label">// SYSTEM ONLINE · LOCAL FIRST</p>
+      <h1>Your agents,<br><span class="grad">on your desktop.</span></h1>
+      <p class="lead">AgentOS runs a team of AI agents on your own machine: chat, files, mail and tools, with every
+        side-effecting action waiting for your approval.</p>
+      <div class="cta">
+        <a id="primary-download" class="btn btn-primary" href="#download">Download</a>
+        <a class="btn btn-ghost" href="#download">All platforms</a>
+      </div>
+      <p id="primary-note" class="hud-label muted"></p>
+    </section>
+
+    <section id="features" class="grid">
+      <article class="glass-panel feature">
+        <p class="hud-label accent">01 · AGENTS</p>
+        <h3>Many agents, one assistant</h3>
+        <p>A supervisor routes each request to the agent and tools that fit it.</p>
+      </article>
+      <article class="glass-panel feature">
+        <p class="hud-label accent">02 · APPROVALS</p>
+        <h3>Nothing happens behind your back</h3>
+        <p>Every action that changes something shows a full preview and waits for you.</p>
+      </article>
+      <article class="glass-panel feature">
+        <p class="hud-label accent">03 · PRIVATE</p>
+        <h3>Your data stays local</h3>
+        <p>History, files and keys live on your computer, in your OS keychain.</p>
+      </article>
+    </section>
+
+    <section id="download" class="download">
+      <p class="hud-label">// DOWNLOAD</p>
+      <h2>Get AgentOS</h2>
+      <p class="muted">The current version and the one before it. Older versions are retired automatically.</p>
+      <div id="releases" class="releases" aria-live="polite">
+        <div class="glass-panel release loading"><p class="hud-label">LOADING RELEASES…</p></div>
+      </div>
+      <details class="glass-panel help">
+        <summary>First launch on Windows or macOS shows a warning?</summary>
+        <p><b>Windows:</b> SmartScreen may say the app is unrecognised: choose <i>More info → Run anyway</i>.</p>
+        <p><b>macOS:</b> the app is not notarised yet. Right-click AgentOS in Applications → <i>Open</i>, or run
+          <code>xattr -cr /Applications/AgentOS.app</code> once.</p>
+        <p><b>Ubuntu:</b> install the <code>.deb</code> with <code>sudo apt install ./AgentOS_*.deb</code>, or make the
+          <code>.AppImage</code> executable and run it.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="hud-label muted">AGENTOS · BUILT IN THE OPEN</span>
+    <a id="repo-link" href="#">Source on GitHub</a>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

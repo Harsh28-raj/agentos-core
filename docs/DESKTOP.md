@@ -188,6 +188,17 @@ and installs after asking. Builds without the owner's public key (dev builds, th
    `gh release create v0.2.0 "<path>\AgentOS_0.2.0_x64-setup.exe" latest.json --title "v0.2.0" --notes "..."`.
 5. Check: on a machine with the previous signed version, Settings → Updates → Check for updates → Install and restart.
 
+**Automated release (all three OSes)**: bump the version (step 1), commit, then `git tag v<version>` and
+`git push origin v<version>`. `.github/workflows/release.yml` checks the tag against `tauri.conf.json`, builds the
+sidecar and the installers on Windows (NSIS `.exe`), macOS (`.dmg`, Apple silicon) and Ubuntu 22.04 (`.deb`,
+`.AppImage`), publishes the release, and **deletes every release and tag but the newest two** (current + previous).
+With the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` set it also adds
+the signed updater files and `latest.json`. macOS and Windows builds are not code-signed, so first launch warns.
+The shell finds the bundled sidecar next to its exe, in `Contents/Resources` (macOS) or `../lib/AgentOS` (Linux).
+
+**Download site**: `site/` (static, same look as the app) deploys to GitHub Pages via `.github/workflows/pages.yml`
+on a push that changes it. It reads the newest two releases live from the GitHub API, so releases need no redeploy.
+
 ## Conventions
 - Look: dark-only identity (D-42). Tokens only; HUD accents (`hud-label`, `HudFrame`, 1 px cyan lines) sparingly; one animated hero per view; Motion for transitions (transform/opacity, 120–250 ms), `MotionConfig reducedMotion="user"`.
 - No lag (SPEC-P1.10): heavy visuals in lazy chunks, render loops paused when hidden, nothing allocated per frame; the e2e budget test must stay green.

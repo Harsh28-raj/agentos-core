@@ -13,13 +13,25 @@ pub fn resolve_program(env_override: Option<PathBuf>, bundled: Option<PathBuf>) 
         .unwrap_or_else(|| PathBuf::from(brand::CLI_NAME))
 }
 
-/// The bundled sidecar if it exists: `<shell folder>/agentosd/agentosd.exe`, the PyInstaller one-dir build that
-/// `tauri.sidecar.conf.json` installs as a resource folder next to the shell (SPEC-P1.4).
+/// The bundled sidecar if it exists: the PyInstaller one-dir build that `tauri.sidecar.conf.json` installs as the
+/// resource folder `agentosd/` (SPEC-P1.4). Where the bundler puts resources depends on the installer format.
 pub fn bundled_sidecar(exe: &Path) -> Option<PathBuf> {
     let name = format!("{}{}", brand::SIDECAR_NAME, std::env::consts::EXE_SUFFIX);
-    exe.parent()
-        .map(|dir| dir.join(brand::SIDECAR_NAME).join(name))
-        .filter(|path| path.is_file())
+    resource_dirs(exe)
+        .into_iter()
+        .map(|dir| dir.join(brand::SIDECAR_NAME).join(&name))
+        .find(|path| path.is_file())
+}
+
+/// Folders that may hold bundled resources, relative to the shell executable: next to it (Windows NSIS),
+/// `Contents/Resources` (macOS `.app`), `/usr/lib/<product>` (Linux `.deb` and AppImage, the exe is in `usr/bin`).
+fn resource_dirs(exe: &Path) -> Vec<PathBuf> {
+    let Some(dir) = exe.parent() else { return Vec::new() };
+    vec![
+        dir.to_path_buf(),
+        dir.join("..").join("Resources"),
+        dir.join("..").join("lib").join(brand::DISPLAY_NAME),
+    ]
 }
 
 /// What to run: a program plus arguments placed before the backend's own (`serve --port …`).
@@ -113,6 +125,21 @@ mod tests {
         std::fs::write(&sidecar, b"").expect("fake sidecar");
         assert_eq!(bundled_sidecar(&shell), Some(sidecar));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn bundled_sidecar_is_found_in_mac_and_linux_resource_folders() {
+        let name = format!("{}{}", brand::SIDECAR_NAME, std::env::consts::EXE_SUFFIX);
+        for (case, resources) in [("mac", vec!["Resources"]), ("linux", vec!["lib", brand::DISPLAY_NAME])] {
+            let root = std::env::temp_dir().join(format!("agentos-res-{case}-{}", std::process::id()));
+            let folder = resources.iter().fold(root.clone(), |p, part| p.join(part)).join(brand::SIDECAR_NAME);
+            std::fs::create_dir_all(&folder).expect("temp dir");
+            std::fs::create_dir_all(root.join("bin")).expect("bin dir");
+            std::fs::write(folder.join(&name), b"").expect("fake sidecar");
+            let shell = root.join("bin").join("desktop");
+            assert!(bundled_sidecar(&shell).is_some(), "{case}");
+            let _ = std::fs::remove_dir_all(&root);
+        }
     }
 
     #[test]
