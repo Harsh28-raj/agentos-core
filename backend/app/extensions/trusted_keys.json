@@ -1,4 +1,8 @@
 {
   "format": 1,
-  "publishers": {}
+  "publishers": {
+    "agentos": [
+      "fO+HoutmiAQ+RnAPJRoQsO1QE3ga9l+NSZ2utcNjefg="
+    ]
+  }
 }
