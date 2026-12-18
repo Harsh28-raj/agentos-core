@@ -33,7 +33,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --title "AgentOS $GITHUB_REF_NAME" --generate-notes
-          echo "id=$(gh api repos/$GITHUB_REPOSITORY/releases --jq ".[] | select(.tag_name==\"$GITHUB_REF_NAME\") | .id")" >> "$GITHUB_OUTPUT"
+          # The numeric id is the last part of the release's API URL (a draft is not found by tag)
+          id=$(gh release view "$GITHUB_REF_NAME" --json apiUrl --jq '.apiUrl | split("/") | last')
+          if [ -z "$id" ]; then echo "::error::Could not read the new release's id"; exit 1; fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build (${{ matrix.name }})
@@ -53,7 +56,19 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            gnome-keyring dbus-x11
+
+      # The backend's smoke test starts it in desktop mode, which keeps its secrets in the OS keychain. A build machine
+      # has none unlocked (a real desktop does), so give it a throwaway one first.
+      - name: Throwaway unlocked keychain (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          security create-keychain -p ci build.keychain
+          security list-keychains -d user -s build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security set-keychain-settings build.keychain   # no auto-lock
 
       # The backend, frozen with PyInstaller into src-tauri/binaries/agentosd (SPEC-P1.4) and smoke-tested
       - uses: actions/setup-python@v5
@@ -63,10 +78,16 @@ jobs:
           cache-dependency-path: backend/packaging/requirements-build.txt
       - name: Build the backend sidecar
         working-directory: backend
+        shell: bash
         run: |
           pip install -r packaging/requirements-build.txt
           pip install --no-deps -e .
-          python scripts/build_sidecar.py
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            # Secret Service on a private D-Bus session, its login keyring unlocked with a throwaway password
+            dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null && python scripts/build_sidecar.py'
+          else
+            python scripts/build_sidecar.py
+          fi
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
