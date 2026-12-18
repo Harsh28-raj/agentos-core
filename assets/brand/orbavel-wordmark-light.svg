@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 170 2920 740" role="img" aria-label="Orbavel">
+  <defs>
+    <linearGradient id="ring" x1="742" y1="282" x2="226" y2="798" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0891B2"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
+    <radialGradient id="orb" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#A5F3FC"/><stop offset=".45" stop-color="#22D3EE"/><stop offset="1" stop-color="#22D3EE"/></radialGradient>
+  </defs>
+  <path d="M809.9 476.5A332 332 0 1 1 547.5 214.1A186 186 0 0 0 483.4 348.0A192 192 0 1 0 676.0 540.6A186 186 0 0 0 809.9 476.5Z" fill="url(#ring)"/>
+  <circle cx="669.3" cy="354.7" r="128" fill="url(#orb)"/>
+  <path d="M1050 550a120 120 0 1 0 240 0a120 120 0 1 0 -240 0M1400 700V400M1400 550a120 120 0 0 1 132 -120M1620 700V250M1620 550a120 120 0 1 0 240 0a120 120 0 1 0 -240 0M1942 550a120 120 0 1 0 240 0a120 120 0 1 0 -240 0M2182 400V700M2560 550H2800A120 120 0 1 0 2767.8 631.8M2900 700V250" fill="none" stroke="#0A1020" stroke-width="60" />
+  <path d="M2238 400h66l69 205l69 -205h66l-104 300h-62Z" fill="#0A1020"/>
+</svg>
