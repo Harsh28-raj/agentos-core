@@ -12,7 +12,8 @@ function useUnexpired(codes: readonly MailCode[]): MailCode[] {
   const nextExpiry = Math.min(...visible.map((c) => Date.parse(c.expires_at)))
   useEffect(() => {
     if (!Number.isFinite(nextExpiry)) return
-    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, nextExpiry - Date.now()))
+    // A timer can fire a moment early: never step to a time before the expiry, or the code would stay visible.
+    const timer = setTimeout(() => setNow(Math.max(Date.now(), nextExpiry)), Math.max(0, nextExpiry - Date.now()))
     return () => clearTimeout(timer)
   }, [nextExpiry])
   return visible

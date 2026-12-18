@@ -103,6 +103,17 @@ describe('MailPanel', () => {
     await waitFor(() => expect(screen.queryByText('482913')).not.toBeInTheDocument(), { timeout: 2000 })
   })
 
+  it('hides a code even when its timer fires before the clock reaches the expiry', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+    try {
+      renderWithApi(<MailPanel />, clientWith({ codes: async () => ({ connected: true, codes: [code(200)] }) }).client)
+      expect(await screen.findByText('482913')).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText('482913')).not.toBeInTheDocument(), { timeout: 2000 })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it('never shows an already expired code', async () => {
     const { client, service } = clientWith({ codes: async () => ({ connected: true, codes: [code(-1000)] }) })
     renderWithApi(<MailPanel />, client)
