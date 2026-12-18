@@ -13,6 +13,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 | [HITL.md](HITL.md) | Touch anything about approvals: interrupt(), resume values, chat "yes/no" parsing |
 | [DATA_AND_STATE.md](DATA_AND_STATE.md) | Work with the database, checkpointer, thread keys, long-term memory, uploads |
 | [DESKTOP.md](DESKTOP.md) | Change the desktop app (`apps/desktop/`, Tauri 2 + React): commands, file map, conventions |
+| [RELEASING.md](RELEASING.md) | Ship a new desktop version: bump the version, tag, what the release workflow builds, the download site |
 | [FRONTEND.md](FRONTEND.md) | Change the React app: file map, data flow, theme, components |
 | [SEARCH.md](SEARCH.md) | Work on file search: the filename index package (`app/search`), its API, schema, ranking, deny-list and benchmark numbers |
 | [CONFIGURATION.md](CONFIGURATION.md) | Look up an environment variable |

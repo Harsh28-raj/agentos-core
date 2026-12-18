@@ -188,8 +188,8 @@ and installs after asking. Builds without the owner's public key (dev builds, th
    `gh release create v0.2.0 "<path>\AgentOS_0.2.0_x64-setup.exe" latest.json --title "v0.2.0" --notes "..."`.
 5. Check: on a machine with the previous signed version, Settings → Updates → Check for updates → Install and restart.
 
-**Automated release (all three OSes)**: bump the version (step 1), commit, then `git tag v<version>` and
-`git push origin v<version>`. `.github/workflows/release.yml` checks the tag against `tauri.conf.json`, builds the
+**Automated release (all three OSes)**: full guide in [RELEASING.md](RELEASING.md). In short:
+`python scripts/bump_version.py <version>`, commit, then `git tag v<version>` and `git push origin HEAD v<version>`. `.github/workflows/release.yml` checks the tag against `tauri.conf.json`, builds the
 sidecar and the installers on Windows (NSIS `.exe`), macOS (`.dmg`, Apple silicon) and Ubuntu 22.04 (`.deb`,
 `.AppImage`), publishes the release, and **deletes every release and tag but the newest two** (current + previous).
 With the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` set it also adds
