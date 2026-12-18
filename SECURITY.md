@@ -15,7 +15,7 @@ issue publicly. Reporters are credited in the release notes unless they prefer n
 
 ## Supported versions
 
-AgentOS is pre-1.0. Only the latest commit on `main` and the latest release receive security fixes.
+Orbavel is pre-1.0. Only the latest commit on `main` and the latest release receive security fixes.
 
 ## Scope
 

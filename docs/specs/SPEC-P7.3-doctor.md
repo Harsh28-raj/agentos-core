@@ -3,7 +3,7 @@
 **Step:** P7.3 · **Status:** done · **FINAL_PLAN:** §4 "Also ships", §9 (OpenJarvis `doctor`: design reference)
 
 ## Goal
-`agentos doctor` answers "why doesn't it work?" in one command, without the daemon or the app running: each check
+`orbavel doctor` answers "why doesn't it work?" in one command, without the daemon or the app running: each check
 prints ok / warn / fail with a one-line fix. The output is safe to paste into a bug report: no secret values, no window
 titles, no file contents, and the home folder is shown as `~`.
 
@@ -26,9 +26,9 @@ titles, no file contents, and the home folder is shown as `~`.
     3. `config`: missing → ok (defaults); TOML error → fail with the line; an invalid app setting → warn naming the key.
     4. `keychain`: readable (fail: desktop mode can't start without it).
     5. `AI keys`: which providers have a key (environment or keychain), names only; no Groq key → warn (chat off).
-    6. `databases`: `agentos.db` (when SQLite), `collectors.db`, `search.db`, `content.db`: missing → "not created
+    6. `databases`: `orbavel.db` (when SQLite), `collectors.db`, `search.db`, `content.db`: missing → "not created
        yet"; opened read-only, schema read; unreadable / not a database → fail.
-    7. `migrations`: `alembic_version` of `agentos.db` vs the head: behind → warn (applied at next start); unknown
+    7. `migrations`: `alembic_version` of `orbavel.db` vs the head: behind → warn (applied at next start); unknown
        revision → fail (database from a newer version).
     8. `Ollama`: loopback only, `GET /api/tags` (2 s): down → warn (content search keyword-only).
     9. `extensions`: discovery over the roots: load problems → warn listing `id: reason`.
@@ -37,7 +37,7 @@ titles, no file contents, and the home folder is shown as `~`.
     timeout becomes a fail result for that check only.
   - `render_text(results)` (`[ok]` / `[warn]` / `[FAIL]`, ASCII only for any console) and `as_json(results)`
     `{ok, checks: [{name, status, message, fix}]}`; `exit_code(results)` 1 if any fail.
-- CLI: `agentos doctor [--json]`.
+- CLI: `orbavel doctor [--json]`.
 
 ## Privacy
 Paths under the home folder print as `~/...`. Key checks report set / not set only. The foreground-window check only
@@ -51,12 +51,12 @@ exception → fail, timeout → fail. Render: home → `~`, JSON shape, exit cod
 a temp home.
 
 ## Acceptance criteria
-- [x] `agentos doctor` reports every check with a fix line and exits 1 only on a failure.
+- [x] `orbavel doctor` reports every check with a fix line and exits 1 only on a failure.
 - [x] It runs without the daemon and when desktop setup fails, and its output holds no secrets.
 
 ## Results
 - 27 tests (`tests/test_doctor.py`), all ten checks with ok / warn / fail paths; whole run < 2 s.
 - On the owner's machine (desktop mode, from the checkout): 9 ok, 1 warn (Ollama not installed), exit 0, home folder
   shown as `~`, no key values or titles in the output.
-- The frozen sidecar takes the same command (`agentosd doctor`, `packaging/agentosd.py` calls `app.cli.main`); not run
+- The frozen sidecar takes the same command (`orbaveld doctor`, `packaging/orbaveld.py` calls `app.cli.main`); not run
   from an installed build yet.

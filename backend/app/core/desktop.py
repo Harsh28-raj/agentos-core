@@ -1,8 +1,9 @@
-"""Desktop mode (AGENTOS_MODE=desktop): the backend as a private local daemon (vision §4.1, D-1, D-5, D-18).
+"""Desktop mode (ORBAVEL_MODE=desktop): the backend as a private local daemon (vision §4.1, D-1, D-5, D-18).
 
-- Settings: ~/.agentos/config.toml supplies defaults (environment variables still win). Secrets are never read
+- Settings: ~/.orbavel/config.toml supplies defaults (environment variables still win). Secrets are never read
   from it: keys that look like secrets are ignored with a warning.
-- Storage: SQLite in ~/.agentos/data/agentos.db unless DATABASE_URL is set.
+- Storage: SQLite in ~/.orbavel/data/orbavel.db unless DATABASE_URL is set (an install from before the rename keeps the
+  name agentos.db, see app/platform/data_home.py).
 - Secrets: LLM keys come from the OS keychain; JWT_SECRET_KEY and ENCRYPTION_KEY are generated on first start and
   kept there.
 - Identity: one fixed local user. Every request needs the local token (also in the keychain), checked in
@@ -15,12 +16,13 @@ import logging
 import os
 import secrets
 import tomllib
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core import brand
 from app.core.settings_store import APP_TABLE
+from app.platform.data_home import database_file
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +32,8 @@ LOCAL_TOKEN_SECRET = "local_token"
 KEYCHAIN_SECRETS = {"GROQ_API_KEY": "groq_api_key", "TAVILY_API_KEY": "tavily_api_key",
                     "OPENAI_API_KEY": "openai_api_key", "ANTHROPIC_API_KEY": "anthropic_api_key",
                     "GOOGLE_CLIENT_SECRET": "google_client_secret"}  # Desktop app OAuth client (SPEC-P5.1b)
+# settings that may name a place inside the data folder
+_PATH_SETTINGS = ("DATABASE_URL", "UPLOAD_DIR", "EMBEDDING_CACHE_DIR")
 # generated on first start if missing, then reused from the keychain
 GENERATED_SECRETS = {"JWT_SECRET_KEY": "jwt_secret_key", "ENCRYPTION_KEY": "encryption_key"}
 PROVIDERS = {"groq": "groq_api_key", "tavily": "tavily_api_key", "openai": "openai_api_key",
@@ -88,6 +92,20 @@ def local_timezone() -> str | None:
     return name
 
 
+def adopt_legacy_home(environ: Mapping[str, str] | None = None, platform=None) -> None:
+    """Moves the data folder of an old product name to the new one (SPEC-P7.4). Called by app.core.config before
+    `apply`, so nothing is open yet. Kept apart from `apply` because it changes the user's home directory."""
+    environ = os.environ if environ is None else environ
+    platform = platform or _platform()
+    path = platform.config_file()
+    try:
+        settings = str(tomllib.loads(path.read_text(encoding="utf-8"))) if path.exists() else ""  # comments left out
+    except (OSError, ValueError) as e:  # `apply` reads the same file next and reports the problem
+        logger.warning("config.toml can't be read (%s), so the data folder was not moved", type(e).__name__)
+        return
+    platform.adopt_legacy_home([settings, *(environ.get(name, "") for name in _PATH_SETTINGS)])
+
+
 def apply(environ: MutableMapping[str, str] | None = None, platform=None,
           local_zone: Callable[[], str | None] = local_timezone) -> None:
     """Prepares the environment for desktop mode. Called by app.core.config before it reads any setting."""
@@ -101,7 +119,7 @@ def apply(environ: MutableMapping[str, str] | None = None, platform=None,
                        f"nested tables are not supported)")
     for name, value in values.items():
         environ.setdefault(name, value)
-    environ.setdefault("DATABASE_URL", f"sqlite:///{(data_dir / f'{brand.NAME}.db').as_posix()}")
+    environ.setdefault("DATABASE_URL", f"sqlite:///{database_file(data_dir).as_posix()}")
     environ.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
     environ.setdefault("EMBEDDING_CACHE_DIR", str(data_dir / "models"))
     if not environ.get("DEFAULT_TIMEZONE"):  # a desktop app lives where its computer is; Settings still wins

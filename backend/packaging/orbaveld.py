@@ -1,4 +1,4 @@
-"""Entry point of the frozen desktop sidecar `agentosd` (SPEC-P1.4): `agentosd serve …` is `agentos serve …`.
+"""Entry point of the frozen desktop sidecar `orbaveld` (SPEC-P1.4): `orbaveld serve …` is `orbavel serve …`.
 
 This folder has no `__init__.py` on purpose: `backend/` is on `sys.path` in tests, and a regular package named
 `packaging` would shadow the PyPI `packaging` library that pip, pytest and PyInstaller import.

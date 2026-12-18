@@ -111,10 +111,10 @@ await supervisor.stop_all()             # shutdown
 - **Timeouts:** start (spawn + handshake + tool list) 20 s; tool calls 60 s by default (`ToolTimeout`, the server
   keeps running).
 - **Built-in folder:** `<repo>/extensions/` in a checkout, `<bundle>/_internal/extensions/` when frozen
-  (`default_builtin_dir()`; `agentosd.spec` ships the folder as data).
+  (`default_builtin_dir()`; `orbaveld.spec` ships the folder as data).
 - **Core-runtime built-ins (D-46, [SPEC-P2.4](specs/SPEC-P2.4-ai-usage-extension.md)):** `"runtime": "core"` runs a
   built-in on the core's own interpreter and packages: `<core python> -m <module>` with
-  `PYTHONPATH=<server root>;<backend>` in a checkout, `agentosd ext-run <module>` when frozen. No `uv`, no
+  `PYTHONPATH=<server root>;<backend>` in a checkout, `orbaveld ext-run <module>` when frozen. No `uv`, no
   requirements file. Refused outside the built-in root. The child gets `<ENV_PREFIX>_EXTENSION_CONTEXT` (JSON:
   `database_url`, `user_id`, `timezone`, `display_name`, `source_labels`, `usage_budgets`, `claude_code`,
   `collectors_db`), built by
@@ -180,8 +180,8 @@ signature against `app/extensions/trusted_keys.json` (shipped, `{"format": 1, "p
 then the zip's sha256; any failure raises `SignatureError` with a user-safe reason. The file ships **without keys**
 (fail closed). Publisher tooling:
 ```
-agentos ext-keygen publisher.pem          # creates the private key (never overwrites), prints the public key
-agentos ext-sign ai-usage-1.0.0.zip --key publisher.pem --id ai-usage --version 1.0.0 --publisher agentos
+orbavel ext-keygen publisher.pem          # creates the private key (never overwrites), prints the public key
+orbavel ext-sign ai-usage-1.0.0.zip --key publisher.pem --id ai-usage --version 1.0.0 --publisher agentos
                                           # prints {id, version, publisher, sha256, signature} for index.json
 ```
 
@@ -205,7 +205,7 @@ The registry is the GitHub repo `<name>-extensions`; `EXTENSIONS_REGISTRY_URL` p
   "description": "...", "url": "https://github.com/.../notes-1.0.0.zip", "sha256": "<64 hex>", "signature": "<b64>",
   "permissions": ["files.read"], "full_trust": false, "size": 12345}]}
 ```
-`id`, `version`, `publisher`, `sha256`, `signature` come from `agentos ext-sign` (P3.2); `permissions` / `full_trust`
+`id`, `version`, `publisher`, `sha256`, `signature` come from `orbavel ext-sign` (P3.2); `permissions` / `full_trust`
 are what the install prompt shows. The release zip has `manifest.json` at its root (no `.venv`, no symlinks).
 
 `app/extensions/installer.py` (`ExtensionInstaller`), one operation at a time:
@@ -213,7 +213,7 @@ are what the install prompt shows. The release zip has `manifest.json` at its ro
   `~/.<name>/extensions/.staging-<random>/` → `verify_release` with the shipped keys (signature, then sha256) →
   `safe_extract` → the loader's checks as a user extension (so `runtime: core` is refused) → the manifest's id, version
   and publisher must equal the signed ones and its permissions must be a subset of the approved ones (full trust only
-  if approved) → move to `<id>/` → `uv` env (`default_uv()`: bundled next to `agentosd`, else PATH) → host `reload()` +
+  if approved) → move to `<id>/` → `uv` env (`default_uv()`: bundled next to `orbaveld`, else PATH) → host `reload()` +
   `load(id)` (starts now unless turned off). Any failure leaves no folder behind.
 - **update:** the same, staged while the old version runs; then stop, old folder to `.trash-<random>/`, new folder in,
   env; any failure puts the old folder back and starts it again.

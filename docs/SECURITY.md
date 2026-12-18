@@ -4,7 +4,7 @@
 
 - **Authentication**: email + bcrypt password → HS256 JWT (`Authorization: Bearer`). Every endpoint except
   register/login/OAuth callback/health depends on `get_current_user`, which also checks the user still exists.
-- **Desktop mode** (`AGENTOS_MODE=desktop`): no accounts. A random **local token** (OS keychain, `agentos token`)
+- **Desktop mode** (`ORBAVEL_MODE=desktop`): no accounts. A random **local token** (OS keychain, `orbavel token`)
   is required on every request and is compared in constant time in `get_current_user`, which returns the one local
   user (`local@agentos.desktop`), so isolation by user id still applies. **In addition** (never instead), the
   `desktop_host_guard` middleware rejects any request whose `Host` is not `localhost` / `127.0.0.1` / `[::1]`

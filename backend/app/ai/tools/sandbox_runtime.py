@@ -1,6 +1,6 @@
 """The Python that sandboxed code runs on (SPEC-P3.4).
 
-Frozen app: `agentosd code-run` from the installed bundle (small, owned by the app). Checkout (development, CI): a
+Frozen app: `orbaveld code-run` from the installed bundle (small, owned by the app). Checkout (development, CI): a
 minimal stdlib-only copy of the base interpreter in the app's data folder, made once per Python version. The sandbox
 then needs read access only to that copy, never to the developer's whole Python install (granting it there walks
 every installed package: 87k files and ~4 min on the owner's machine).

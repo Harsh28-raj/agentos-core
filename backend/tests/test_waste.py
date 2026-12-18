@@ -1,5 +1,5 @@
 """Waste detector (vision §3.5 Level 2): each detector fires on wasteful usage and stays quiet on healthy usage;
-GET /api/v1/usage/waste is scoped to the caller; `agentos usage --waste`."""
+GET /api/v1/usage/waste is scoped to the caller; `orbavel usage --waste`."""
 import json
 from datetime import UTC, datetime, timedelta
 

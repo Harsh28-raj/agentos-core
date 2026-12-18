@@ -1,7 +1,9 @@
-"""`agentos wipe` (SPEC-P7.2): delete everything AgentOS stored on this machine, all or nothing for the data folder.
+"""`orbavel wipe` (SPEC-P7.2): delete everything the app stored on this machine, all or nothing for the data folder.
+
+Data left under an old product name (folder, keychain service, WebView folders) is deleted too (SPEC-P7.4).
 
 The plan is computed first (user extensions, whose secret names it needs, live inside the folder being deleted).
-Execution renames `~/.agentos` aside before deleting anything: on Windows that fails while the app holds a file open,
+Execution renames each data folder aside before deleting anything: on Windows that fails while the app holds a file open,
 so a running app stops the wipe before any change. Secret values are never read, only entry names deleted.
 """
 from __future__ import annotations
@@ -24,7 +26,7 @@ class AppRunning(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class WipePlan:
-    home: Path | None                    # None when there is no data folder
+    homes: tuple[Path, ...]              # every data folder, old names included; empty when there is none
     shell_dirs: tuple[Path, ...]
     secrets: tuple[str, ...]             # keychain entry names (never values)
 
@@ -49,15 +51,21 @@ def plan(platform: Platform, extensions: Iterable[object] = (), user_ids: Iterab
     from app.extensions.permissions import secret_key
 
     home = platform.home_dir()
-    if home.name != brand.HOME_DIRNAME:
-        raise ValueError(f"refusing to wipe {home}: not an {brand.HOME_DIRNAME} folder")
+    if home.name not in (brand.HOME_DIRNAME, *brand.LEGACY_HOME_DIRNAMES):
+        raise ValueError(f"refusing to wipe {home}: not a {brand.HOME_DIRNAME} folder")
     names = list(core_secret_names())
     for ext in extensions:
         names += [secret_key(ext.id, s.name) for s in ext.manifest.secrets]  # type: ignore[attr-defined]
     names += [keychain_key(uid) for uid in user_ids]
-    return WipePlan(home=home if home.exists() else None,
+    return WipePlan(homes=tuple(platform.data_homes()),
                     shell_dirs=tuple(d for d in platform.shell_data_dirs() if d.exists()),
                     secrets=tuple(dict.fromkeys(names)))
+
+
+def stored_user_ids(homes: Iterable[Path]) -> list[str]:
+    """User ids of every local database in the data folders, whatever product name it was created under."""
+    databases = [home / "data" / f"{name}.db" for home in homes for name in (brand.NAME, *brand.LEGACY_NAMES)]
+    return list(dict.fromkeys(uid for database in databases for uid in local_user_ids(database)))
 
 
 def local_user_ids(database: Path) -> list[str]:
@@ -76,7 +84,7 @@ def local_user_ids(database: Path) -> list[str]:
 
 def execute(wipe: WipePlan, platform: Platform) -> WipeReport:
     report = WipeReport()
-    moved = _move_aside(wipe.home) if wipe.home else None  # raises AppRunning before anything is deleted
+    moved = _move_all_aside(wipe.homes)  # raises AppRunning before anything is deleted
     failures = 0
     for name in wipe.secrets:
         result = platform.delete_secret(name)
@@ -85,7 +93,7 @@ def execute(wipe: WipePlan, platform: Platform) -> WipeReport:
             report.failed.append(f"keychain entry {name}: {result.reason}")
     if len(wipe.secrets) > failures:
         report.removed.append(f"{len(wipe.secrets) - failures} keychain entries")
-    targets = ([(moved, wipe.home)] if moved and wipe.home else []) + [(d, d) for d in wipe.shell_dirs]
+    targets = [*moved, *((d, d) for d in wipe.shell_dirs)]
     for target, shown in targets:
         if errors := _rmtree(target):
             report.failed.append(f"{shown}: {len(errors)} item(s) left in {target} ({errors[0]})")
@@ -104,6 +112,19 @@ def _remove_code_sandbox(platform: Platform, report: WipeReport) -> None:
         return
     if removed is True:
         report.removed.append("code sandbox profile")
+
+
+def _move_all_aside(homes: Iterable[Path]) -> list[tuple[Path, Path]]:
+    """(new place, original place) of every folder; if one is in use, the ones already moved go back."""
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for home in homes:
+            moved.append((_move_aside(home), home))
+    except AppRunning:
+        for target, home in moved:
+            target.rename(home)
+        raise
+    return moved
 
 
 def _move_aside(home: Path) -> Path:

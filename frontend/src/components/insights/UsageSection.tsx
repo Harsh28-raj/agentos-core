@@ -25,7 +25,7 @@ const fmtTokens = (n: number) =>
 const shortDay = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' })
 const tickUsd = (v: number) => (v >= 1000 ? `$${(v / 1000).toFixed(v >= 10_000 ? 0 : 1)}k` : v >= 10 || v === 0 ? `$${Math.round(v)}` : `$${v.toFixed(2)}`)
 
-/** AI spending from GET /usage/summary: AgentOS turns, plus Claude Code in desktop mode (vision §6.2). */
+/** AI spending from GET /usage/summary: Orbavel turns, plus Claude Code in desktop mode (vision §6.2). */
 export default function UsageSection() {
   const [period, setPeriod] = useState<UsagePeriod>('week')
   const [by, setBy] = useState<Exclude<UsageGroup, 'day'>>('source')

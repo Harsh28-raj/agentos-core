@@ -1,8 +1,8 @@
-# AgentOS — Final Product & Build Plan
+# Orbavel — Final Product & Build Plan
 
 > **Status:** Final, adopted 2026-12-02 (D-37). This document merges `docs/AGENTOS_VISION.md` (Harsh) and the Desktop + Extensions plan (teammate, `sarthakkaushik927/agentos-core` PR #1). Where they conflict, **this file wins**. Supporting docs: `docs/GAP_LIST.md` (status + traceability), `docs/decisions.md` (decision log). Open-source building blocks, licenses verified: [`docs/REFERENCES.md`](REFERENCES.md) (summary in §9).
 >
-> **Product name:** "AgentOS" is a working name only (taken on PyPI, too common). The final name and logo are chosen before the first public release. All names (package, CLI command, `~/.<name>/` folder, keychain service, installer) read from **one constant**, so the rename is a single change.
+> **Product name:** **Orbavel** (D-58; the working name was "AgentOS"). All names (package, CLI command, `~/.<name>/` folder, keychain service, installer) read from **one constant**, `backend/app/core/brand.py`.
 >
 > **Canonical repo:** `Harsh28-raj/agentos-core` (code, CI, deployment and issues live there).
 
@@ -62,7 +62,7 @@ Notion, Obsidian, Drive, Outlook, Slack, WhatsApp, GitHub, Spotify — via the p
 ┌──────────────────────────────────────────────────────────┐
 │ Tauri 2 shell (Rust, thin ~2%)                            │
 │ window · global shortcut · tray · single instance ·       │
-│ keychain · starts/stops agentosd · updater                │
+│ keychain · starts/stops orbaveld · updater                │
 └─────────────────────────┬────────────────────────────────┘
                           │ hosts
 ┌─────────────────────────▼────────────────────────────────┐
@@ -71,7 +71,7 @@ Notion, Obsidian, Drive, Outlook, Slack, WhatsApp, GitHub, Spotify — via the p
 └─────────────────────────┬────────────────────────────────┘
                           │ HTTP/SSE on 127.0.0.1 + token + Host check
 ┌─────────────────────────▼────────────────────────────────┐
-│ agentosd (Python sidecar, PyInstaller; existing backend)  │
+│ orbaveld (Python sidecar, PyInstaller; existing backend)  │
 │ agents (LangGraph) · HITL · memory · providers ·          │
 │ scheduler · collectors · extension runner · MCP client    │
 └──────┬──────────────────────────────┬────────────────────┘
@@ -102,12 +102,12 @@ Notion, Obsidian, Drive, Outlook, Slack, WhatsApp, GitHub, Spotify — via the p
 
 `setup.exe` (Tauri NSIS installer) contains:
 - the desktop app (Tauri + React)
-- `agentosd.exe` — Python backend frozen with PyInstaller (sidecar)
+- `orbaveld.exe` — Python backend frozen with PyInstaller (sidecar)
 - `uv.exe` — creates an isolated environment per extension
 
 Also: `irm …/install.ps1 | iex`, `curl …/install.sh | sh`, `uv tool install <name>` (adapted from OpenJarvis installers, Apache-2.0 NOTICE kept).
 
-**Lifecycle:** shell starts `agentosd.exe` → waits for `/health` → stops it on exit (kill the whole process tree; one-file PyInstaller children don't die with the bootloader PID).
+**Lifecycle:** shell starts `orbaveld.exe` → waits for `/health` → stops it on exit (kill the whole process tree; one-file PyInstaller children don't die with the bootloader PID).
 
 **First-run wizard (`init`):** pick provider (Groq / OpenAI / Anthropic / OpenAI-compatible / Ollama), paste one key → keychain; choose search folders; optional Gmail connect; telemetry off by default.
 
@@ -124,7 +124,7 @@ An extension is a signed zip, e.g. `ai-usage-1.0.0.zip`:
 - `ui/` (optional) — prebuilt JS module rendered as a panel / donut slice
 
 ### Rules
-- Each extension runs as **its own process** with its own `uv` environment. A crash never takes down `agentosd`.
+- Each extension runs as **its own process** with its own `uv` environment. A crash never takes down `orbaveld`.
 - **The AI key never reaches an extension.** Extensions needing the model ask the core (MCP sampling or a core endpoint). Core records cost per extension.
 - **Permissions** (`files.read`, `files.write`, `gmail`, `calendar`, `network`, `shell`, `notifications`) are declared, shown before install, and **enforced where possible**: core-mediated APIs check permissions; extensions get only the secrets they declared; `shell`/executable extensions are labelled "full trust".
 - Any tool that changes something still pauses for HITL approval, **enforced by the core**: every extension tool call goes through the core, which pauses (`interrupt()` with a full preview) *before* it calls the extension. A tool counts as side-effecting unless the core can treat it as read-only; the extension is never trusted to ask for approval itself.

@@ -10,7 +10,7 @@ and a wall-clock timeout. With it, the code interpreter is on by default in desk
 
 ## Non-goals
 - macOS / Linux sandboxes (the interpreter stays off on desktop there; `Unsupported`).
-- Third-party packages in the sandbox beyond what the interpreter ships (frozen bundle: what `agentosd` contains;
+- Third-party packages in the sandbox beyond what the interpreter ships (frozen bundle: what `orbaveld` contains;
   checkout: the base interpreter's standard library, `-I` so no user site).
 - Server mode: unchanged (`ENABLE_CODE_INTERPRETER`, POSIX rlimits, approval), still documented as not a sandbox.
 
@@ -36,7 +36,7 @@ and a wall-clock timeout. With it, the code interpreter is on by default in desk
 - **Environment:** built from scratch: `SYSTEMROOT`, `TEMP`/`TMP` = scratch, `PYTHONIOENCODING`, `PYTHONDONTWRITEBYTECODE`
   and the profile path variables Windows remaps for AppContainers (`USERPROFILE`, `LOCALAPPDATA`, `APPDATA`,
   `HOMEDRIVE`, `HOMEPATH`, `USERNAME`; without them `CreateProcess` fails with error 203). No keys, no tokens.
-- **Interpreter:** checkout: the stdlib-only copy of the base interpreter, `-I -S -B script`; frozen: `agentosd code-run
+- **Interpreter:** checkout: the stdlib-only copy of the base interpreter, `-I -S -B script`; frozen: `orbaveld code-run
   <script>` (runs the script with `runpy`, nothing else).
 
 **Contract.** `Platform.run_sandboxed(SandboxRun) -> SandboxResult | Unsupported` (base: `Unsupported`; Windows: the
@@ -69,4 +69,4 @@ unchanged (existing `test_units` / `test_fixes` interpreter tests).
 ## Results
 `tests/test_code_sandbox.py`: 10 tests (8 Windows-only) green on Windows 11 with Python 3.11, together with the
 interpreter tests in `test_units` / `test_fixes` (131 passed, 3 skipped). The first checkout run copies the
-standard library once; later runs reuse it. `agentos wipe` deletes the AppContainer profile since P7.2b.
+standard library once; later runs reuse it. `orbavel wipe` deletes the AppContainer profile since P7.2b.

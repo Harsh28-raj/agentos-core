@@ -9,7 +9,7 @@ python -m venv venv && source venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env    # fill in GROQ_API_KEY, DATABASE_URL, JWT_SECRET_KEY, ENCRYPTION_KEY
 uvicorn app.main:app --reload --port 10000
-# or: pip install -e . && agentos serve --reload   (binds 127.0.0.1 by default)
+# or: pip install -e . && orbavel serve --reload   (binds 127.0.0.1 by default)
 ```
 Frontend:
 ```bash
@@ -22,7 +22,7 @@ Open http://localhost:5173, register, log in. Swagger: http://localhost:10000/do
 
 Quick local Postgres with pgvector:
 ```bash
-docker run -d --name agentos-db -e POSTGRES_PASSWORD=pw -p 5432:5432 pgvector/pgvector:pg16
+docker run -d --name orbavel-db -e POSTGRES_PASSWORD=pw -p 5432:5432 pgvector/pgvector:pg16
 ```
 then `DATABASE_URL=postgresql://postgres:pw@localhost:5432/postgres`.
 

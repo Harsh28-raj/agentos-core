@@ -1,4 +1,4 @@
-# AgentOS backend: FastAPI + LangGraph, one uvicorn worker (the per-thread run lock and the
+# Orbavel backend: FastAPI + LangGraph, one uvicorn worker (the per-thread run lock and the
 # rate-limit windows are per process: scale with more containers + a shared store, not workers).
 FROM python:3.13-slim
 
@@ -19,10 +19,10 @@ COPY app ./app
 COPY scripts ./scripts
 
 # Never run as root; uploads and the embedding-model cache live in a volume
-RUN useradd --create-home --uid 10001 agentos \
+RUN useradd --create-home --uid 10001 orbavel \
     && mkdir -p /data/uploads /data/fastembed \
-    && chown -R agentos:agentos /data /app
-USER agentos
+    && chown -R orbavel:orbavel /data /app
+USER orbavel
 
 EXPOSE 10000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

@@ -104,12 +104,12 @@ def test_shipped_key_file_trusts_only_the_first_party_publisher():
     keys = TrustedKeys.shipped()
     assert len(keys) == 1
     shipped = json.loads((Path(signing.__file__).parent / "trusted_keys.json").read_text(encoding="utf-8"))
-    assert list(shipped["publishers"]) == [brand.NAME]
+    assert list(shipped["publishers"]) == [brand.FIRST_PARTY_PUBLISHER]
 
 
 def test_a_release_signed_with_another_key_is_refused_by_the_shipped_keys(pair):
     pem, _ = pair
-    signed = statement(publisher=brand.NAME)
+    signed = statement(publisher=brand.FIRST_PARTY_PUBLISHER)
     with pytest.raises(SignatureError):
         verify_statement(signed, sign_statement(signed, pem), TrustedKeys.shipped())
 

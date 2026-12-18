@@ -1,4 +1,4 @@
-"""AgentOS glue for the self-contained usage package (app/usage, D-33): the app's own chat-turn source, the
+"""Orbavel glue for the self-contained usage package (app/usage, D-33): the app's own chat-turn source, the
 desktop-only rule for Claude Code logs (D-28) and the settings the reports need (D-29)."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from app.db.models import TurnMetric
 from app.usage import claude_code, report, waste
 from app.usage.models import AIUsage
 
-# Stored value of ai_usage.source for AgentOS turns: data, so never derived from brand.py (D-31)
+# Stored value of ai_usage.source for this app's own turns: data (the old product name), so never derived from brand.py (D-31)
 AGENTOS_SOURCE = "agentos"
 SOURCE_LABELS = {AGENTOS_SOURCE: brand.DISPLAY_NAME}
 _CHUNK = 500
@@ -51,7 +51,7 @@ def sync_agentos(session: Session) -> int:
 
 
 def refresh(session: Session, user_id: str) -> None:
-    """Pulls in new usage (AgentOS turns; Claude Code logs in desktop mode only) and commits. Two concurrent
+    """Pulls in new usage (this app's turns; Claude Code logs in desktop mode only) and commits. Two concurrent
     refreshes can race on the same rows; the unique constraint keeps one copy and the loser reads the winner's."""
     try:
         sync_agentos(session)

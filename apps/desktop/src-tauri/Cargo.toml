@@ -1,7 +1,7 @@
 [package]
 name = "desktop"
 version = "0.1.0"
-description = "AgentOS desktop shell"
+description = "Orbavel desktop shell"
 edition = "2024"
 license = "MIT"
 publish = false

@@ -1,4 +1,4 @@
-"""Packaging and the `agentos` command (pyproject.toml, app/cli.py)."""
+"""Packaging and the `orbavel` command (pyproject.toml, app/cli.py)."""
 import re
 import tomllib
 from pathlib import Path
@@ -15,7 +15,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as exit_info:
         cli.main(["--version"])
     assert exit_info.value.code == 0
-    assert re.match(r"agentos \S+", capsys.readouterr().out)
+    assert re.match(r"orbavel \S+", capsys.readouterr().out)
 
 
 def test_serve_starts_uvicorn_locally_by_default(monkeypatch):
@@ -41,7 +41,7 @@ def test_no_command_prints_help(capsys):
 
 def test_console_script_and_dependencies_come_from_requirements():
     project = PYPROJECT["project"]
-    assert project["scripts"]["agentos"] == "app.cli:main"
+    assert project["scripts"]["orbavel"] == "app.cli:main"
     assert "dependencies" in project["dynamic"]
     assert PYPROJECT["tool"]["setuptools"]["dynamic"]["dependencies"]["file"] == ["requirements.txt"]
 

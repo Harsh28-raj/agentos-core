@@ -1,4 +1,4 @@
-"""The platform layer (app/platform): per-OS selection, AgentOS folders, keychain, Unsupported results."""
+"""The platform layer (app/platform): per-OS selection, Orbavel folders, keychain, Unsupported results."""
 import re
 import sys
 from pathlib import Path
@@ -54,13 +54,13 @@ def test_each_os_gets_its_own_implementation():
     assert current() is current()  # cached
 
 
-def test_agentos_folders_live_in_the_home_directory(monkeypatch, tmp_path):
+def test_orbavel_folders_live_in_the_home_directory(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     p = current()
-    assert p.home_dir() == tmp_path / ".agentos"
-    assert p.data_dir() == tmp_path / ".agentos" / "data"
-    assert p.config_file() == tmp_path / ".agentos" / "config.toml"
-    assert p.ensure_dirs() == tmp_path / ".agentos" / "data" and p.data_dir().is_dir()
+    assert p.home_dir() == tmp_path / ".orbavel"
+    assert p.data_dir() == tmp_path / ".orbavel" / "data"
+    assert p.config_file() == tmp_path / ".orbavel" / "config.toml"
+    assert p.ensure_dirs() == tmp_path / ".orbavel" / "data" and p.data_dir().is_dir()
     if sys.platform != "win32":
         assert (p.home_dir().stat().st_mode & 0o777) == 0o700
 
@@ -70,10 +70,64 @@ def test_keychain_round_trip(memory_keyring):
     assert p.get_secret("groq_api_key") is None
     assert p.set_secret("groq_api_key", "gsk_test") is None
     assert p.get_secret("groq_api_key") == "gsk_test"
-    assert memory_keyring.store == {("agentos", "groq_api_key"): "gsk_test"}  # namespaced under "agentos"
+    assert memory_keyring.store == {("orbavel", "groq_api_key"): "gsk_test"}  # namespaced under "orbavel"
     assert p.delete_secret("groq_api_key") is None
     assert p.delete_secret("groq_api_key") is None  # deleting twice is fine
     assert p.get_secret("groq_api_key") is None
+
+
+OLD_KEY, NEW_KEY = ("agentos", "encryption_key"), ("orbavel", "encryption_key")
+
+
+def test_an_old_keychain_entry_is_read_and_copied_forward(memory_keyring):
+    """After the rename (SPEC-P7.4) secrets are still under the old service."""
+    memory_keyring.store[OLD_KEY] = "old"
+    assert current().get_secret("encryption_key") == "old"
+    assert memory_keyring.store == {OLD_KEY: "old", NEW_KEY: "old"}
+    current().set_secret("encryption_key", "new")
+    assert current().get_secret("encryption_key") == "new"  # the new service wins
+
+
+def test_an_old_entry_is_used_even_if_it_cannot_be_copied(memory_keyring, monkeypatch, caplog):
+    memory_keyring.store[OLD_KEY] = "s3cret"
+
+    def refuse(service, username, password):
+        raise RuntimeError("read-only")
+
+    monkeypatch.setattr(memory_keyring, "set_password", refuse)
+    assert current().get_secret("encryption_key") == "s3cret"
+    assert "encryption_key" in caplog.text and "s3cret" not in caplog.text
+
+
+def test_a_failing_old_lookup_is_not_reported_as_nothing_stored(memory_keyring, monkeypatch):
+    """The caller generates a new encryption key for "nothing stored", which would orphan everything encrypted."""
+    def locked(service, username):
+        if service == "agentos":
+            raise RuntimeError("locked")
+
+    monkeypatch.setattr(memory_keyring, "get_password", locked)
+    assert isinstance(current().get_secret("encryption_key"), Unsupported)
+
+
+def test_delete_removes_the_old_entry_too_so_it_cannot_come_back(memory_keyring):
+    memory_keyring.store.update({OLD_KEY: "v", NEW_KEY: "v", ("other", "encryption_key"): "keep"})
+    assert current().delete_secret("encryption_key") is None
+    assert memory_keyring.store == {("other", "encryption_key"): "keep"}
+    assert current().get_secret("encryption_key") is None
+
+
+def test_delete_reports_an_old_entry_it_cannot_remove_and_keeps_the_new_one(memory_keyring, monkeypatch):
+    memory_keyring.store.update({OLD_KEY: "v", NEW_KEY: "v"})
+    real = memory_keyring.delete_password
+
+    def refuse_old(service, username):
+        if service == "agentos":
+            raise RuntimeError("locked")
+        real(service, username)
+
+    monkeypatch.setattr(memory_keyring, "delete_password", refuse_old)
+    assert isinstance(current().delete_secret("encryption_key"), Unsupported)
+    assert set(memory_keyring.store) == {OLD_KEY, NEW_KEY}
 
 
 def test_no_keychain_backend_is_unsupported_not_a_crash():
@@ -88,7 +142,7 @@ def test_no_keychain_backend_is_unsupported_not_a_crash():
 
 
 def test_unimplemented_features_return_unsupported():
-    for result in (current().pending_os_updates(), current().enable_autostart(["agentos", "serve"])):
+    for result in (current().pending_os_updates(), current().enable_autostart(["orbavel", "serve"])):
         assert isinstance(result, Unsupported) and not result
         assert current().name in str(result)
     base = Platform()  # these exist on Windows (SPEC-P2.5, P6.4), not in the base class

@@ -12,7 +12,7 @@ OWN_TABLES = set(baseline.TABLES)
 
 
 def _engine(tmp_path):
-    return sa.create_engine(f"sqlite:///{tmp_path / 'agentos.db'}")
+    return sa.create_engine(f"sqlite:///{tmp_path / 'orbavel.db'}")
 
 
 def _migrate(engine):

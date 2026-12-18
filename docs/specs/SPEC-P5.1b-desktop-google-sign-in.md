@@ -17,7 +17,7 @@ codes.
 - Configuration (desktop): `google_client_id` in `config.toml` (→ `GOOGLE_CLIENT_ID`; a settings_store `Setting`,
   entered on the Google card while not configured, so it is written above the `[app]` table where it is read); the client secret in the
   keychain entry `google_client_secret` (→ `GOOGLE_CLIENT_SECRET` at start, like the AI keys; `config.toml` refuses
-  secret-looking names). New provider `google` in `desktop.PROVIDERS` so `agentos keys set google` and the Settings
+  secret-looking names). New provider `google` in `desktop.PROVIDERS` so `orbavel keys set google` and the Settings
   key list can store it. Installed-app client secrets are not confidential by Google's own rules, but they stay out
   of plain files anyway.
 - `app/core/google_desktop_auth.py` — `DesktopSignIn(make_flow, clock)`:

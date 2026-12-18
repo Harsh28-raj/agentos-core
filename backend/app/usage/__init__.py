@@ -6,5 +6,5 @@ SQLAlchemy (tests/test_package_boundaries.py enforces this). The host app plugs 
 - `claude_code.import_claude_code(session, user_id, root)` and `store.upsert()` add usage;
 - `report.summary(..., timezone=, budgets=, source_labels=)` and `report.format_text()` read it back;
 - `pricing.call_cost()` prices a model call.
-AgentOS's own glue (its chat-turn source, desktop-only rule, settings) is app/core/usage_sources.py.
+Orbavel's own glue (its chat-turn source, desktop-only rule, settings) is app/core/usage_sources.py.
 """

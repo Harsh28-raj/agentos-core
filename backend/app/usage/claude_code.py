@@ -5,7 +5,7 @@ the API message id are kept. Prompts, replies, thinking and tool content are nev
 without a `usage` block are skipped before parsing, and nothing else is read from the parsed line.
 
 The caller decides whose usage this is and where the logs are: a host app must only import them for the person who
-owns the machine (AgentOS: desktop mode only, D-28). Imports are incremental: each file's read position is stored in `ai_usage_files`, and only complete lines are read.
+owns the machine (Orbavel: desktop mode only, D-28). Imports are incremental: each file's read position is stored in `ai_usage_files`, and only complete lines are read.
 """
 from __future__ import annotations
 

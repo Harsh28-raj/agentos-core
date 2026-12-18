@@ -4,17 +4,22 @@ Features never call Windows/macOS/Linux APIs directly. They call `current()` (ap
 the implementation for this OS. Anything an OS doesn't support yet returns an `Unsupported` value instead of
 raising, so a segment can show "not available on this OS" rather than crash.
 
-v0.1 (this skeleton): AgentOS folders and the OS keychain. Later releases fill in the per-OS methods below
+v0.1 (this skeleton): Orbavel folders and the OS keychain. Later releases fill in the per-OS methods below
 (v0.3 Windows, v1.2 macOS, v1.3 Linux).
 """
 from __future__ import annotations
 
+import logging
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from app.core import brand
+from app.platform import data_home
 from app.platform.sandbox import SandboxResult, SandboxRun
+
+logger = logging.getLogger(__name__)
 
 KEYCHAIN_SERVICE = brand.KEYCHAIN_SERVICE
 
@@ -48,7 +53,20 @@ class Platform:
 
     # --- App folders: ~/.<name>/ on every OS (vision §4.1.9; name from app/core/brand.py, D-31) ---------------
     def home_dir(self) -> Path:
-        return Path.home() / brand.HOME_DIRNAME
+        """~/.<name>, or the old-named folder while its data has not been moved (SPEC-P7.4)."""
+        return data_home.current_home(Path.home())
+
+    def adopt_legacy_home(self, settings: Iterable[str] = ()) -> Path:
+        """Once per start, before anything is opened: moves the data folder of an old product name to the new one."""
+        return data_home.adopt_legacy_home(Path.home(), settings)
+
+    def data_homes(self) -> list[Path]:
+        """Every existing data folder, old names included (`wipe` deletes them all). Derived from `home_dir()`, so a
+        platform with another root never reaches the real home directory."""
+        home = self.home_dir()
+        root = home.parent
+        found = [path for path in (home, root / brand.HOME_DIRNAME) if path.exists()]
+        return list(dict.fromkeys([*found, *data_home.legacy_homes(root)]))
 
     def data_dir(self) -> Path:
         return self.home_dir() / "data"
@@ -57,7 +75,7 @@ class Platform:
         return self.home_dir() / "config.toml"
 
     def ensure_dirs(self) -> Path:
-        """Creates ~/.agentos/data (user-only permissions where the OS supports it) and returns the data dir."""
+        """Creates ~/.<name>/data (user-only permissions where the OS supports it) and returns the data dir."""
         data = self.data_dir()
         data.mkdir(parents=True, exist_ok=True)
         if sys.platform != "win32":  # on Windows the profile folder is already private to the user
@@ -65,14 +83,23 @@ class Platform:
         return data
 
     # --- OS keychain (Credential Manager / Keychain / Secret Service) via `keyring` ---------------------------
+    # After a rename, entries of the old service are still read (and copied forward) and deleted (SPEC-P7.4).
     def get_secret(self, name: str) -> str | None | Unsupported:
         keyring = self._keyring()
         if isinstance(keyring, Unsupported):
             return keyring
         try:
-            return keyring.get_password(KEYCHAIN_SERVICE, name)
+            value = keyring.get_password(KEYCHAIN_SERVICE, name)
+            if value is not None:
+                return value
+            # A failure here must not look like "nothing stored": the caller would generate a new encryption key.
+            value = next((v for service in brand.LEGACY_KEYCHAIN_SERVICES
+                          if (v := keyring.get_password(service, name)) is not None), None)
         except Exception as e:  # no backend (e.g. headless Linux without Secret Service), locked keychain, ...
             return Unsupported("keychain", self.name, str(e) or type(e).__name__)
+        if value is not None and self.set_secret(name, value) is not None:
+            logger.warning("Keychain entry %s could not be copied to the new name; the old entry stays in use", name)
+        return value
 
     def set_secret(self, name: str, value: str) -> None | Unsupported:
         keyring = self._keyring()
@@ -88,12 +115,14 @@ class Platform:
         keyring = self._keyring()
         if isinstance(keyring, Unsupported):
             return keyring
-        try:
-            keyring.delete_password(KEYCHAIN_SERVICE, name)
-        except Exception as e:
-            if type(e).__name__ == "PasswordDeleteError":  # nothing stored: already deleted
-                return None
-            return Unsupported("keychain", self.name, str(e) or type(e).__name__)
+        # The old service first: if that fails, the current entry is still there and the error is reported, instead of
+        # the old value coming back on the next read.
+        for service in (*brand.LEGACY_KEYCHAIN_SERVICES, KEYCHAIN_SERVICE):
+            try:
+                keyring.delete_password(service, name)
+            except Exception as e:
+                if type(e).__name__ != "PasswordDeleteError":  # that one means nothing stored: already deleted
+                    return Unsupported("keychain", self.name, str(e) or type(e).__name__)
         return None
 
     def _keyring(self):

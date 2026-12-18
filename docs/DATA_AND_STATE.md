@@ -62,7 +62,7 @@ Timestamps are naive UTC (`created_at + 'Z'` when displaying).
   Verified: an approval paused in one process is resumable after a restart.
 - **Redis**: `AsyncRedisSaver` — needs **Redis Stack** (RediSearch/RedisJSON). Plain Redis fails `FT.INFO` and falls back to memory.
 - **SQLite** (desktop mode): `AsyncSqliteSaver` in a **separate file** next to the database
-  (`agentos.db` → `agentos.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
+  (`orbavel.db` → `orbavel.checkpoints.db`, WAL journal) so checkpoint writes never lock the app's tables. Verified by
   `tests/test_sqlite_storage.py`: an approval paused by one process is resumed by a new process from the file.
 - **SQLite settings** (app DB engines, the checkpoint DB and `collectors.db`, `app/db/sqlite_tuning.py`, SPEC-P0.3): WAL,
   `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `temp_store=MEMORY` on every connection;

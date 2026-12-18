@@ -7,7 +7,7 @@ Template: `backend/.env.example`.
 
 | Variable | Default | Required | Purpose |
 |---|---|:---:|---|
-| `AGENTOS_MODE` | `server` | | `server`: multi-user web app (JWT), reads `backend/.env`. `desktop`: private local daemon. **`backend/.env` is ignored**; settings come from `~/.agentos/config.toml` (flat `name = value`, environment variables still win, secret-looking names are refused; the `[app]` table holds app settings such as search folders and is not read as environment; edited from the desktop Settings panel via `/api/v1/settings`), secrets from the OS keychain (`agentos keys set <provider>`; `JWT_SECRET_KEY` and `ENCRYPTION_KEY` are generated there on first start), `DATABASE_URL` defaults to `sqlite:///~/.agentos/data/agentos.db`, requests need the local token (`agentos token`) and a localhost `Host`, and register/login are disabled (D-1, D-5, D-18, D-26) |
+| `ORBAVEL_MODE` (old name `AGENTOS_MODE` still read) | `server` | | `server`: multi-user web app (JWT), reads `backend/.env`. `desktop`: private local daemon. **`backend/.env` is ignored**; settings come from `~/.orbavel/config.toml` (flat `name = value`, environment variables still win, secret-looking names are refused; the `[app]` table holds app settings such as search folders and is not read as environment; edited from the desktop Settings panel via `/api/v1/settings`), secrets from the OS keychain (`orbavel keys set <provider>`; `JWT_SECRET_KEY` and `ENCRYPTION_KEY` are generated there on first start), `DATABASE_URL` defaults to `sqlite:///~/.orbavel/data/orbavel.db` (`agentos.db` in a folder from before the rename, SPEC-P7.4), requests need the local token (`orbavel token`) and a localhost `Host`, and register/login are disabled (D-1, D-5, D-18, D-26) |
 | `GROQ_API_KEY` | — | ✅ | Groq inference. Without it the graph is not built and chat returns 503 |
 | `DATABASE_URL` (or `NEON_DATABASE_URL`) | — | ✅ prod | Postgres URL (any of `postgres://`, `postgresql://`, `+asyncpg`, `+psycopg`). Query options such as `sslmode` and `channel_binding` are honoured; without `sslmode`, SSL is required unless the host is local (`localhost`, `127.0.0.1`, `db`, `postgres`). `sqlite:///...` works for tests. Without it auth is unavailable |
 | `JWT_SECRET_KEY` | random per process | ✅ prod | JWT signing key (≥32 chars). If unset, every restart logs everyone out |
@@ -20,7 +20,7 @@ Template: `backend/.env.example`.
 | `REDIS_URL` | — | | Only for `CHECKPOINTER=redis` (needs Redis Stack) |
 | `CORS_ORIGINS` | `*` | | Comma-separated allowed origins, e.g. `https://app.vercel.app,http://localhost:5173`. Credentials are never allowed |
 | `FRONTEND_URL` | `http://localhost:5173` | for OAuth | Where the Google callback redirects (`/dashboard#google_code=…`, or `?google=error`); the dashboard then finishes the connection |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client (server). Desktop: a Google Cloud "Desktop app" client: `google_client_id` in `config.toml` (Settings → Google → client ID, checked to end in `.apps.googleusercontent.com`), the secret in the keychain (`agentos keys set google` or Settings → "Google client secret", entry `google_client_secret`); no redirect URI needed (loopback, SPEC-P5.1b) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | for Google | OAuth web client (server). Desktop: a Google Cloud "Desktop app" client: `google_client_id` in `config.toml` (Settings → Google → client ID, checked to end in `.apps.googleusercontent.com`), the secret in the keychain (`orbavel keys set google` or Settings → "Google client secret", entry `google_client_secret`); no redirect URI needed (loopback, SPEC-P5.1b) |
 | `GOOGLE_REDIRECT_URI` | — | for Google | `https://<backend>/api/v1/integrations/google/callback` (must match Google console) |
 | `DEFAULT_TIMEZONE` | `UTC` (desktop: the computer's own zone, via `tzlocal`) | | IANA zone for "today/tomorrow", calendar events and free/busy (e.g. `Asia/Kolkata`). An invalid name logs a warning and falls back to `UTC` everywhere |
 | `ENABLE_CODE_INTERPRETER` | `true` in desktop mode on Windows, else `false` | | Let the coder agent run Python. Desktop: only inside the code sandbox (SPEC-P3.4), never without it. Server: a plain subprocess, read [SECURITY.md](SECURITY.md) first |
@@ -31,14 +31,14 @@ Template: `backend/.env.example`.
 | `MAX_UPLOAD_MB` | `10` | | Upload size limit |
 | `LANGSMITH_TRACING` | `false` | | Send a full trace of every run (router, agents, tools, tokens, timing) to LangSmith. Traces contain message, email and document text |
 | `LANGSMITH_API_KEY` | — | for tracing | Key from smith.langchain.com |
-| `LANGSMITH_PROJECT` | `agentos` | | LangSmith project name. Runs are tagged `agentos` with `user_id` / `thread_id` metadata |
+| `LANGSMITH_PROJECT` | `orbavel` | | LangSmith project name. Runs are tagged `orbavel` with `user_id` / `thread_id` metadata |
 | `RATE_LIMIT_CHAT_PER_MINUTE` | `20` | | Per user: `/chat`, `/chat/stream`, `/chat/approve`. `0` disables |
 | `RATE_LIMIT_UPLOAD_PER_MINUTE` | `5` | | Per user: `/upload`. `0` disables |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | `10` | | Per client IP: `/auth/login`, `/auth/register` (brute-force guard). `0` disables |
 | `DAILY_MESSAGE_QUOTA` | `200` | | Messages per user per UTC day (stored in `usage_daily`). `0` disables |
 | `TRUST_PROXY_HEADERS` | `false` | | Read the client IP from `X-Forwarded-For`. Enable only behind a reverse proxy you control, or clients can spoof their IP |
 | `CLAUDE_CODE_DIR` | `~/.claude/projects` | | Claude Code session logs for the AI usage tracker. Read **only in desktop mode**, and only usage fields (model, tokens, time, session id, project path), never prompts or code (D-6) |
-| `USAGE_BUDGET_WEEKLY_USD` | `0` | | Weekly AI spending budget per user, in API-equivalent USD (`/usage/summary`, `agentos usage`): warning at 80%, over at 100%. `0` = no budget |
+| `USAGE_BUDGET_WEEKLY_USD` | `0` | | Weekly AI spending budget per user, in API-equivalent USD (`/usage/summary`, `orbavel usage`): warning at 80%, over at 100%. `0` = no budget |
 | `USAGE_BUDGET_MONTHLY_USD` | `0` | | Same, per calendar month |
 | `SCHEDULER_ENABLED` | `true` in desktop mode, `false` in server mode | | Runs the core scheduler and its collectors (host CPU/RAM/disk/battery every 30 s, top processes every 5 min, in `<data dir>/collectors.db`, 30-day retention). Off by default on servers so the web demo never records its host (SPEC-P1.8) |
 | `EXTENSIONS_ENABLED` | `true` | | Desktop mode only: starts the extensions (MCP servers in the built-in folder and `~/.<name>/extensions/`) and adds the extensions agent. `false` = none start. Always off in server mode, whatever the value (one user's local tools must never run for another; SPEC-P2.3) |
@@ -49,7 +49,7 @@ Template: `backend/.env.example`.
 | `EMBEDDING_CACHE_DIR` | empty (FastEmbed's folder in the system temp dir); desktop mode: `<data dir>/models` | | Where the memory embedding model (`bge-small-en-v1.5`, ~65 MB) is downloaded once. Windows cleans the temp dir, which made every first upload download it again |
 | `ACCESS_TOKEN_EXPIRE_DAYS` | `7` | | JWT lifetime |
 | `LOG_LEVEL` | `INFO` | | Python logging level |
-| `PORT` | `10000` | | The backend's port. `agentos serve --port N` sets it; extensions reach the core host API at `http://127.0.0.1:<PORT>` (SPEC-P5.4b) |
+| `PORT` | `10000` | | The backend's port. `orbavel serve --port N` sets it; extensions reach the core host API at `http://127.0.0.1:<PORT>` (SPEC-P5.4b) |
 
 Generate secrets:
 ```bash

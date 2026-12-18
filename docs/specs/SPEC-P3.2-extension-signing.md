@@ -27,12 +27,12 @@ the downloaded file. Only verified releases install. Signing shows who published
 - `verify_release(statement, signature_b64, archive_path, keys) -> VerifiedRelease`: signature first, then the
   streamed sha256 of the file (constant-time compare); mismatch → `SignatureError("checksum does not match")`.
 - Tooling: `generate_keypair() -> (private_pem, public_b64)`, `sign_statement(statement, private_pem) -> b64`,
-  `sha256_file(path)`. CLI: `agentos ext-keygen <private-key-file>` (refuses to overwrite; prints the public key)
-  and `agentos ext-sign <zip> --key <file> --id --version --publisher` (prints the registry entry fields as JSON).
+  `sha256_file(path)`. CLI: `orbavel ext-keygen <private-key-file>` (refuses to overwrite; prints the public key)
+  and `orbavel ext-sign <zip> --key <file> --id --version --publisher` (prints the registry entry fields as JSON).
 
 ## Keys
 The repository ships `trusted_keys.json` **without keys**: nothing verifies (fail closed) until the owner runs
-`agentos ext-keygen`, keeps the private key offline (never in the repo) and adds the public key to the file.
+`orbavel ext-keygen`, keeps the private key offline (never in the repo) and adds the public key to the file.
 
 ## Security
 ed25519 via `cryptography` (already a dependency). Private keys are written with user-only permissions where the OS

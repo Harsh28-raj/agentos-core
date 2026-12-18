@@ -14,8 +14,8 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `pnpm --filter desktop typecheck` | `tsc -b` on **TypeScript 7** (`typescript7` = `npm:typescript@7`); `typescript` 6 is kept only for typescript-eslint |
 | `pnpm --filter desktop exec vitest related --run <files>` | Tests for the files you changed only (RULEBOOK §7) |
 | `pnpm --filter desktop test:e2e` | Playwright against the production build (`e2e/`): home + 3D core, no console errors, no-lag budget (render p95, fps cap, no long tasks, pause when hidden, still under reduced motion), keyboard nav. First time: `pnpm --filter desktop exec playwright install chromium` |
-| `agentos doctor [--json]` | Diagnostics without the daemon (SPEC-P7.3): Python, data folder + free space, `config.toml`, keychain, AI keys (names only), databases, migrations, Ollama, extensions, OS features; exit 1 on a failure. In an installed app the bundled sidecar takes the same command (`agentosd doctor`) |
-| `agentos wipe [--dry-run] [--yes]` | Deletes all local data (SPEC-P7.2): `~\.agentos`, the shell's WebView data (`%LOCALAPPDATA%\dev.agentos.desktop`) and every keychain entry the app wrote; shows the plan and asks for the word `wipe`; refuses while the app is running; also deletes the code sandbox profile (SPEC-P7.2b). Uninstalling keeps the data unless "Delete the application data" is ticked, which runs `agentosd wipe --yes` (`src-tauri/windows/hooks.nsh`) |
+| `orbavel doctor [--json]` | Diagnostics without the daemon (SPEC-P7.3): Python, data folder + free space, `config.toml`, keychain, AI keys (names only), databases, migrations, Ollama, extensions, OS features; exit 1 on a failure. In an installed app the bundled sidecar takes the same command (`orbaveld doctor`) |
+| `orbavel wipe [--dry-run] [--yes]` | Deletes all local data (SPEC-P7.2): `~\.orbavel`, the shell's WebView data (`%LOCALAPPDATA%\dev.orbavel.desktop`) and every keychain entry the app wrote, the old `agentos` names included; shows the plan and asks for the word `wipe`; refuses while the app is running; also deletes the code sandbox profile (SPEC-P7.2b). Uninstalling keeps the data unless "Delete the application data" is ticked, which runs `orbaveld wipe --yes` (`src-tauri/windows/hooks.nsh`) |
 | `cargo clippy --all-targets -- -D warnings` / `cargo test` | Rust checks, in `apps/desktop/src-tauri` (needs `dist/` built first) |
 
 ## Startup and visual identity
@@ -70,7 +70,7 @@ The main window displays a skippable 2.5-second startup screen with a synthesize
 | `src-tauri/src/overlay.rs` | Radial menu window (SPEC-P6.1): label `radial`, transparent, always on top, not in the taskbar; built on the first press, then shown at the pointer (`centered_at`, inside the monitor's work area, DPI-aware) or hidden; hides on focus loss / close; `choose` validates a `RadialTarget`, shows `main` and emits `radial://open` to it; failure → toggles the main window |
 | `src-tauri/src/tray.rs` | System tray: Show, backend state, launch-at-login, Quit; native autostart state (SPEC-P1.5) |
 | `src-tauri/src/sidecar/mod.rs` | `Supervisor` (SPEC-P1.3): launch → handshake → `/health` → `ready`; crash → back-off restart; 5 failures in 2 min → `failed` with reason + stderr tail; `stop()` closes stdin, waits 4 s, then ends the process tree. Status goes to an injected sink (Tauri event in the app, a recorder in tests) |
-| `src-tauri/src/sidecar/command.rs` | `Launcher`: `AGENTOS_SIDECAR` override → bundled `agentosd/agentosd.exe` next to the exe (one-dir, SPEC-P1.4) → (debug builds) `python -m app.cli` in the repo's `backend/` → `agentos` on PATH; piped stdio, kill-on-drop, no console window |
+| `src-tauri/src/sidecar/command.rs` | `Launcher`: `ORBAVEL_SIDECAR` override (old name `AGENTOS_SIDECAR` still read) → bundled `orbaveld/orbaveld.exe` next to the exe (one-dir, SPEC-P1.4) → (debug builds) `python -m app.cli` in the repo's `backend/` → `orbavel` on PATH; piped stdio, kill-on-drop, no console window |
 | `src-tauri/src/sidecar/job.rs` | Windows Job Object with `KILL_ON_JOB_CLOSE` (shell crash ⇒ backend tree dies); no-op elsewhere (`--exit-with-parent` covers it) |
 | `src-tauri/src/sidecar/{backoff,handshake,net,stderr}.rs` | Restart policy · handshake line parser · `free_port()` + raw-TCP `health_ok()` (no HTTP crate) · rolling 16 KB stderr tail (ported from OpenJarvis) |
 | `src-tauri/tauri.conf.json` | Window, CSP (`connect-src` only self, IPC and `http://127.0.0.1:*`), bundle. Rename touchpoint (D-31) |
@@ -81,7 +81,7 @@ The main window displays a skippable 2.5-second startup screen with a synthesize
 | `packages/shared/src/brand.ts` | `BRAND` for every TS app (D-31) |
 | `packages/shared/src/tokens.css` | Design tokens (light + dark), keyframes, reduced motion. Taken from `frontend/src/index.css` |
 
-## Packaging the backend sidecar (`agentosd`)
+## Packaging the backend sidecar (`orbaveld`)
 
 For an NSIS installer, build the sidecar as below, then run
 `pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json` from the repository
@@ -93,14 +93,14 @@ program files are removed while the user data directory is retained; uninstall a
 data" ticked and verify the data is gone (SPEC-P7.2b). Do not use valuable data for a smoke test.
 
 The release build ships the backend frozen with PyInstaller as a **one-dir** build (SPEC-P1.4, D-44): the folder
-`agentosd/` (`agentosd.exe` + `_internal/`) is installed next to the shell, and `bundled_sidecar()` finds
-`<shell folder>/agentosd/agentosd.exe`. Debug builds keep running the repo's backend.
+`orbaveld/` (`orbaveld.exe` + `_internal/`) is installed next to the shell, and `bundled_sidecar()` finds
+`<shell folder>/orbaveld/orbaveld.exe`. Debug builds keep running the repo's backend.
 
 ```
 cd backend
 py -3.11 -m venv .venv-sidecar                       # Python 3.11 (D-43); gitignored
 .venv-sidecar\Scripts\python -m pip install -r packaging/requirements-build.txt
-.venv-sidecar\Scripts\python -m pip install --no-deps -e .   # package metadata for `agentosd --version`
+.venv-sidecar\Scripts\python -m pip install --no-deps -e .   # package metadata for `orbaveld --version`
 .venv-sidecar\Scripts\python scripts/build_sidecar.py         # freeze (~3-5 min) + copy + smoke test
 .venv-sidecar\Scripts\python scripts/build_sidecar.py --no-build   # smoke-test the last build again
 pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   # release bundle with the sidecar
@@ -108,19 +108,30 @@ pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   #
 
 The smoke test starts it like the shell does (handshake, `/health`, 10 s idle, memory, close stdin, clean exit) with
 a temporary data root, and fails above 200 MB idle. CI job `sidecar` (windows-latest) builds it and uploads
-`binaries/` as the artifact `agentosd-windows`. Output in `backend/build/` and `src-tauri/binaries/` is never
+`binaries/` as the artifact `orbaveld-windows`. Output in `backend/build/` and `src-tauri/binaries/` is never
 committed. The build also puts the license texts of every bundled Python package, Python's own, our `LICENSE` and
 `NOTICE` and an index (`THIRD_PARTY.txt`) in `_internal/licenses/` (`backend/scripts/third_party_licenses.py`, D-56). The
 notices of the shell's Rust crates, the UI's npm packages and its fonts are **not** collected yet. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-sidecar-freeze.md).
 
 | Path | Responsibility |
 |---|---|
-| `backend/packaging/agentosd.py` | Frozen entry point (`freeze_support()` → `app.cli.main`) |
-| `backend/packaging/agentosd.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
+| `backend/packaging/orbaveld.py` | Frozen entry point (`freeze_support()` → `app.cli.main`) |
+| `backend/packaging/orbaveld.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
 | `backend/packaging/requirements-build.txt` | Runtime pins + PyInstaller (build tool only) |
-| `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd`, merged with `--config` for release builds only |
+| `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/orbaveld` → `orbaveld`, merged with `--config` for release builds only |
 | `src-tauri/tauri.updater.conf.json` | SPEC-P7.1: `createUpdaterArtifacts`, `plugins.updater` (`pubkey`: the owner's public key, empty in the repo; GitHub Releases endpoint; `requireSignedVersion`; passive install), merged with `--config` for releases only |
-| `src-tauri/windows/hooks.nsh` | NSIS `installerHooks` (SPEC-P7.2b): `NSIS_HOOK_PREUNINSTALL` runs `agentosd wipe --yes` when "Delete the application data" is ticked and it is not an update, after `CheckIfAppIsRunning` |
+| `src-tauri/windows/hooks.nsh` | NSIS `installerHooks` (SPEC-P7.2b): `NSIS_HOOK_PREUNINSTALL` runs `orbaveld wipe --yes` when "Delete the application data" is ticked and it is not an update, after `CheckIfAppIsRunning` |
+
+## Coming from AgentOS (the name before v1.0, SPEC-P7.4)
+
+Windows treats Orbavel as a new program, so an installed AgentOS stays next to it. In this order:
+1. Quit AgentOS (tray icon → Quit). While it runs, its data folder can't be moved.
+2. Uninstall AgentOS with **"Delete the application data" not ticked**. Ticking it deletes the data and the stored keys.
+3. Install and start Orbavel. It renames `~\.agentos` to `~\.orbavel` and reads the stored keys from the old keychain
+   entries. `orbaveld doctor` shows the folder in use ("data folder name").
+4. Set "Launch at login" and the orb on/off choice again: they belonged to the old program.
+
+Starting the old app again after step 3 creates a new, empty `~\.agentos`; Orbavel ignores it.
 
 ## Releases and updates (SPEC-P7.1, D-51)
 
@@ -152,8 +163,8 @@ password to a password manager and an offline disk. The steps below are for maki
    pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json --config src-tauri/tauri.updater.conf.json
    Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD
    ```
-   Output in `apps/desktop/src-tauri/target/release/bundle/nsis/`: `AgentOS_<v>_x64-setup.exe` and
-   `AgentOS_<v>_x64-setup.exe.sig`.
+   Output in `apps/desktop/src-tauri/target/release/bundle/nsis/`: `Orbavel_<v>_x64-setup.exe` and
+   `Orbavel_<v>_x64-setup.exe.sig`.
 3. Write `latest.json` (the `signature` is the whole text of the `.sig` file; `version` must equal the built version,
    the app refuses a mismatch because `requireSignedVersion` is on):
    ```json
@@ -163,14 +174,14 @@ password to a password manager and an offline disk. The steps below are for maki
      "pub_date": "2026-12-20T10:00:00Z",
      "platforms": {
        "windows-x86_64": {
-         "signature": "<content of AgentOS_0.2.0_x64-setup.exe.sig>",
-         "url": "https://github.com/Harsh28-raj/agentos-core/releases/download/v0.2.0/AgentOS_0.2.0_x64-setup.exe"
+         "signature": "<content of Orbavel_0.2.0_x64-setup.exe.sig>",
+         "url": "https://github.com/Harsh28-raj/agentos-core/releases/download/v0.2.0/Orbavel_0.2.0_x64-setup.exe"
        }
      }
    }
    ```
 4. Publish a normal (not draft, not pre-release) release `v0.2.0` with both files:
-   `gh release create v0.2.0 "<path>\AgentOS_0.2.0_x64-setup.exe" latest.json --title "v0.2.0" --notes "..."`.
+   `gh release create v0.2.0 "<path>\Orbavel_0.2.0_x64-setup.exe" latest.json --title "v0.2.0" --notes "..."`.
 5. Check: on a machine with the previous signed version, Settings → Updates → Check for updates → Install and restart.
 
 ## Conventions

@@ -1,4 +1,4 @@
-"""`agentos doctor` (SPEC-P7.3): diagnostics that run without the daemon and print a fix for every problem.
+"""`orbavel doctor` (SPEC-P7.3): diagnostics that run without the daemon and print a fix for every problem.
 
 Design reference: OpenJarvis `cli/doctor_cmd.py` (one result per check, checks in parallel, table or JSON); no code
 copied. Never imports `app.core.config`: doctor must still run when desktop setup fails (e.g. no keychain), so
@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 
 from app.core import brand
 from app.platform import Platform, Unsupported
+from app.platform.data_home import database_file
 
 Status = Literal["ok", "warn", "fail"]
 SUPPORTED_PYTHON = ((3, 11), (3, 14))  # [min, max)
@@ -95,6 +96,19 @@ def check_data_folder(env: DoctorEnv) -> CheckResult:
     if free < DISK_WARN_BYTES:
         return CheckResult(name, "warn", message, "Free up disk space soon")
     return CheckResult(name, "ok", message)
+
+
+def check_data_folder_name(env: DoctorEnv) -> CheckResult:
+    """After a product rename (SPEC-P7.4): is all data in one folder under the current name?"""
+    name, used = "data folder name", env.data_dir.parent
+    if others := [path for path in env.platform.data_homes() if path != used]:
+        return CheckResult(name, "warn", f"{used} is used; {', '.join(map(str, others))} is not",
+                           "Two data folders exist and are never merged. Delete the unused one once you don't need it")
+    if used.name in brand.LEGACY_HOME_DIRNAMES:
+        return CheckResult(name, "warn", f"{used} still has its old name",
+                           f"Quit every copy of the app and start {brand.DISPLAY_NAME} again to move it (its log says "
+                           "why, if it stays)")
+    return CheckResult(name, "ok", used.name)
 
 
 def check_config(env: DoctorEnv) -> CheckResult:
@@ -222,7 +236,7 @@ def check_os_features(env: DoctorEnv) -> CheckResult:
     return CheckResult("OS features", "ok", "foreground window, idle time, startup apps")
 
 
-CHECKS: tuple[Check, ...] = (check_python, check_data_folder, check_config, check_keychain, check_ai_keys,
+CHECKS: tuple[Check, ...] = (check_python, check_data_folder, check_data_folder_name, check_config, check_keychain, check_ai_keys,
                              check_databases, check_migrations, check_ollama, check_extensions, check_os_features)
 
 
@@ -285,7 +299,7 @@ def default_env(platform: Platform | None = None, environ: dict[str, str] | None
     setting = {**defaults, **environ}.get
     return DoctorEnv(
         platform=platform, config_file=platform.config_file(), data_dir=data_dir,
-        database_url=setting("DATABASE_URL") or f"sqlite:///{(data_dir / f'{brand.NAME}.db').as_posix()}",
+        database_url=setting("DATABASE_URL") or f"sqlite:///{database_file(data_dir).as_posix()}",
         ollama_base_url=setting("OLLAMA_BASE_URL") or "http://127.0.0.1:11434",
         extension_roots=default_roots(default_builtin_dir(), platform), environ=environ,
     )

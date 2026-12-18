@@ -62,6 +62,6 @@ def test_real_installed_packages_are_found_by_their_files():
 
 
 def test_the_sidecar_spec_bundles_the_licenses():
-    spec = (PACKAGING / "agentosd.spec").read_text(encoding="utf-8")
+    spec = (PACKAGING / "orbaveld.spec").read_text(encoding="utf-8")
     assert "a.datas += license_data(" in spec
     assert '"LICENSE"), "licenses")' in spec and '"NOTICE"), "licenses")' in spec

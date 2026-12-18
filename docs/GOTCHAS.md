@@ -50,6 +50,12 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Claude Code logs have ~2.3 lines per API reply** → key usage rows by message id, or totals double.
 - **Stored ids are data, never renamed:** `agentos_new:` thread prefix, `ai_usage.source = "agentos"`,
   `local@agentos.desktop`, `agentos_thread_<user>` (D-31).
+- **Old data may still be under the old product name** (SPEC-P7.4): never build `~/.orbavel`, `orbavel.db` or a keychain
+  service name yourself. Use `platform.home_dir()`, `data_home.database_file()` and `platform.get_secret()`, or an
+  install from before the rename starts empty.
+- **A code path that moves or deletes the data folder must take the folder from its platform object**, never from
+  `Path.home()`: a test's temp platform would otherwise reach the real home. `tests/conftest.py` also points `HOME` at a
+  temp folder and turns the real keychain off for the whole run.
 - **Desktop mode ignores `backend/.env`** (D-26). Settings come from env → `config.toml` → defaults; secrets only
   from the keychain.
 
@@ -63,7 +69,7 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   main thread on `supervisor.stop()`, whose final `Stopped` status went through the sink to `set_text`: tray → Quit
   hung forever (0 % CPU, hidden window so Windows still says "Responding"). Queue UI updates from background code
   with `app.run_on_main_thread(...)` (fire-and-forget). Unit tests can't see this: only a real Quit does.
-- **The installed app uses the real `~\.agentos` and keychain**, not a test folder: only program files go into the
+- **The installed app uses the real `~\.orbavel` and keychain**, not a test folder: only program files go into the
   install folder.
 
 ## Extensions
@@ -125,7 +131,7 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Windows trims the working set of an idle process under memory pressure**: `rss` of the idle sidecar read 2 MB
   once. Budget checks use private committed memory (`memory_info().private`) on Windows.
 - **`googleapiclient` ships discovery documents for every Google API (~110 MB)**; the frozen app keeps only Gmail v1
-  and Calendar v3 (filtered in `agentosd.spec`). Add a document there when the app builds a new Google API.
+  and Calendar v3 (filtered in `orbaveld.spec`). Add a document there when the app builds a new Google API.
 - **A folder named `backend/packaging/` must not get an `__init__.py`**: `backend/` is on `sys.path` in tests, so it
   would shadow the PyPI `packaging` library (pip, pytest and PyInstaller import it).
 - **The first start of a freshly copied sidecar folder is slow** (71 s on a loaded machine) while Defender scans 966
@@ -137,8 +143,8 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   before writing the failure reason, or it says "closed its output" instead of "exited (code 3)".
 - **uvicorn writes access logs to stdout.** A sidecar whose stdout is a pipe nobody reads blocks once the pipe
   fills. The shell drains stdout after the handshake, and `--handshake` turns the access log off.
-- **`agentos` is usually not on PATH on a dev machine** (pip's Scripts folder isn't). Debug builds of the shell run
-  `python -m app.cli` from the repo's `backend/` instead; release builds use the bundled `agentosd` (P1.4).
+- **`orbavel` is usually not on PATH on a dev machine** (pip's Scripts folder isn't). Debug builds of the shell run
+  `python -m app.cli` from the repo's `backend/` instead; release builds use the bundled `orbaveld` (P1.4).
 - **`tauri::generate_context!` fails to compile when `frontendDist` (`../dist`) doesn't exist.** Run
   `pnpm --filter desktop build` before `cargo clippy` / `cargo test` (CI does).
 - **crates.io's newest `tauri` is a 3.0 alpha**; `cargo search` shows it. Pin the latest stable 2.x (2.13.0).

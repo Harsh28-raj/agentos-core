@@ -11,7 +11,7 @@ install (FINAL_PLAN §5: only first-party extensions until a sandbox exists).
 
 ## Non-goals
 - The Extensions page buttons and the permission prompt (P3.5). An "allow unverified" setting (needs a sandbox).
-- Shipping `uv.exe` inside the installer: the core finds `uv` next to `agentosd` (bundle) or on `PATH`; bundling it is
+- Shipping `uv.exe` inside the installer: the core finds `uv` next to `orbaveld` (bundle) or on `PATH`; bundling it is
   an installer task (Hand-off). Without `uv` a Python extension fails to install with a clear message.
 - Several versions per id in the index, downgrades, background auto-update of extensions.
 
@@ -70,7 +70,7 @@ install (FINAL_PLAN §5: only first-party extensions until a sandbox exists).
   steps (hashing, unzip, rename, rmtree) run in a thread.
 - `host.py`: `ExtensionHost.reload()` (rediscover, gateway lookup follows), `unload(id)` (stop if running),
   `load(id)` (start if enabled) — the installer's `HostControl` Protocol.
-- `envs.default_uv()`: `uv.exe` next to the frozen `agentosd`, else `PATH`, else `"uv"` (fails as `EnvError`).
+- `envs.default_uv()`: `uv.exe` next to the frozen `orbaveld`, else `PATH`, else `"uv"` (fails as `EnvError`).
 - Router: `routers/extensions.py` gets the four endpoints; the installer is built once per app from the host
   (dependency `get_installer`, overridable in tests). `app/main.py` is not changed.
 

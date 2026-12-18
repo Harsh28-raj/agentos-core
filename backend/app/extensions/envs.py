@@ -82,7 +82,7 @@ async def run_command(argv: Sequence[str], *, cwd: Path, timeout_s: float) -> Co
 
 
 def default_uv() -> str:
-    """`uv` next to the frozen `agentosd` (an installer that bundles it), else the one on PATH, else plain "uv" (the
+    """`uv` next to the frozen `orbaveld` (an installer that bundles it), else the one on PATH, else plain "uv" (the
     env build then fails with a clear "cannot run uv" error)."""
     exe = f"uv{sysconfig.get_config_var('EXE') or ''}"
     if getattr(sys, "frozen", False):

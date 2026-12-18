@@ -61,7 +61,7 @@ CORE_SERVER = {"type": "python", "runtime": "core", "module": "mod"}
 # Absolute on every OS and free of ":" (a drive letter would split PYTHONPATH on POSIX, where pathsep is ":").
 REPO_BACKEND = Path(__file__).resolve().parents[1]
 CHECKOUT = CoreRuntime(Path("C:/py/python.exe"), frozen=False, import_root=REPO_BACKEND)
-FROZEN = CoreRuntime(Path("C:/app/agentosd.exe"), frozen=True, import_root=None)
+FROZEN = CoreRuntime(Path("C:/app/orbaveld.exe"), frozen=True, import_root=None)
 
 
 # --- manifest and discovery -------------------------------------------------------------------------------------
@@ -175,7 +175,7 @@ def usage_db(tmp_path):
 
 
 def context_json(url: str) -> str:
-    return json.dumps({"database_url": url, "user_id": USER, "timezone": "UTC", "display_name": "AgentOS",
+    return json.dumps({"database_url": url, "user_id": USER, "timezone": "UTC", "display_name": "Orbavel",
                        "source_labels": usage_sources.SOURCE_LABELS, "usage_budgets": {"week": 100.0},
                        "claude_code": True})
 

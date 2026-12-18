@@ -99,10 +99,10 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
-      - name: Package installs and the agentos command runs
+      - name: Package installs and the orbavel command runs
         run: |
           pip install --no-deps -e .
-          agentos --version
+          orbavel --version
 
   frontend:
     name: Frontend lint, typecheck, build
@@ -171,7 +171,7 @@ jobs:
         run: cargo test --locked
 
   sidecar:
-    name: Desktop sidecar (PyInstaller agentosd, Windows)
+    name: Desktop sidecar (PyInstaller orbaveld, Windows)
     needs: changes
     if: needs.changes.outputs.backend == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
@@ -186,12 +186,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/packaging/requirements-build.txt
       - run: pip install -r packaging/requirements-build.txt
-      - run: pip install --no-deps -e .  # package metadata for `agentosd --version`
+      - run: pip install --no-deps -e .  # package metadata for `orbaveld --version`
       - name: Build, install into src-tauri/binaries, smoke test (handshake, /health, idle RAM, exit on stdin close)
         run: python scripts/build_sidecar.py
       - uses: actions/upload-artifact@v4
         with:
-          name: agentosd-windows
+          name: orbaveld-windows
           path: apps/desktop/src-tauri/binaries/
           if-no-files-found: error
           retention-days: 14

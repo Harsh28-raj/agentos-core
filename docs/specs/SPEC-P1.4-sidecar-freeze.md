@@ -1,9 +1,9 @@
-# SPEC-P1.4: Freeze the backend as `agentosd`
+# SPEC-P1.4: Freeze the backend as `orbaveld`
 
 **Step:** P1.4 · **Status:** done · **FINAL_PLAN:** §4, §11 · **Decisions:** D-43, D-44 · **Arch:** SPEC-000, SPEC-P1.3
 
 ## Goal
-A Windows build of the desktop app can ship the backend without Python installed: `agentosd` is the backend frozen
+A Windows build of the desktop app can ship the backend without Python installed: `orbaveld` is the backend frozen
 with PyInstaller, bundled next to the shell, and found by the shell's existing launcher (SPEC-P1.3).
 
 ## Non-goals
@@ -31,26 +31,26 @@ re-measure it after a real install on a quiet machine.
 
 ## Contract
 - **Build:** from `backend/` in a Python 3.11 venv with `packaging/requirements-build.txt` and `pip install --no-deps
-  -e .`: `python scripts/build_sidecar.py` → PyInstaller (`packaging/agentosd.spec`) → `build/sidecar/dist/agentosd/`
-  → copied to `apps/desktop/src-tauri/binaries/agentosd/` (gitignored) → smoke test. `--no-build` re-tests the last
+  -e .`: `python scripts/build_sidecar.py` → PyInstaller (`packaging/orbaveld.spec`) → `build/sidecar/dist/orbaveld/`
+  → copied to `apps/desktop/src-tauri/binaries/orbaveld/` (gitignored) → smoke test. `--no-build` re-tests the last
   build. Exit 0 only if every check passes and idle memory is under 200 MB.
-- **Smoke test** (what the shell does): `agentosd serve --port N --handshake --exit-with-parent` with
-  `AGENTOS_MODE=desktop` and a throwaway `HOME`/`USERPROFILE` (data root), handshake line valid (event, port, token),
+- **Smoke test** (what the shell does): `orbaveld serve --port N --handshake --exit-with-parent` with
+  `ORBAVEL_MODE=desktop` and a throwaway `HOME`/`USERPROFILE` (data root), handshake line valid (event, port, token),
   `GET /health` 200, 10 s idle, memory of the process tree, close stdin, exit code 0 within 10 s.
-- **Bundle:** `src-tauri/tauri.sidecar.conf.json` maps `binaries/agentosd` → `agentosd` (`bundle.resources`); merged
+- **Bundle:** `src-tauri/tauri.sidecar.conf.json` maps `binaries/orbaveld` → `orbaveld` (`bundle.resources`); merged
   only for release builds: `pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json`. It is not in
   `tauri.conf.json` because `tauri-build` fails every `cargo build` / `tauri dev` when a resource is missing.
-- **Shell:** `bundled_sidecar(exe)` = `<shell folder>/agentosd/agentosd.exe` (resolution order unchanged:
-  `AGENTOS_SIDECAR` → bundled → dev checkout (debug) → `agentos` on PATH).
+- **Shell:** `bundled_sidecar(exe)` = `<shell folder>/orbaveld/orbaveld.exe` (resolution order unchanged:
+  `ORBAVEL_SIDECAR` → bundled → dev checkout (debug) → `orbavel` on PATH).
 
 ## Design
 | File | Responsibility |
 |---|---|
-| `backend/packaging/agentosd.py` | Entry: `multiprocessing.freeze_support()` (process-pool workers re-run the exe) → `app.cli.main()` |
-| `backend/packaging/agentosd.spec` | Analysis: all `app.*` submodules (uvicorn loads `app.main:app` by name), Alembic migrations as source files (loaded by path), `app/usage/pricing.json`, `agentos` dist metadata (`--version`); excludes dev tools, GUI toolkits, pywin32's LGPL/third-party parts (REFERENCES red flag 5) and the server-only Postgres/Redis stack; drops Google discovery documents except Gmail v1 and Calendar v3 (110 MB) |
+| `backend/packaging/orbaveld.py` | Entry: `multiprocessing.freeze_support()` (process-pool workers re-run the exe) → `app.cli.main()` |
+| `backend/packaging/orbaveld.spec` | Analysis: all `app.*` submodules (uvicorn loads `app.main:app` by name), Alembic migrations as source files (loaded by path), `app/usage/pricing.json`, `orbavel` dist metadata (`--version`); excludes dev tools, GUI toolkits, pywin32's LGPL/third-party parts (REFERENCES red flag 5) and the server-only Postgres/Redis stack; drops Google discovery documents except Gmail v1 and Calendar v3 (110 MB) |
 | `backend/packaging/requirements-build.txt` | `requirements.txt` + exact PyInstaller pins (build tool only, REFERENCES red flag 4) |
 | `backend/scripts/build_sidecar.py` | freeze → install folder → smoke test → report; pure helpers are unit-tested |
-| `.github/workflows/ci.yml` job `sidecar` | windows-latest, Python 3.11: build + smoke test, uploads `binaries/` as artifact `agentosd-windows` (14 days) |
+| `.github/workflows/ci.yml` job `sidecar` | windows-latest, Python 3.11: build + smoke test, uploads `binaries/` as artifact `orbaveld-windows` (14 days) |
 
 `backend/packaging/` has no `__init__.py`: with `backend/` on `sys.path` a regular package named `packaging` would
 shadow the PyPI `packaging` library.
@@ -69,7 +69,7 @@ the real keychain (the local token is the one the app uses) and a temporary data
 - Real freeze + smoke test: `scripts/build_sidecar.py` locally and in the CI `sidecar` job (not part of pytest).
 
 ## Acceptance criteria
-- [x] `agentosd` builds from a clean Python 3.11 venv and passes the smoke test (handshake, `/health`, clean exit).
+- [x] `orbaveld` builds from a clean Python 3.11 venv and passes the smoke test (handshake, `/health`, clean exit).
 - [x] Idle memory 135 MB < 200 MB (FINAL_PLAN §11).
 - [x] One-dir vs one-file decided with numbers (table above).
 - [x] The shell finds the bundled build; `cargo build` / `tauri dev` still work without it.

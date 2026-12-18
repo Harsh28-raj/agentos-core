@@ -1,4 +1,4 @@
-"""AgentOS glue for fast commands (SPEC-P6.3): the Start Menu app catalog (cached) and opening an app by id."""
+"""Orbavel glue for fast commands (SPEC-P6.3): the Start Menu app catalog (cached) and opening an app by id."""
 from __future__ import annotations
 
 import threading

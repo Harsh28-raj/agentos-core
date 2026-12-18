@@ -1,4 +1,4 @@
-"""`agentos doctor` (SPEC-P7.3): every check's ok / warn / fail paths, the runner, output and the CLI."""
+"""`orbavel doctor` (SPEC-P7.3): every check's ok / warn / fail paths, the runner, output and the CLI."""
 from __future__ import annotations
 
 import json
@@ -38,10 +38,10 @@ class TmpPlatform(Platform):
 
 
 def make_env(tmp_path: Path, **overrides) -> DoctorEnv:
-    platform = overrides.pop("platform", None) or TmpPlatform(tmp_path / ".agentos")
+    platform = overrides.pop("platform", None) or TmpPlatform(tmp_path / ".orbavel")
     data = platform.ensure_dirs()
     base = DoctorEnv(platform=platform, config_file=platform.config_file(), data_dir=data,
-                     database_url=f"sqlite:///{(data / 'agentos.db').as_posix()}",
+                     database_url=f"sqlite:///{(data / 'orbavel.db').as_posix()}",
                      ollama_base_url="http://127.0.0.1:11434", http_ok=lambda url, t: True,
                      disk_free=lambda p: 50 * 1024**3, python_version=(3, 11, 9))
     return replace(base, **overrides)
@@ -65,6 +65,16 @@ def test_data_folder_free_space(tmp_path, free, status):
 def test_data_folder_missing(tmp_path):
     result = doctor.check_data_folder(make_env(tmp_path, data_dir=tmp_path / "nope"))
     assert result.status == "fail" and result.fix
+
+
+def test_old_data_folder(tmp_path):
+    """After the rename (SPEC-P7.4): a folder that was not moved, or a second one, is reported with a fix."""
+    assert doctor.check_data_folder_name(make_env(tmp_path / "a")).status == "ok"
+    kept = doctor.check_data_folder_name(make_env(tmp_path / "b", platform=TmpPlatform(tmp_path / "b" / ".agentos")))
+    assert kept.status == "warn" and "old name" in kept.message and kept.fix
+    (tmp_path / "c" / ".agentos" / "data").mkdir(parents=True)
+    both = doctor.check_data_folder_name(make_env(tmp_path / "c"))
+    assert both.status == "warn" and ".agentos" in both.message and both.fix
 
 
 def test_config_missing_is_fine(tmp_path):
@@ -92,14 +102,14 @@ def test_config_valid(tmp_path):
 
 
 def test_keychain_unavailable_fails(tmp_path):
-    env = make_env(tmp_path, platform=TmpPlatform(tmp_path / ".agentos", keychain=False))
+    env = make_env(tmp_path, platform=TmpPlatform(tmp_path / ".orbavel", keychain=False))
     result = doctor.check_keychain(env)
     assert result.status == "fail" and "no backend" in result.message
     assert doctor.check_keychain(make_env(tmp_path)).status == "ok"
 
 
 def test_ai_keys_names_only(tmp_path):
-    platform = TmpPlatform(tmp_path / ".agentos", secrets={"groq_api_key": "gsk-secret-value"})
+    platform = TmpPlatform(tmp_path / ".orbavel", secrets={"groq_api_key": "gsk-secret-value"})
     result = doctor.check_ai_keys(make_env(tmp_path, platform=platform))
     assert result.status == "ok" and "groq" in result.message and "gsk-secret-value" not in result.message
 
@@ -126,7 +136,7 @@ def test_databases_missing_readable_and_broken(tmp_path):
 
 
 def test_databases_skips_non_sqlite_url(tmp_path):
-    env = make_env(tmp_path, database_url="postgresql://db.example/agentos")
+    env = make_env(tmp_path, database_url="postgresql://db.example/orbavel")
     assert doctor.check_databases(env).status == "ok"
     assert doctor.check_migrations(env).status == "ok"
 
@@ -143,7 +153,7 @@ def test_migrations(tmp_path):
     heads, known = doctor._alembic_revisions()
     older = sorted(known - heads)[0]
     env = make_env(tmp_path)
-    db = env.data_dir / "agentos.db"
+    db = env.data_dir / "orbavel.db"
     assert doctor.check_migrations(env).status == "ok"  # not created yet
     sqlite3.connect(db).close()
     assert doctor.check_migrations(env).status == "warn"  # no alembic_version table
@@ -186,7 +196,7 @@ def test_extensions_problems_warn(tmp_path):
 
 def test_os_features(tmp_path):
     assert doctor.check_os_features(make_env(tmp_path)).status == "ok"
-    env = make_env(tmp_path, platform=TmpPlatform(tmp_path / ".agentos", features=False))
+    env = make_env(tmp_path, platform=TmpPlatform(tmp_path / ".orbavel", features=False))
     result = doctor.check_os_features(env)
     assert result.status == "warn" and "foreground window" in result.message
 
@@ -223,16 +233,16 @@ def test_render_tidies_home_and_counts(tmp_path):
 
 def test_every_check_listed_and_named():
     names = [doctor._check_name(c) for c in doctor.CHECKS]
-    assert len(set(names)) == len(names) == 10
+    assert len(set(names)) == len(names) == 11
 
 
 def test_default_env_reads_toml_defaults_without_config(tmp_path, monkeypatch):
-    platform = TmpPlatform(tmp_path / ".agentos")
+    platform = TmpPlatform(tmp_path / ".orbavel")
     platform.ensure_dirs()
     platform.config_file().write_text('ollama_base_url = "http://127.0.0.1:9999"\n', encoding="utf-8")
     env = doctor.default_env(platform, environ={})
     assert env.ollama_base_url == "http://127.0.0.1:9999"
-    assert env.database_url.endswith("/agentos.db") and env.data_dir == platform.data_dir()
+    assert env.database_url.endswith("/orbavel.db") and env.data_dir == platform.data_dir()
     assert doctor.default_env(platform, environ={"OLLAMA_BASE_URL": "http://localhost:1"}).ollama_base_url \
         == "http://localhost:1"
 
@@ -246,8 +256,8 @@ def test_doctor_does_not_import_config():
 def test_cli_doctor_json(tmp_path, monkeypatch, capsys):
     from app import cli
 
-    platform = TmpPlatform(tmp_path / ".agentos", secrets={"groq_api_key": "k", "local_token": "t"})
+    platform = TmpPlatform(tmp_path / ".orbavel", secrets={"groq_api_key": "k", "local_token": "t"})
     monkeypatch.setattr(doctor, "default_env", lambda: make_env(tmp_path, platform=platform))
     code = cli.main(["doctor", "--json"])
     data = json.loads(capsys.readouterr().out)
-    assert code == 0 and data["ok"] is True and len(data["checks"]) == 10
+    assert code == 0 and data["ok"] is True and len(data["checks"]) == 11

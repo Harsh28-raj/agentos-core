@@ -1,7 +1,7 @@
 """License texts that ship with the frozen sidecar (SPEC-P1.4, D-56).
 
-The BSD, MIT, Apache-2.0 and MPL-2.0 packages inside `agentosd` require their copyright and license texts to go with
-every binary copy, and PyInstaller does not collect them. `packaging/agentosd.spec` calls `license_data` with the files
+The BSD, MIT, Apache-2.0 and MPL-2.0 packages inside `orbaveld` require their copyright and license texts to go with
+every binary copy, and PyInstaller does not collect them. `packaging/orbaveld.spec` calls `license_data` with the files
 it is about to bundle; the result lands in `<bundle>/licenses/`: one folder per package plus an index.
 """
 from __future__ import annotations

@@ -4,7 +4,7 @@
 SPEC-P2.2, SPEC-P2.3 · **Decision:** D-46
 
 ## Goal
-The existing AI usage tracker (`app/usage`, `/api/v1/usage`, `agentos usage`) becomes the first extension: an MCP
+The existing AI usage tracker (`app/usage`, `/api/v1/usage`, `orbavel usage`) becomes the first extension: an MCP
 server in `extensions/ai-usage/` whose tools the agent reaches through the gateway, plus a usage panel in the
 desktop app. It is the template every later built-in (Health, Search) follows.
 
@@ -17,7 +17,7 @@ desktop app. It is the template every later built-in (Health, Search) follows.
 A built-in extension may declare `"server": {"type": "python", "runtime": "core", "module": ...}`. It then runs with
 the **core's own interpreter and packages** instead of a `uv` environment:
 - checkout: `<sys.executable> -m <module>`, `PYTHONPATH = <server root>;<backend root>`;
-- frozen: `agentosd.exe ext-run <module>` (the CLI adds the server root to `sys.path` and runs the module).
+- frozen: `orbaveld.exe ext-run <module>` (the CLI adds the server root to `sys.path` and runs the module).
 
 It is still a separate process speaking MCP over stdio, still supervised (restart/back-off) and every call still goes
 through the gateway (approval, redaction, accounting). `runtime: core` is refused for anything outside the built-in
@@ -35,7 +35,7 @@ core's AI key still never reaches an extension process. Isolated (user) extensio
    lists or calls extension tools) the supervisor starts it with the core runtime → tools `usage_summary` and
    `usage_waste` are listed → the agent's `extensions_agent` can call them; both are
    declared read-only, so the gateway runs them without a pause (D-45).
-2. Every 10 min the core scheduler refreshes usage (AgentOS turns + Claude Code logs) for the local user, so the
+2. Every 10 min the core scheduler refreshes usage (Orbavel turns + Claude Code logs) for the local user, so the
    extension (which only reads) sees current numbers. One writer: the core.
 3. Desktop: the Usage panel shows period totals (cost, tokens, cache savings), budget status, forecast, the
    breakdown by source/model/project/day and the top waste insights, from `/api/v1/usage/*` via `api-client`.
@@ -50,7 +50,7 @@ core's AI key still never reaches an extension process. Isolated (user) extensio
   - Bad arguments → MCP tool error; no context / unreadable DB → tool error "usage data is not available".
 - `app/usage/waste.detect_period(...)` (pure package) replaces the glue's own period → UTC → detect code.
 - `app/core/local_user.local_user_id(session)` (sync) is shared by the CLI and the context.
-- CLI: `agentos ext-run <module>` (internal; used by the frozen sidecar).
+- CLI: `orbavel ext-run <module>` (internal; used by the frozen sidecar).
 - Scheduler: job `usage-refresh`, 600 s, jitter 30 s, desktop only.
 
 ## Data and security
@@ -83,7 +83,7 @@ LangChain): start < 3 s warm. The refresh job runs in a thread (`anyio.to_thread
 ## Local results (2026-12-06)
 - Backend: 20 new tests (`tests/test_ai_usage_extension.py`, incl. a real stdio round-trip of the shipped folder on
   the core runtime) + lazy-start tests; full suite on Python 3.11: 675 passed, 6 skipped. Desktop: 4 panel tests.
-- Frozen sidecar (142.1 MB, 972 files): `extensions/ai-usage` is bundled; `agentosd ext-run ai_usage_ext` starts in
+- Frozen sidecar (142.1 MB, 972 files): `extensions/ai-usage` is bundled; `orbaveld ext-run ai_usage_ext` starts in
   1.2-1.5 s, lists both tools and answers `usage_summary` correctly.
 - Idle RAM: starting extensions at boot measured 281 MB for the tree (core 195 + extension 84), over the 200 MB
   budget, so extensions now start **on first use** (`ExtensionHost.ensure_started()`): idle 179 MB.

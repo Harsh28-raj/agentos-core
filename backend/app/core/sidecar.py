@@ -1,7 +1,7 @@
 """Running as the desktop shell's sidecar (SPEC-P1.3): the handshake line and exiting with the parent.
 
-The shell starts `agentos serve --port N --handshake --exit-with-parent` with stdin and stdout as private pipes.
-- Handshake: one JSON line on stdout tells the shell the port and the local token (the same token `agentos token`
+The shell starts `orbavel serve --port N --handshake --exit-with-parent` with stdin and stdout as private pipes.
+- Handshake: one JSON line on stdout tells the shell the port and the local token (the same token `orbavel token`
   prints), so the shell never reads the keychain itself.
 - Exit with parent: when the shell dies, the OS closes our stdin; reading EOF means "stop", even where no Job
   Object exists (macOS, Linux) or the shell was killed before it could stop us.

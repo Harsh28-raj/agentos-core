@@ -1,4 +1,4 @@
-# Build-time only (SPEC-P1.4): freezes the backend into the `agentosd` sidecar. Never a runtime dependency.
+# Build-time only (SPEC-P1.4): freezes the backend into the `orbaveld` sidecar. Never a runtime dependency.
 # PyInstaller is GPL-2.0+ with the Bootloader Exception: allowed as a build tool, the frozen app keeps our license
 # (docs/REFERENCES.md red flag 4).
 -r ../requirements.txt

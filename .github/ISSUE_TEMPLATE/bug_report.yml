@@ -26,9 +26,9 @@ body:
   - type: dropdown
     id: mode
     attributes:
-      label: How are you running AgentOS?
+      label: How are you running Orbavel?
       options:
-        - Desktop mode (AGENTOS_MODE=desktop)
+        - Desktop mode (ORBAVEL_MODE=desktop)
         - Server mode, local
         - Docker
         - The public demo
@@ -38,7 +38,7 @@ body:
     id: version
     attributes:
       label: Version or commit
-      placeholder: "agentos --version, or the git commit"
+      placeholder: "orbavel --version, or the git commit"
   - type: input
     id: os
     attributes:

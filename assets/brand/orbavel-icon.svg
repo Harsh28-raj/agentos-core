@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Orbavel">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#111A2E"/><stop offset="1" stop-color="#05070D"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#22D3EE" stop-opacity=".5"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></radialGradient>
+    <linearGradient id="ring" x1="742" y1="282" x2="226" y2="798" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#22D3EE"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient>
+    <radialGradient id="orb" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#A5F3FC"/><stop offset="1" stop-color="#22D3EE"/></radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(1.18) translate(-493 -530)">
+  <circle cx="669.3" cy="354.7" r="270" fill="url(#glow)"/>
+  <path d="M809.9 476.5A332 332 0 1 1 547.5 214.1A186 186 0 0 0 483.4 348.0A192 192 0 1 0 676.0 540.6A186 186 0 0 0 809.9 476.5Z" fill="url(#ring)"/>
+  <circle cx="669.3" cy="354.7" r="128" fill="url(#orb)"/>
+  </g>
+</svg>

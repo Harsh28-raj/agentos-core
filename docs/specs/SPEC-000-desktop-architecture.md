@@ -13,7 +13,7 @@ Web/server mode stays as it is (Postgres, JWT, Render/Vercel demo). Nothing here
 ## Runtime topology
 
 ```
-apps/desktop (Tauri 2)                         backend (agentosd = `agentos serve` in desktop mode)
+apps/desktop (Tauri 2)                         backend (orbaveld = `orbavel serve` in desktop mode)
 ┌───────────────────────────────┐   spawn       ┌─────────────────────────────────────────────┐
 │ Rust: sidecar · tray · hotkey │──────────────▶│ FastAPI on 127.0.0.1:<free port>            │
 │ single-instance · keyring     │  --port N     │ lifespan: migrate → open checkpointer →     │
@@ -25,8 +25,8 @@ apps/desktop (Tauri 2)                         backend (agentosd = `agentos serv
                                                 └─────────────────────────────────────────────┘
 ```
 
-- **Process ownership:** the shell owns `agentosd` (start, health wait, restart with back-off 1 s → 30 s, kill the
-  process tree on exit). `agentosd` owns extension processes and the scheduler. Nothing outlives its owner.
+- **Process ownership:** the shell owns `orbaveld` (start, health wait, restart with back-off 1 s → 30 s, kill the
+  process tree on exit). `orbaveld` owns extension processes and the scheduler. Nothing outlives its owner.
 - **Handshake:** the shell picks a free port and passes `--port`; the backend binds `127.0.0.1` only. Both read the
   local token from the OS keychain (service `brand.KEYCHAIN_SERVICE`, entry `local_token`); the backend creates it on
   first start if missing. The UI gets `{baseUrl, token}` from one Tauri command and keeps the token in memory only.
@@ -40,8 +40,8 @@ apps/desktop (Tauri 2)                         backend (agentosd = `agentos serv
 ~/.<name>/                         brand.HOME_DIRNAME; never hard-coded
 ├── config.toml                    non-secret settings (env wins); written by /settings (P1.6)
 ├── data/
-│   ├── agentos.db                 app tables (users, threads, logs, turn_metrics, ai_usage, memory_chunks, …), Alembic
-│   ├── agentos.checkpoints.db     LangGraph checkpoints (AsyncSqliteSaver)
+│   ├── orbavel.db                 app tables (users, threads, logs, turn_metrics, ai_usage, memory_chunks, …), Alembic
+│   ├── orbavel.checkpoints.db     LangGraph checkpoints (AsyncSqliteSaver)
 │   ├── collectors.db              collector samples (owned by the collectors package, P1.8; 30-day retention)
 │   └── search.db                  search index (owned by the search package, P4.x; FTS5 + vectors)
 ├── uploads/<user_id>/             user files given to the agent
