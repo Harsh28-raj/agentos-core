@@ -5,8 +5,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-_TMP = tempfile.mkdtemp(prefix="agentos_tests_")
+_TMP = tempfile.mkdtemp(prefix="orbavel_tests_")
+# Desktop mode moves and reads the data folder in the home directory (SPEC-P7.4): a test process, and every process it
+# starts, must never see the real one or the real keychain, whatever mode the developer's shell or .env asks for.
+_HOME = Path(_TMP) / "home"
+_HOME.mkdir()
 os.environ.update({
+    "HOME": str(_HOME),
+    "USERPROFILE": str(_HOME),
+    "ORBAVEL_MODE": "server",
+    "PYTHON_KEYRING_BACKEND": "keyring.backends.fail.Keyring",
     "GROQ_API_KEY": "test-key",
     "DATABASE_URL": f"sqlite+aiosqlite:///{_TMP}/test.db",
     "JWT_SECRET_KEY": "test-secret-that-is-long-enough-for-hs256",

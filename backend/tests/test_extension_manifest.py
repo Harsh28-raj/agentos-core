@@ -359,13 +359,13 @@ def test_manifest_cache_keeps_failures_until_fixed(tmp_path, monkeypatch):
 def test_default_roots_use_the_platform_home(tmp_path):
     class FakePlatform(Platform):
         def home_dir(self) -> Path:
-            return tmp_path / ".agentos"
+            return tmp_path / ".orbavel"
 
     platform = FakePlatform()
-    assert user_extensions_dir(platform) == tmp_path / ".agentos" / "extensions"
+    assert user_extensions_dir(platform) == tmp_path / ".orbavel" / "extensions"
     roots = default_roots(tmp_path / "builtin", platform)
     assert roots == [ExtensionRoot(tmp_path / "builtin", builtin=True),
-                     ExtensionRoot(tmp_path / ".agentos" / "extensions", builtin=False)]
+                     ExtensionRoot(tmp_path / ".orbavel" / "extensions", builtin=False)]
 
 
 # --- boundaries -------------------------------------------------------------------------------------------------

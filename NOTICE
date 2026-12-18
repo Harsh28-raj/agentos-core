@@ -1,10 +1,10 @@
-AgentOS Core
+Orbavel Core
 Copyright (c) 2026 Harsh Raj
 
 This product is licensed under the MIT License (see LICENSE).
 
-"AgentOS" is a working name; the product name is defined in one place
-(backend/app/core/brand.py, src/brand.ts) and may change before release.
+The product name is defined in one place (backend/app/core/brand.py,
+packages/shared/src/brand.ts). Before v1.0 it had the working name "AgentOS".
 
 This NOTICE file follows the Apache License 2.0, section 4(d) convention. It
 lists third-party code that is copied or adapted into this repository (not

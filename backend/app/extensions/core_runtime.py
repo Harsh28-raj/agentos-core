@@ -1,7 +1,7 @@
 """How a core-runtime built-in is launched (D-46, SPEC-P2.4).
 
 A built-in that declares `"runtime": "core"` runs on the core's own interpreter and packages instead of a uv
-environment: `python -m <module>` from a checkout, `agentosd ext-run <module>` from the frozen sidecar (a frozen
+environment: `python -m <module>` from a checkout, `orbaveld ext-run <module>` from the frozen sidecar (a frozen
 executable has no `-m`). It still gets its own process, MCP over stdio and the gateway. The only extra input is a
 non-secret JSON context (`<ENV_PREFIX>_EXTENSION_CONTEXT`); isolated extensions never receive it.
 """

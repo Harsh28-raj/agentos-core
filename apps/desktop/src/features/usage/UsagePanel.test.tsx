@@ -14,7 +14,7 @@ function summary(overrides: Partial<UsageSummary> = {}): UsageSummary {
   return {
     period: 'week', by: 'source', timezone: 'UTC', start: '', end: '', now: '',
     totals: bucket,
-    breakdown: [{ ...bucket, key: 'Claude Code' }, { ...bucket, cost_usd: 0.4, key: 'AgentOS' }],
+    breakdown: [{ ...bucket, key: 'Claude Code' }, { ...bucket, cost_usd: 0.4, key: 'Orbavel' }],
     forecast_cost_usd: 30,
     budget: { limit_usd: 20, spent_usd: 12.5, percent: 62.5, status: 'ok', forecast_status: 'over' },
     claude_code: true,

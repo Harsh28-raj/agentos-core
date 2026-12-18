@@ -1,4 +1,4 @@
-"""Stores a local token.json (from generate_token.py) for one AgentOS user.
+"""Stores a local token.json (from generate_token.py) for one Orbavel user.
 
 The normal way to connect Google is the "Connect Google" button in the dashboard.
 This script is a fallback for the account owner, e.g. before OAuth is configured:
@@ -39,7 +39,7 @@ async def migrate(email: str):
     try:
         user = session.query(User).filter(User.email.ilike(email.strip())).first()
         if not user:
-            print(f"No AgentOS user with email {email}. Register in the app first.")
+            print(f"No Orbavel user with email {email}. Register in the app first.")
             return
         user_id = str(user.id)
         encrypted = encrypt_token(token_data)
@@ -63,5 +63,5 @@ async def migrate(email: str):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--email", required=True, help="Email of the AgentOS account that owns this Google token")
+    parser.add_argument("--email", required=True, help="Email of the Orbavel account that owns this Google token")
     asyncio.run(migrate(parser.parse_args().email))

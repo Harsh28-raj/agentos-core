@@ -18,7 +18,7 @@ REFRESH_JITTER_S = 30.0
 
 
 class UsageRefreshJob:
-    """Imports new AgentOS turns and Claude Code log lines for the local user."""
+    """Imports new Orbavel turns and Claude Code log lines for the local user."""
 
     async def run(self) -> None:
         await anyio.to_thread.run_sync(_refresh_local_user)

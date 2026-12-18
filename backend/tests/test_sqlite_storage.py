@@ -18,7 +18,7 @@ EVENT = {"summary": "Sync", "start_time": "2026-11-01T16:00:00+05:30", "end_time
 
 
 def test_checkpoint_file_sits_next_to_the_database():
-    assert checkpointer.sqlite_checkpoint_path("sqlite:///data/agentos.db").as_posix() == "data/agentos.checkpoints.db"
+    assert checkpointer.sqlite_checkpoint_path("sqlite:///data/orbavel.db").as_posix() == "data/orbavel.checkpoints.db"
     assert checkpointer.sqlite_checkpoint_path("sqlite:///:memory:") is None
     assert checkpointer.sqlite_checkpoint_path("sqlite://") is None
     assert checkpointer.sqlite_checkpoint_path("postgresql+psycopg://x/y") is None
@@ -29,13 +29,13 @@ def test_auto_picks_sqlite_for_a_sqlite_file(monkeypatch, tmp_path):
     monkeypatch.setattr(checkpointer.config, "REDIS_URL", "")
     monkeypatch.setattr(checkpointer, "IS_POSTGRES", False)
     monkeypatch.setattr(checkpointer, "IS_SQLITE", True)
-    monkeypatch.setattr(checkpointer, "SYNC_URL", f"sqlite:///{tmp_path / 'agentos.db'}")
+    monkeypatch.setattr(checkpointer, "SYNC_URL", f"sqlite:///{tmp_path / 'orbavel.db'}")
 
     async def open_it():
         async with checkpointer.open_checkpointer() as (saver, kind):
             return kind, type(saver).__name__
     assert asyncio.run(open_it()) == ("sqlite", "AsyncSqliteSaver")
-    assert (tmp_path / "agentos.checkpoints.db").exists()
+    assert (tmp_path / "orbavel.checkpoints.db").exists()
 
 
 def test_a_paused_approval_survives_a_restart(monkeypatch, tmp_path):
@@ -48,7 +48,7 @@ def test_a_paused_approval_survives_a_restart(monkeypatch, tmp_path):
     service = MagicMock()
     service.events.return_value.insert.return_value.execute.return_value = {"htmlLink": "https://cal/evt"}
     monkeypatch.setattr("app.ai.tools.calendar_tools.calendar_service", lambda user_id: service)
-    path = tmp_path / "agentos.checkpoints.db"
+    path = tmp_path / "orbavel.checkpoints.db"
     cfg = {"configurable": {"thread_id": "agentos_new:u1_t1", "user_id": "u1"}}
 
     async def first_process():
@@ -94,7 +94,7 @@ class FakeEmbeddings:
 
 @pytest.fixture
 def local_memory(monkeypatch, tmp_path):
-    engine = sa.create_engine(f"sqlite:///{tmp_path / 'agentos.db'}")
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'orbavel.db'}")
     with engine.begin() as conn:
         migrate(conn)
     monkeypatch.setattr(vector_store, "PSYCOPG_URL", "")

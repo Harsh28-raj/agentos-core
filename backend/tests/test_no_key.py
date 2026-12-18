@@ -47,7 +47,7 @@ def test_app_starts_and_keyless_features_work_without_an_llm_key(tmp_path):
         "NEON_DATABASE_URL": "",
         "CHECKPOINTER": "memory",
         "JWT_SECRET_KEY": "test-secret-for-no-key-run",
-        "AGENTOS_MODE": "server",
+        "ORBAVEL_MODE": "server",
         "LANGSMITH_TRACING": "false",
         "UPLOAD_DIR": str(tmp_path / "uploads"),
     })

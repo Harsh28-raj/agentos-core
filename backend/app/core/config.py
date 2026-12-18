@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 # --- Mode ---
 # server (default): the multi-user web app (JWT auth), as deployed on Render. Reads backend/.env.
-# desktop: a private local daemon - ~/.agentos/config.toml, keychain secrets, one local user, localhost only.
+# desktop: a private local daemon - ~/.orbavel/config.toml, keychain secrets, one local user, localhost only.
 #   backend/.env is NOT read in desktop mode: a server .env (e.g. a Postgres DATABASE_URL or server secrets)
 #   must never steer a desktop daemon to a server database.
 def _mode() -> str:
@@ -25,11 +25,11 @@ def _mode() -> str:
 
 
 MODE = _mode()
-AGENTOS_MODE = MODE  # old attribute name, kept for existing callers
 DESKTOP = MODE == "desktop"
 if DESKTOP:
     from app.core import desktop as _desktop
 
+    _desktop.adopt_legacy_home()  # ~/.<old name> -> ~/.<name>, once (SPEC-P7.4)
     _desktop.apply()  # config.toml defaults, SQLite default, keychain secrets -> environment, before anything is read
 else:
     load_dotenv()
@@ -151,7 +151,7 @@ EXTENSIONS_ENABLED = DESKTOP and _bool("EXTENSIONS_ENABLED", True)
 EXTENSIONS_REGISTRY_URL = os.getenv(
     "EXTENSIONS_REGISTRY_URL",
     f"https://raw.githubusercontent.com/Harsh28-raj/{brand.NAME}-extensions/main/index.json")
-# The port this backend listens on; `agentos serve` sets it from --port. Extensions call the host API there (SPEC-P5.4b).
+# The port this backend listens on; `orbavel serve` sets it from --port. Extensions call the host API there (SPEC-P5.4b).
 PORT = int(os.getenv("PORT", "10000"))
 
 # --- Content search (SPEC-P4.3) ---

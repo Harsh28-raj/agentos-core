@@ -20,8 +20,8 @@ export function settingsView(overrides: Partial<SettingsView> = {}): SettingsVie
     },
     keys: { groq: 'not_set', tavily: 'not_set', openai: 'not_set', anthropic: 'not_set', google: 'not_set' },
     first_run_complete: true,
-    data_dir: 'C:\\Users\\me\\.agentos\\data',
-    config_file: 'C:\\Users\\me\\.agentos\\config.toml',
+    data_dir: 'C:\\Users\\me\\.orbavel\\data',
+    config_file: 'C:\\Users\\me\\.orbavel\\config.toml',
     restart_required: false,
     ...overrides,
   }

@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def default_builtin_dir() -> Path:
-    """`extensions/` at the repository root in a checkout; inside the bundle when frozen (agentosd.spec ships it)."""
+    """`extensions/` at the repository root in a checkout; inside the bundle when frozen (orbaveld.spec ships it)."""
     bundle = getattr(sys, "_MEIPASS", None)
     if getattr(sys, "frozen", False) and bundle:
         return Path(bundle) / "extensions"

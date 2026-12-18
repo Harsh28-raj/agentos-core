@@ -1,4 +1,4 @@
-"""AgentOS glue for the health rules (SPEC-P2.5): reads collectors.db and asks the OS, then `app.health.build_report`.
+"""Orbavel glue for the health rules (SPEC-P2.5): reads collectors.db and asks the OS, then `app.health.build_report`.
 
 Shared by `GET /api/v1/health/report` and the Health built-in extension, which runs on the core runtime (D-46). So
 this module must never import `app.core.config` (that would load the keychain into the extension process);

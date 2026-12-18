@@ -1,4 +1,4 @@
-# PyInstaller spec for the desktop sidecar `agentosd` (SPEC-P1.4). Build it with `python scripts/build_sidecar.py`
+# PyInstaller spec for the desktop sidecar `orbaveld` (SPEC-P1.4). Build it with `python scripts/build_sidecar.py`
 # from backend/ inside the build venv (packaging/requirements-build.txt); that script also copies and smoke-tests it.
 # -*- mode: python -*-
 import sys
@@ -12,7 +12,7 @@ sys.path.insert(0, str(BACKEND))
 from app.core import brand  # noqa: E402 (needs BACKEND on sys.path)
 from scripts.build_sidecar import SIDECAR_NAME  # noqa: E402
 
-ENTRY = BACKEND / "packaging" / "agentosd.py"
+ENTRY = BACKEND / "packaging" / "orbaveld.py"
 
 
 def source_files(folder: str, suffixes: tuple[str, ...]) -> list[tuple[str, str]]:
@@ -25,7 +25,7 @@ def source_files(folder: str, suffixes: tuple[str, ...]) -> list[tuple[str, str]
 
 def builtin_extensions() -> list[tuple[str, str]]:
     """The built-in extensions as plain files under `<bundle>/extensions/` (host.default_builtin_dir when frozen).
-    Core-runtime built-ins (D-46) run from this source through `agentosd ext-run`."""
+    Core-runtime built-ins (D-46) run from this source through `orbaveld ext-run`."""
     root = BACKEND.parent / "extensions"
     return [(str(path), str(Path("extensions") / path.parent.relative_to(root)))
             for path in sorted(root.rglob("*"))
@@ -39,7 +39,7 @@ DATAS = [
     *source_files("app/db/migrations", (".py", ".mako")),
     (str(BACKEND / "app" / "usage" / "pricing.json"), "app/usage"),
     (str(BACKEND / "app" / "extensions" / "trusted_keys.json"), "app/extensions"),  # publisher keys (SPEC-P3.2)
-    *copy_metadata(brand.NAME),  # `agentos --version` reads the installed distribution
+    *copy_metadata(brand.NAME),  # `orbavel --version` reads the installed distribution
 ]
 
 # Imported by name at run time, invisible to PyInstaller's analysis: "app.main:app" (uvicorn), the routers and

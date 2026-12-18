@@ -7,7 +7,7 @@ describe('SettingsPanel', () => {
   it('shows key status and where data lives', async () => {
     const { client } = fakeClient(settingsView({ keys: { groq: 'set', tavily: 'not_set', openai: 'not_set', anthropic: 'unavailable', google: 'not_set' } }))
     renderWithApi(<SettingsPanel />, client)
-    expect(await screen.findByText('C:\\Users\\me\\.agentos\\data')).toBeInTheDocument()
+    expect(await screen.findByText('C:\\Users\\me\\.orbavel\\data')).toBeInTheDocument()
     expect(screen.getAllByText('Saved')).toHaveLength(1)
     expect(screen.getByText('Keychain unavailable')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument()

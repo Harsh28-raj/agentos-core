@@ -97,7 +97,7 @@ def summary(session: Session, user_id: str, period: str = "week", by: str = "sou
             *, timezone: str = "UTC", budgets: Mapping[str, float] | None = None,
             source_labels: Mapping[str, str] | None = None) -> dict:
     """Read-only report for one user. `budgets` maps "week" / "month" to a USD limit (0 or missing = none);
-    `source_labels` names the host app's own sources (e.g. {"agentos": "AgentOS"})."""
+    `source_labels` names the host app's own sources (e.g. {"agentos": "Orbavel"})."""
     if by not in GROUPS:
         raise ValueError(f"by must be one of {GROUPS}")
     labels = {**DEFAULT_LABELS, **(source_labels or {})}

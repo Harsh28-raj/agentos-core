@@ -33,7 +33,7 @@ def _choice() -> str:
 
 
 def sqlite_checkpoint_path(sync_url: str | None = None) -> Path | None:
-    """`sqlite:///data/agentos.db` -> `data/agentos.checkpoints.db`; None for in-memory SQLite."""
+    """`sqlite:///data/orbavel.db` -> `data/orbavel.checkpoints.db`; None for in-memory SQLite."""
     url = sync_url if sync_url is not None else SYNC_URL
     if not url.startswith("sqlite:///"):
         return None

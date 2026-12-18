@@ -15,15 +15,15 @@ DESKTOP = BACKEND.parent / "apps" / "desktop" / "src-tauri"
 
 def test_sidecar_name_matches_the_shell():
     rust = (DESKTOP / "src" / "brand.rs").read_text(encoding="utf-8")
-    assert re.search(r'SIDECAR_NAME: &str = "(\w+)"', rust).group(1) == build.SIDECAR_NAME == "agentosd"
+    assert re.search(r'SIDECAR_NAME: &str = "(\w+)"', rust).group(1) == build.SIDECAR_NAME == "orbaveld"
 
 
 def test_tauri_bundles_the_one_dir_build_where_the_shell_looks():
     config = json.loads((DESKTOP / "tauri.sidecar.conf.json").read_text(encoding="utf-8"))
-    assert config["bundle"]["resources"] == {"binaries/agentosd": "agentosd"}
-    assert build.BUNDLED_DIR == DESKTOP / "binaries" / "agentosd"
+    assert config["bundle"]["resources"] == {"binaries/orbaveld": "orbaveld"}
+    assert build.BUNDLED_DIR == DESKTOP / "binaries" / "orbaveld"
     command_rs = (DESKTOP / "src" / "sidecar" / "command.rs").read_text(encoding="utf-8")
-    assert ".join(brand::SIDECAR_NAME)" in command_rs  # <shell folder>/agentosd/agentosd.exe
+    assert ".join(brand::SIDECAR_NAME)" in command_rs  # <shell folder>/orbaveld/orbaveld.exe
 
 
 def test_main_tauri_config_does_not_require_the_sidecar():
@@ -33,12 +33,12 @@ def test_main_tauri_config_does_not_require_the_sidecar():
 
 
 def test_sidecar_executable_is_inside_the_build_folder(tmp_path):
-    assert build.sidecar_executable(tmp_path, ".exe") == tmp_path / "agentosd.exe"
-    assert build.sidecar_executable(tmp_path, "") == tmp_path / "agentosd"
+    assert build.sidecar_executable(tmp_path, ".exe") == tmp_path / "orbaveld.exe"
+    assert build.sidecar_executable(tmp_path, "") == tmp_path / "orbaveld"
 
 
 def _fake_build(root: Path) -> Path:
-    folder = root / "dist" / "agentosd"
+    folder = root / "dist" / "orbaveld"
     (folder / "_internal").mkdir(parents=True)
     build.sidecar_executable(folder, build.exe_suffix()).write_bytes(b"exe")
     (folder / "_internal" / "lib.dll").write_bytes(b"lib")
@@ -46,7 +46,7 @@ def _fake_build(root: Path) -> Path:
 
 
 def test_install_replaces_the_previous_build(tmp_path):
-    destination = tmp_path / "binaries" / "agentosd"
+    destination = tmp_path / "binaries" / "orbaveld"
     (destination / "_internal").mkdir(parents=True)
     (destination / "_internal" / "stale.dll").write_bytes(b"old")
     build.install(_fake_build(tmp_path), destination)
@@ -86,13 +86,13 @@ def test_size_mb_counts_a_file_or_a_whole_folder(tmp_path):
 
 def test_smoke_env_uses_desktop_mode_and_a_throwaway_home(tmp_path):
     env = build.smoke_env(str(tmp_path))
-    assert env["AGENTOS_MODE"] == "desktop"
+    assert env["ORBAVEL_MODE"] == "desktop"
     assert env["HOME"] == env["USERPROFILE"] == str(tmp_path)
 
 
 def test_build_files_are_where_the_script_expects_them():
     assert build.SPEC_FILE.is_file()
-    assert (BACKEND / "packaging" / "agentosd.py").is_file()
+    assert (BACKEND / "packaging" / "orbaveld.py").is_file()
     assert not (BACKEND / "packaging" / "__init__.py").exists()  # would shadow the PyPI `packaging` library
 
 

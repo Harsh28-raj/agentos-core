@@ -1,4 +1,4 @@
-"""AgentOS glue for app usage (SPEC-P6.4): the platform sampler, the per-install title-hash key and the summary.
+"""Orbavel glue for app usage (SPEC-P6.4): the platform sampler, the per-install title-hash key and the summary.
 
 Never imports `app.core.config`: the `app-usage` built-in extension uses `AppUsageSources` too (D-46), with the
 timezone from its context.

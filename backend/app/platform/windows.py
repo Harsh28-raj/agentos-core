@@ -44,7 +44,7 @@ class WindowsPlatform(Platform):
     def remove_code_sandbox(self) -> bool:
         from app.platform import win_sandbox
 
-        return win_sandbox.delete_profile()
+        return any([win_sandbox.delete_profile(name) for name in win_sandbox.ALL_PROFILE_NAMES])
 
     def foreground_window(self) -> ForegroundWindow | None:
         import ctypes
@@ -112,9 +112,11 @@ class WindowsPlatform(Platform):
         subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{aumid}"], close_fds=True)  # noqa: S603
 
     def shell_data_dirs(self) -> list[Path]:
-        """Tauri keeps its WebView data under the bundle identifier in both AppData folders (SPEC-P7.2)."""
+        """Tauri keeps its WebView data under the bundle identifier in both AppData folders (SPEC-P7.2);
+        old identifiers included, so `wipe` leaves nothing of an install from before a rename."""
         roots = (os.environ.get("LOCALAPPDATA"), os.environ.get("APPDATA"))
-        return [Path(root) / brand.APP_IDENTIFIER for root in roots if root]
+        identifiers = (brand.APP_IDENTIFIER, *brand.LEGACY_APP_IDENTIFIERS)
+        return [Path(root) / identifier for identifier in identifiers for root in roots if root]
 
     def open_path(self, path: str) -> None:
         if os.path.isdir(path):

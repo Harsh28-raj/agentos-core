@@ -73,7 +73,7 @@ class FakeSupervisor:
 
 def make_host(*, disabled=()) -> tuple[ExtensionHost, FakeSupervisor]:
     discovery = DiscoveryResult((make_ext("alpha"), make_ext("beta", builtin=False)),
-                                (Problem("broken", Path("/home/someone/.agentos/extensions/broken"), "bad manifest"),))
+                                (Problem("broken", Path("/home/someone/.orbavel/extensions/broken"), "bad manifest"),))
     sup = FakeSupervisor()
     return ExtensionHost(discovery, sup, disabled=disabled), sup
 

@@ -1,8 +1,9 @@
-# Run the whole of AgentOS locally:   docker compose up --build
+# Run the whole of Orbavel locally:   docker compose up --build
 #   frontend  http://localhost:8080
 #   backend   http://localhost:10000   (API docs at /docs)
 # Secrets (GROQ_API_KEY, Google OAuth, ...) are read from backend/.env at runtime and never baked
 # into an image. The database below is a local Postgres with pgvector; it overrides DATABASE_URL.
+# The database and its user keep the name from before the rename: an existing `pgdata` volume was created with it.
 
 services:
   db:

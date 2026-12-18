@@ -1,4 +1,4 @@
-"""AgentOS wiring for filename search (SPEC-P4.5): `search.db` over every fixed drive, the live watcher, the first
+"""Orbavel wiring for filename search (SPEC-P4.5): `search.db` over every fixed drive, the live watcher, the first
 scan and the P4.1b rescan job.
 
 Desktop + scheduler only: on a server it would index the server's own disks.

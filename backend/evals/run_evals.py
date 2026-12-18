@@ -1,4 +1,4 @@
-"""AgentOS evals: runs the golden dataset against the real LLM with fake external services.
+"""Orbavel evals: runs the golden dataset against the real LLM with fake external services.
 
     cd backend
     python -m evals.run_evals                 # all cases
@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 BACKEND = HERE.parent
 
 # Isolated settings, applied before the app is imported (dotenv never overrides these)
-_TMP = tempfile.mkdtemp(prefix="agentos_evals_")
+_TMP = tempfile.mkdtemp(prefix="orbavel_evals_")
 os.environ.update({
     "DATABASE_URL": "",
     "NEON_DATABASE_URL": "",
@@ -290,7 +290,7 @@ LABELS = {"routing": "Routing accuracy (right agent)", "tool_selection": "Tool s
 
 
 def markdown(s: dict, rows: list[dict]) -> str:
-    lines = [f"# AgentOS eval results — {s['date']}", "",
+    lines = [f"# Orbavel eval results — {s['date']}", "",
              f"Model `{s['model']}` (fallbacks: {', '.join(s['fallbacks']) or 'none'}) · {s['cases']} cases · "
              f"{s['duration_seconds']} s", "",
              f"**Overall: {s['passed']}/{s['cases']} cases passed ({s['pass_rate']}%)** · "
@@ -317,7 +317,7 @@ def markdown(s: dict, rows: list[dict]) -> str:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run the AgentOS golden eval set")
+    parser = argparse.ArgumentParser(description="Run the Orbavel golden eval set")
     parser.add_argument("--only", help="run cases whose id or category contains this text")
     parser.add_argument("--delay", type=float, default=3.0, help="seconds between cases (Groq rate limits)")
     parser.add_argument("--run", help="named, resumable run (e.g. baseline, after): saves after every case to "

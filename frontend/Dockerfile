@@ -1,4 +1,4 @@
-# AgentOS frontend: build the Vite app from the pnpm workspace, serve the static files with nginx.
+# Orbavel frontend: build the Vite app from the pnpm workspace, serve the static files with nginx.
 # Build context is the repo root (docker-compose.yml); frontend/Dockerfile.dockerignore keeps it small.
 FROM node:24-alpine AS build
 WORKDIR /repo

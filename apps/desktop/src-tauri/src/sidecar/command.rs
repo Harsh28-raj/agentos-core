@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::brand;
 
-/// Resolution order: the `AGENTOS_SIDECAR` override, the bundled sidecar next to the shell (P1.4), then the
+/// Resolution order: the `ORBAVEL_SIDECAR` override, the bundled sidecar next to the shell (P1.4), then the
 /// CLI on PATH (`pip install -e backend`). Debug builds fall back to the repo checkout instead (`dev_checkout`).
 pub fn resolve_program(env_override: Option<PathBuf>, bundled: Option<PathBuf>) -> PathBuf {
     env_override
@@ -13,7 +13,7 @@ pub fn resolve_program(env_override: Option<PathBuf>, bundled: Option<PathBuf>) 
         .unwrap_or_else(|| PathBuf::from(brand::CLI_NAME))
 }
 
-/// The bundled sidecar if it exists: `<shell folder>/agentosd/agentosd.exe`, the PyInstaller one-dir build that
+/// The bundled sidecar if it exists: `<shell folder>/orbaveld/orbaveld.exe`, the PyInstaller one-dir build that
 /// `tauri.sidecar.conf.json` installs as a resource folder next to the shell (SPEC-P1.4).
 pub fn bundled_sidecar(exe: &Path) -> Option<PathBuf> {
     let name = format!("{}{}", brand::SIDECAR_NAME, std::env::consts::EXE_SUFFIX);
@@ -33,7 +33,7 @@ pub struct Launcher {
 impl Launcher {
     /// The backend this machine should run (override → bundled → dev checkout in debug builds → PATH).
     pub fn for_this_machine() -> Self {
-        let env_override = std::env::var_os(brand::env_name("SIDECAR")).map(PathBuf::from);
+        let env_override = brand::env_value("SIDECAR", std::env::var_os).map(PathBuf::from);
         let bundled = std::env::current_exe().ok().and_then(|exe| bundled_sidecar(&exe));
         if env_override.is_none()
             && bundled.is_none()
@@ -94,7 +94,7 @@ mod tests {
     #[test]
     fn override_wins_then_bundled_then_cli() {
         let over = PathBuf::from("/dev/backend");
-        let bundled = PathBuf::from("/app/agentosd");
+        let bundled = PathBuf::from("/app/orbaveld");
         assert_eq!(resolve_program(Some(over.clone()), Some(bundled.clone())), over);
         assert_eq!(resolve_program(Some(PathBuf::new()), Some(bundled.clone())), bundled);
         assert_eq!(resolve_program(None, Some(bundled.clone())), bundled);
@@ -103,7 +103,7 @@ mod tests {
 
     #[test]
     fn bundled_sidecar_is_the_one_dir_build_next_to_the_shell() {
-        let root = std::env::temp_dir().join(format!("agentos-bundled-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orbavel-bundled-{}", std::process::id()));
         let folder = root.join(brand::SIDECAR_NAME);
         std::fs::create_dir_all(&folder).expect("temp dir");
         let shell = root.join(format!("desktop{}", std::env::consts::EXE_SUFFIX));
@@ -118,6 +118,6 @@ mod tests {
     #[test]
     fn args_ask_for_handshake_and_exit_with_parent() {
         assert_eq!(args(4321), ["serve", "--port", "4321", "--handshake", "--exit-with-parent"]);
-        assert!(envs().contains(&("AGENTOS_MODE".to_string(), "desktop".to_string())));
+        assert!(envs().contains(&("ORBAVEL_MODE".to_string(), "desktop".to_string())));
     }
 }

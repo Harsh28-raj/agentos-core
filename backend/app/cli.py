@@ -1,16 +1,16 @@
-"""The CLI command, `agentos` until the rename (D-31; name from app/core/brand.py). Installed by `pip install -e backend`, see pyproject.toml).
+"""The `orbavel` command (D-31: the name comes from app/core/brand.py). Installed by `pip install -e backend`, see pyproject.toml).
 
-    agentos --version
-    agentos serve [--host 127.0.0.1] [--port 10000] [--reload] [--handshake] [--exit-with-parent]
-    agentos token                          # desktop mode: print the local API token
-    agentos keys set|delete <provider>     # store an LLM/API key in the OS keychain (prompted, never echoed)
-    agentos keys list                      # which keys are stored (never their values)
-    agentos usage [--period] [--by] [--waste] [--json]
-    agentos doctor [--json]                # diagnostics, works without the daemon (SPEC-P7.3)
-    agentos wipe [--yes] [--dry-run]       # delete all local data + keychain entries (SPEC-P7.2)
-    agentos ext-run <module>               # internal: a core-runtime built-in extension's server (D-46)
+    orbavel --version
+    orbavel serve [--host 127.0.0.1] [--port 10000] [--reload] [--handshake] [--exit-with-parent]
+    orbavel token                          # desktop mode: print the local API token
+    orbavel keys set|delete <provider>     # store an LLM/API key in the OS keychain (prompted, never echoed)
+    orbavel keys list                      # which keys are stored (never their values)
+    orbavel usage [--period] [--by] [--waste] [--json]
+    orbavel doctor [--json]                # diagnostics, works without the daemon (SPEC-P7.3)
+    orbavel wipe [--yes] [--dry-run]       # delete all local data + keychain entries (SPEC-P7.2)
+    orbavel ext-run <module>               # internal: a core-runtime built-in extension's server (D-46)
 
-Later releases add `agentos init` here.
+Later releases add `orbavel init` here.
 """
 import argparse
 import json
@@ -150,14 +150,19 @@ def _wipe(args: argparse.Namespace) -> int:
     from app.doctor import tidy_home
     from app.extensions import current_core_version, default_roots, discover
     from app.extensions.host import default_builtin_dir
+    from app.extensions.loader import EXTENSIONS_DIRNAME, ExtensionRoot
     from app.platform import current
 
     platform = current()
-    extensions = discover(default_roots(default_builtin_dir(), platform), core_version=current_core_version()).extensions
-    users = wipe.local_user_ids(platform.data_dir() / f"{brand.NAME}.db")
-    plan = wipe.plan(platform, extensions, users)
+    homes = platform.data_homes()
+    roots = default_roots(default_builtin_dir(), platform)
+    roots += [root for root in (ExtensionRoot(home / EXTENSIONS_DIRNAME, builtin=False) for home in homes)
+              if root not in roots]
+    # Each folder on its own: the same extension in two data folders may declare different secrets.
+    extensions = [ext for root in roots for ext in discover([root], core_version=current_core_version()).extensions]
+    plan = wipe.plan(platform, extensions, wipe.stored_user_ids(homes))
     print("This deletes, for good:")
-    for path in [p for p in [plan.home] if p] + list(plan.shell_dirs):
+    for path in (*plan.homes, *plan.shell_dirs):
         print(f"  {tidy_home(str(path))}")
     print(f"  {len(plan.secrets)} keychain entries (API keys, the local token, Google, extension secrets)")
     if args.dry_run:
@@ -185,7 +190,7 @@ def _wipe(args: argparse.Namespace) -> int:
 
 def _ext_run(args: argparse.Namespace) -> int:
     """Runs a core-runtime built-in's MCP server (D-46). The frozen sidecar has no `python -m`, so the supervisor
-    starts `agentosd ext-run <module>` and this puts the PYTHONPATH it set (the server root) on `sys.path` first."""
+    starts `orbaveld ext-run <module>` and this puts the PYTHONPATH it set (the server root) on `sys.path` first."""
     import runpy
 
     for entry in reversed(os.environ.get("PYTHONPATH", "").split(os.pathsep)):
@@ -197,7 +202,7 @@ def _ext_run(args: argparse.Namespace) -> int:
 
 def _code_run(args: argparse.Namespace) -> int:
     """Runs one approved script inside the code sandbox (SPEC-P3.4). The frozen sidecar has no `python`, so the
-    sandbox starts `agentosd code-run <script>`; nothing of the app is imported."""
+    sandbox starts `orbaveld code-run <script>`; nothing of the app is imported."""
     import runpy
 
     sys.argv = [args.script]

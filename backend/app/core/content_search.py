@@ -1,4 +1,4 @@
-"""AgentOS wiring for content search (SPEC-P4.3): `content.db`, the isolated extractor, the Ollama embedder and the
+"""Orbavel wiring for content search (SPEC-P4.3): `content.db`, the isolated extractor, the Ollama embedder and the
 `content-index` scheduler job over the folders chosen in Settings (`search_folders` in config.toml).
 
 Desktop + scheduler only. Searched by `routers/search.py` (SPEC-P4.5).

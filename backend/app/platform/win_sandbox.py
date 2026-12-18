@@ -29,6 +29,7 @@ from .sandbox import SandboxError, SandboxResult, SandboxRun
 logger = logging.getLogger(__name__)
 
 PROFILE_NAME = f"{brand.NAME}.code-sandbox"
+ALL_PROFILE_NAMES = tuple(f"{name}.code-sandbox" for name in (brand.NAME, *brand.LEGACY_NAMES))  # for `wipe`
 ALL_APP_PACKAGES_SID = "S-1-15-2-1"
 # Windows remaps these for an AppContainer; CreateProcess fails with error 203 without them. Paths, not secrets.
 _PROFILE_VARS = ("USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOMEDRIVE", "HOMEPATH", "USERNAME")

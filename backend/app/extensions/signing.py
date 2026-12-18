@@ -136,7 +136,7 @@ def sha256_file(path: str | os.PathLike[str]) -> str:
     return digest.hexdigest()
 
 
-# --- publisher tooling (`agentos ext-keygen`, `agentos ext-sign`) ----------------------------------------------------
+# --- publisher tooling (`orbavel ext-keygen`, `orbavel ext-sign`) ----------------------------------------------------
 
 def generate_keypair() -> tuple[bytes, str]:
     """(private key as unencrypted PKCS#8 PEM, public key as base64 of the raw 32 bytes)."""

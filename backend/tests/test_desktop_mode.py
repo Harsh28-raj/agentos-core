@@ -1,4 +1,4 @@
-"""Desktop mode (AGENTOS_MODE=desktop): config.toml, keychain secrets, local token, one local user, Host check."""
+"""Desktop mode (ORBAVEL_MODE=desktop): config.toml, keychain secrets, local token, one local user, Host check."""
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -45,16 +45,16 @@ def test_config_toml_supplies_defaults_but_never_secrets(tmp_path):
 
 
 def test_apply_prepares_storage_and_secrets(tmp_path, memory_keyring):
-    platform = TmpPlatform(tmp_path / ".agentos")
+    platform = TmpPlatform(tmp_path / ".orbavel")
     platform.config_file().parent.mkdir(parents=True)
     platform.config_file().write_text('groq_model = "from-toml"\ncors_origins = "tauri://localhost"\n', encoding="utf-8")
     platform.set_secret("groq_api_key", "gsk_from_keychain")
     env = {"CORS_ORIGINS": "http://env-wins"}
 
     desktop.apply(env, platform)
-    assert env["DATABASE_URL"] == f"sqlite:///{(tmp_path / '.agentos' / 'data' / 'agentos.db').as_posix()}"
-    assert Path(env["UPLOAD_DIR"]) == tmp_path / ".agentos" / "data" / "uploads"
-    assert Path(env["EMBEDDING_CACHE_DIR"]) == tmp_path / ".agentos" / "data" / "models"  # not the cleaned temp dir
+    assert env["DATABASE_URL"] == f"sqlite:///{(tmp_path / '.orbavel' / 'data' / 'orbavel.db').as_posix()}"
+    assert Path(env["UPLOAD_DIR"]) == tmp_path / ".orbavel" / "data" / "uploads"
+    assert Path(env["EMBEDDING_CACHE_DIR"]) == tmp_path / ".orbavel" / "data" / "models"  # not the cleaned temp dir
     assert env["GROQ_MODEL"] == "from-toml" and env["CORS_ORIGINS"] == "http://env-wins"  # environment wins
     assert env["GROQ_API_KEY"] == "gsk_from_keychain"
     assert env["JWT_SECRET_KEY"] and env["ENCRYPTION_KEY"]  # generated on first start ...
@@ -68,12 +68,12 @@ def test_apply_prepares_storage_and_secrets(tmp_path, memory_keyring):
 
 def test_apply_preserves_explicit_upload_directory(tmp_path, memory_keyring):
     env = {"UPLOAD_DIR": str(tmp_path / "custom")}
-    desktop.apply(env, TmpPlatform(tmp_path / ".agentos"))
+    desktop.apply(env, TmpPlatform(tmp_path / ".orbavel"))
     assert env["UPLOAD_DIR"] == str(tmp_path / "custom")
 
 
 def test_apply_uses_the_computers_timezone_unless_one_is_set(tmp_path, memory_keyring):
-    platform = TmpPlatform(tmp_path / ".agentos")
+    platform = TmpPlatform(tmp_path / ".orbavel")
     env = {}
     desktop.apply(env, platform, local_zone=lambda: "Asia/Kolkata")
     assert env["DEFAULT_TIMEZONE"] == "Asia/Kolkata"
@@ -96,7 +96,7 @@ def test_apply_refuses_to_start_without_a_keychain(tmp_path):
     keyring.set_keyring(NoKeyring())
     try:
         with pytest.raises(desktop.DesktopSetupError, match="keychain"):
-            desktop.apply({}, TmpPlatform(tmp_path / ".agentos"))
+            desktop.apply({}, TmpPlatform(tmp_path / ".orbavel"))
     finally:
         keyring.set_keyring(previous)
 
@@ -105,7 +105,7 @@ def test_local_token_is_created_once_and_kept(memory_keyring, monkeypatch, tmp_p
     monkeypatch.setattr(desktop, "_local_token", None)
     platform = TmpPlatform(tmp_path)
     token = desktop.local_token(platform)
-    assert len(token) >= 40 and memory_keyring.store[("agentos", "local_token")] == token
+    assert len(token) >= 40 and memory_keyring.store[("orbavel", "local_token")] == token
     monkeypatch.setattr(desktop, "_local_token", None)
     assert desktop.local_token(platform) == token
 
@@ -182,19 +182,19 @@ def test_server_mode_is_unchanged(client):
 def test_cli_keys_set_list_delete(memory_keyring, monkeypatch, capsys):
     monkeypatch.setattr("getpass.getpass", lambda prompt: "gsk_secret_value")
     assert cli.main(["keys", "set", "groq"]) == 0
-    assert memory_keyring.store[("agentos", "groq_api_key")] == "gsk_secret_value"
+    assert memory_keyring.store[("orbavel", "groq_api_key")] == "gsk_secret_value"
     assert cli.main(["keys", "list"]) == 0
     out = capsys.readouterr().out
     assert "groq" in out and "set" in out and "gsk_secret_value" not in out  # values never printed
     assert cli.main(["keys", "delete", "groq"]) == 0
-    assert ("agentos", "groq_api_key") not in memory_keyring.store
+    assert ("orbavel", "groq_api_key") not in memory_keyring.store
     assert cli.main(["keys", "set", "nope"]) == 2
 
 
 def test_cli_token_prints_the_local_token(memory_keyring, monkeypatch, capsys):
     monkeypatch.setattr(desktop, "_local_token", None)
     assert cli.main(["token"]) == 0
-    assert capsys.readouterr().out.strip() == memory_keyring.store[("agentos", "local_token")]
+    assert capsys.readouterr().out.strip() == memory_keyring.store[("orbavel", "local_token")]
 
 
 MEMKEYRING = '''
@@ -222,15 +222,15 @@ def test_desktop_mode_never_reads_backend_env(tmp_path):
         "calls = []\n"
         "dotenv.load_dotenv = lambda *a, **k: calls.append(1)\n"
         "import app.core.config as c\n"
-        "assert c.DESKTOP, c.AGENTOS_MODE\n"
+        "assert c.DESKTOP, c.MODE\n"
         "assert calls == [], 'backend/.env was loaded in desktop mode'\n"
-        "assert c.DATABASE_URL.startswith('sqlite:///') and c.DATABASE_URL.endswith('/.agentos/data/agentos.db'), c.DATABASE_URL\n"
+        "assert c.DATABASE_URL.startswith('sqlite:///') and c.DATABASE_URL.endswith('/.orbavel/data/orbavel.db'), c.DATABASE_URL\n"
         "assert c.JWT_SECRET_KEY and c.ENCRYPTION_KEY\n"
         "print('ok')\n"
     )
     env = {k: v for k, v in os.environ.items()
            if k not in {"DATABASE_URL", "NEON_DATABASE_URL", "JWT_SECRET_KEY", "ENCRYPTION_KEY"}}
-    env.update({"AGENTOS_MODE": "desktop", "HOME": str(home), "USERPROFILE": str(home),
+    env.update({"ORBAVEL_MODE": "desktop", "HOME": str(home), "USERPROFILE": str(home),
                 "PYTHONPATH": str(tmp_path), "PYTHON_KEYRING_BACKEND": "memkeyring.MemKeyring"})
     result = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[1], env=env,
                             capture_output=True, text=True, timeout=120)

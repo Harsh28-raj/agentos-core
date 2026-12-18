@@ -2,7 +2,7 @@
 
 Databases created before Alembic (tables present, no `alembic_version`) are first brought up to the baseline:
 missing baseline tables are created and late audit columns added, then the database is stamped as revision 0001.
-After that every database is upgraded to the latest revision. Only AgentOS' own tables are touched.
+After that every database is upgraded to the latest revision. Only the app's own tables are touched.
 """
 import logging
 from pathlib import Path

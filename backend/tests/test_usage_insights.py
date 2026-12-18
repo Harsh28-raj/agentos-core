@@ -1,5 +1,5 @@
 """Usage insights (vision §6.2, D-29): periods in the user's timezone, breakdowns, cache savings, forecast, budgets,
-GET /api/v1/usage/summary (scoped to the caller) and `agentos usage`."""
+GET /api/v1/usage/summary (scoped to the caller) and `orbavel usage`."""
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -87,10 +87,10 @@ def test_totals_breakdowns_and_scoping(utc, db):
     data = usage_sources.summary(db, "1", "week", "source", now=NOW)
     t = data["totals"]
     assert t["requests"] == 4 and t["cost_usd"] == pytest.approx(3.5) and t["unpriced_requests"] == 1
-    assert [(r["key"], r["cost_usd"]) for r in data["breakdown"]] == [("Claude Code", 3.0), ("AgentOS", 0.5)]
+    assert [(r["key"], r["cost_usd"]) for r in data["breakdown"]] == [("Claude Code", 3.0), ("Orbavel", 0.5)]
 
     by_project = usage_sources.summary(db, "1", "week", "project", now=NOW)["breakdown"]
-    assert [r["key"] for r in by_project] == ["site", "app", "AgentOS"]   # last path part; AgentOS has no project
+    assert [r["key"] for r in by_project] == ["site", "app", "Orbavel"]   # last path part; Orbavel has no project
 
     by_model = {r["key"] for r in usage_sources.summary(db, "1", "week", "model", now=NOW)["breakdown"]}
     assert by_model == {"claude-opus-5-5", "qwen/qwen3.8-27b", "mystery-model"}
@@ -182,7 +182,7 @@ def test_summary_endpoint_validates_and_requires_auth(client, make_user):
     assert client.get("/api/v1/usage/summary?by=colour", headers=user["headers"]).status_code == 422
 
 
-def test_summary_endpoint_includes_agentos_turns(client, make_user):
+def test_summary_endpoint_includes_orbavel_turns(client, make_user):
     user, other = make_user(), make_user()
     with postgres.SyncSessionLocal() as s:
         s.add_all([TurnMetric(user_id=user["id"], thread_id="t", latency_ms=1, input_tokens=300, output_tokens=30,
@@ -191,7 +191,7 @@ def test_summary_endpoint_includes_agentos_turns(client, make_user):
                               tools=0, models="qwen/qwen3.8-27b", cost_usd=0.5, status="done")])
         s.commit()
     data = client.get("/api/v1/usage/summary?period=day", headers=user["headers"]).json()
-    assert [(r["key"], r["input_tokens"]) for r in data["breakdown"]] == [("AgentOS", 300)]
+    assert [(r["key"], r["input_tokens"]) for r in data["breakdown"]] == [("Orbavel", 300)]
     assert data["totals"]["cost_usd"] == pytest.approx(0.002)
     again = client.get("/api/v1/usage/summary?period=day", headers=user["headers"]).json()
     assert again["totals"]["requests"] == 1  # synced once, not on every request
@@ -221,4 +221,4 @@ def test_cli_usage_reads_claude_code_in_desktop_mode(monkeypatch, tmp_path, caps
 def test_cli_usage_refuses_server_mode(monkeypatch, capsys):
     monkeypatch.setattr(config, "DESKTOP", False)
     assert cli.main(["usage"]) == 2
-    assert "AGENTOS_MODE=desktop" in capsys.readouterr().err
+    assert "ORBAVEL_MODE=desktop" in capsys.readouterr().err

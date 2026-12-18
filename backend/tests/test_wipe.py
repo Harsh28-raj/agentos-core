@@ -1,4 +1,4 @@
-"""`agentos wipe` (SPEC-P7.2): plan, all-or-nothing execution, keychain entries by name, CLI confirmation."""
+"""`orbavel wipe` (SPEC-P7.2): plan, all-or-nothing execution, keychain entries by name, CLI confirmation."""
 from __future__ import annotations
 
 import json
@@ -43,7 +43,7 @@ def ext(ext_id: str, *names: str):
 
 def populate(platform: TmpPlatform) -> None:
     data = platform.ensure_dirs()
-    (data / "agentos.db").write_bytes(b"db")
+    (data / "orbavel.db").write_bytes(b"db")
     (platform.home_dir() / "config.toml").write_text("x = 1\n", encoding="utf-8")
     (platform.home_dir() / "extensions" / "mine").mkdir(parents=True)
     (platform.shell_data_dirs()[0] / "EBWebView").mkdir(parents=True)
@@ -59,12 +59,12 @@ def test_plan_lists_core_and_extension_secret_names(tmp_path):
                  "ext.mail.TOKEN"):
         assert name in plan.secrets
     assert "other_app" not in plan.secrets
-    assert plan.home == platform.home_dir()
+    assert plan.homes == (platform.home_dir(),)
     assert plan.shell_dirs == (platform.shell_data_dirs()[0],)  # the missing Roaming folder is left out
 
 
 def test_plan_without_data_and_wrong_home_name(tmp_path):
-    assert wipe.plan(TmpPlatform(tmp_path)).home is None
+    assert wipe.plan(TmpPlatform(tmp_path)).homes == ()
 
     class Wrong(TmpPlatform):
         def home_dir(self) -> Path:
@@ -83,7 +83,7 @@ def test_execute_removes_everything_in_the_plan(tmp_path):
     report = wipe.execute(wipe.plan(platform, [ext("mail", "TOKEN")]), platform)
     assert not platform.home_dir().exists() and not platform.shell_data_dirs()[0].exists()
     assert (tmp_path / "unrelated.txt").exists()
-    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".agentos")] == []
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".orbavel")] == []
     assert platform.secrets == {"other_app": "keep"}
     assert report.failed == [] and any("keychain entries" in r for r in report.removed)
 
@@ -98,7 +98,7 @@ def test_execute_app_running_changes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "rename", locked)
     with pytest.raises(wipe.AppRunning):
         wipe.execute(wipe.plan(platform), platform)
-    assert platform.deleted == [] and (platform.data_dir() / "agentos.db").exists()
+    assert platform.deleted == [] and (platform.data_dir() / "orbavel.db").exists()
     assert platform.shell_data_dirs()[0].exists()
 
 
@@ -125,6 +125,78 @@ def test_execute_records_folders_it_cannot_remove(tmp_path, monkeypatch):
 def test_rmtree_reports_nothing_on_success(tmp_path):
     (tmp_path / "a" / "b").mkdir(parents=True)
     assert wipe._rmtree(tmp_path / "a") == [] and not (tmp_path / "a").exists()
+
+
+# --- data under the old product name (SPEC-P7.4) ---
+
+def populate_old_home(root: Path) -> Path:
+    old = root / brand.LEGACY_HOME_DIRNAMES[0]
+    (old / "data").mkdir(parents=True)
+    (old / "data" / "agentos.db").write_bytes(b"old db")
+    return old
+
+
+def test_wipe_removes_old_and_new_data_folders(tmp_path):
+    platform = TmpPlatform(tmp_path)
+    populate(platform)
+    old = populate_old_home(tmp_path)
+    plan = wipe.plan(platform)
+    assert plan.homes == (platform.home_dir(), old)
+    assert wipe.execute(plan, platform).failed == []
+    assert not platform.home_dir().exists() and not old.exists()
+
+
+def test_wipe_covers_an_old_folder_that_was_never_moved(tmp_path):
+    old = populate_old_home(tmp_path)
+
+    class NotMoved(TmpPlatform):
+        def home_dir(self) -> Path:
+            return old
+
+    plan = wipe.plan(NotMoved(tmp_path))
+    assert plan.homes == (old,)
+
+
+def test_a_folder_in_use_puts_the_ones_already_moved_back(tmp_path, monkeypatch):
+    platform = TmpPlatform(tmp_path)
+    populate(platform)
+    old = populate_old_home(tmp_path)
+    real = wipe._move_aside
+
+    def old_in_use(home):
+        if home == old:
+            raise wipe.AppRunning("in use")
+        return real(home)
+
+    monkeypatch.setattr(wipe, "_move_aside", old_in_use)
+    with pytest.raises(wipe.AppRunning):
+        wipe.execute(wipe.plan(platform), platform)
+    assert (platform.data_dir() / "orbavel.db").exists() and (old / "data" / "agentos.db").exists()
+    assert platform.deleted == []
+
+
+def test_stored_user_ids_reads_old_and_new_database_names(tmp_path):
+    import sqlite3
+
+    for folder, name, user in ((".orbavel", "agentos.db", 1), (".orbavel", "orbavel.db", 2), (".agentos", "agentos.db", 3)):
+        (tmp_path / folder / "data").mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(tmp_path / folder / "data" / name)
+        with conn:
+            conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY)")
+            conn.execute("INSERT INTO users VALUES (?)", (user,))
+        conn.close()
+    assert sorted(wipe.stored_user_ids([tmp_path / ".orbavel", tmp_path / ".agentos"])) == ["1", "2", "3"]
+
+
+def test_windows_removes_the_old_sandbox_profile_too(monkeypatch):
+    pytest.importorskip("msvcrt", reason="win_sandbox imports on Windows only")
+    from app.platform import win_sandbox
+    from app.platform.windows import WindowsPlatform
+
+    asked: list[str] = []
+    monkeypatch.setattr(win_sandbox, "delete_profile", lambda name: asked.append(name) or name.startswith("agentos"))
+    assert WindowsPlatform().remove_code_sandbox() is True
+    assert asked == ["orbavel.code-sandbox", "agentos.code-sandbox"]
 
 
 # --- CLI ---
@@ -178,14 +250,15 @@ def test_windows_shell_dirs(monkeypatch, tmp_path):
 
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "L"))
     monkeypatch.setenv("APPDATA", str(tmp_path / "R"))
-    assert WindowsPlatform().shell_data_dirs() == [tmp_path / "L" / brand.APP_IDENTIFIER,
-                                                   tmp_path / "R" / brand.APP_IDENTIFIER]
+    assert WindowsPlatform().shell_data_dirs() == [
+        tmp_path / "L" / "dev.orbavel.desktop", tmp_path / "R" / "dev.orbavel.desktop",
+        tmp_path / "L" / "dev.agentos.desktop", tmp_path / "R" / "dev.agentos.desktop"]
 
 
 def test_plan_includes_google_entries_per_local_user(tmp_path):
     import sqlite3
 
-    db = tmp_path / "agentos.db"
+    db = tmp_path / "orbavel.db"
     conn = sqlite3.connect(db)
     with conn:
         conn.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)")
@@ -259,4 +332,4 @@ def test_uninstaller_hook_runs_wipe_only_when_asked():
     assert "$DeleteAppDataCheckboxState = 1" in text and "$UpdateMode <> 1" in text
     assert "!insertmacro CheckIfAppIsRunning" in text
     assert text.index("!insertmacro CheckIfAppIsRunning") < text.index("nsExec::ExecToLog")
-    assert r"""nsExec::ExecToLog '"$INSTDIR\agentosd\agentosd.exe" wipe --yes'""" in text
+    assert r"""nsExec::ExecToLog '"$INSTDIR\orbaveld\orbaveld.exe" wipe --yes'""" in text
