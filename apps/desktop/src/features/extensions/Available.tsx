@@ -24,7 +24,7 @@ export function Available() {
 function Offer({ entry }: { entry: RegistryEntry }) {
   const [reviewing, setReviewing] = useState(false)
   return (
-    <article aria-label={entry.name} className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3">
+    <article aria-label={entry.name} className="workspace-row flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h3 className="flex flex-wrap items-center gap-2 font-medium">

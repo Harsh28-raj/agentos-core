@@ -1,11 +1,16 @@
 import type { UsageGroup, UsagePeriod, UsageSummary, WasteSummary } from 'api-client'
-import { ChartNoAxesCombined } from 'lucide-react'
+import { ChartNoAxesCombined, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
 import { formatTokens, formatUsd } from 'shared/format'
 
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { ProgressRing } from '../../components/ProgressRing'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
+import { useNavigate } from '../../lib/navigation/useNavigate'
 import { Choice } from './Choice'
 import { useUsageSummary, useUsageWaste } from './queries'
 
@@ -33,33 +38,57 @@ export function UsagePanel() {
   const waste = useUsageWaste(period)
 
   return (
-    <div className="workspace-page @container">
-      <PageHeader icon={ChartNoAxesCombined} title="AI Usage" description="What your AI tools cost and where you could save.">
+    <WorkspacePage className="@container">
+      <PageHeader icon={ChartNoAxesCombined} title="AI Usage" description="What your AI tools cost and where you could save."
+                  stats={summary.data && hasUsage(summary.data) && <UsageStats summary={summary.data} />}>
         <Choice label="Period" options={PERIODS} value={period} onChange={setPeriod} />
       </PageHeader>
       {summary.isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
       {summary.error && <p className={ui.error} role="alert">{summary.error.message}</p>}
       {summary.data && <SummaryView summary={summary.data} by={by} onBy={setBy} />}
       {waste.data && <WasteView waste={waste.data} />}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+const hasUsage = (summary: UsageSummary) => Boolean(summary.totals && summary.totals.requests > 0)
+
+/** Spend against the budget (when one is set), tokens, cache savings and the forecast. */
+function UsageStats({ summary }: { summary: UsageSummary }) {
+  const { totals, budget } = summary
+  if (!totals) return null
+  return (
+    <>
+      <StatTile label="Spent" value={formatUsd(totals.cost_usd)}
+                hint={budget ? `of ${formatUsd(budget.limit_usd)} budget` : `${totals.requests} requests`}
+                tone={budget && budget.status !== 'ok' ? 'danger' : undefined}
+                visual={budget && <ProgressRing percent={budget.percent} alarming={budget.status !== 'ok'} />} />
+      <StatTile label="Tokens" value={formatTokens(totals.input_tokens + totals.output_tokens)}
+                hint={`${formatTokens(totals.output_tokens)} out`} />
+      <StatTile label="Cache saved" value={formatUsd(totals.cache_savings_usd)} hint="vs. no prompt caching"
+                tone={totals.cache_savings_usd > 0 ? 'good' : undefined} />
+      <StatTile label="Forecast" hint="at this pace"
+                value={summary.forecast_cost_usd == null ? '—' : formatUsd(summary.forecast_cost_usd)} />
+    </>
   )
 }
 
 function SummaryView({ summary, by, onBy }: { summary: UsageSummary; by: UsageGroup; onBy: (g: UsageGroup) => void }) {
-  const totals = summary.totals
-  if (!totals || totals.requests === 0) {
-    return <p className="text-fg-muted">No AI usage recorded in this period yet.</p>
+  const navigate = useNavigate()
+  if (!hasUsage(summary)) {
+    return (
+      <Section title="This period">
+        <EmptyState icon={ChartNoAxesCombined} title="No AI usage recorded in this period yet."
+                    actions={<button type="button" className={cx(ui.button, ui.secondary)} onClick={() => navigate('chat')}>
+                      <MessageSquare aria-hidden className="size-4" /> Open Chat
+                    </button>}>
+          Costs appear here as soon as the assistant or Claude Code makes a request.
+        </EmptyState>
+      </Section>
+    )
   }
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-4">
-        <Tile label="Spent" value={formatUsd(totals.cost_usd)} hint={`${totals.requests} requests`} />
-        <Tile label="Tokens" value={formatTokens(totals.input_tokens + totals.output_tokens)}
-              hint={`${formatTokens(totals.output_tokens)} out`} />
-        <Tile label="Cache saved" value={formatUsd(totals.cache_savings_usd)} hint="vs. no prompt caching" />
-        <Tile label="Forecast" value={summary.forecast_cost_usd == null ? '—' : formatUsd(summary.forecast_cost_usd)}
-              hint="at this pace" />
-      </div>
       {summary.cost_basis && <p className={ui.hint}>Costs are {summary.cost_basis}.</p>}
       <div className={summary.budget ? 'grid items-start gap-4 @3xl:grid-cols-[minmax(0,1.65fr)_minmax(15rem,1fr)]' : 'grid gap-4'}>
         <Breakdown summary={summary} by={by} onBy={onBy} />
@@ -101,16 +130,6 @@ function Breakdown({ summary, by, onBy }: { summary: UsageSummary; by: UsageGrou
         </tbody>
       </table>
     </Section>
-  )
-}
-
-function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
-  return (
-    <div className="glass-panel flex min-w-0 flex-col gap-1 rounded-xl p-4">
-      <p className="hud-label text-fg-subtle">{label}</p>
-      <p className="font-display text-xl font-semibold tabular-nums">{value}</p>
-      <p className={ui.hint}>{hint}</p>
-    </div>
   )
 }
 

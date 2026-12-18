@@ -1,12 +1,16 @@
 /* Local file and content search workspace (SPEC-P4.5, SPEC-P1.10d). */
 import type { SearchIntent, SearchResults, SearchStatus } from 'api-client'
-import { File, Folder, FolderOpen, Search, Sparkles } from 'lucide-react'
+import { File, FileSearch as FileSearchIcon, FileText, Folder, FolderOpen, Search, SearchX, Sparkles } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { formatBytes } from 'shared/format'
 
+import { EmptyState } from '../../components/EmptyState'
+import { GlassCard } from '../../components/GlassCard'
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { type FileRequest, fileRequest } from './intent'
 import {
@@ -47,9 +51,10 @@ export function SearchPanel() {
   }
 
   return (
-    <div className="workspace-page">
-      <PageHeader icon={Search} title="Search" description="Find a file by name or search inside your indexed documents." />
-      <div className="glass-panel flex flex-col gap-3 rounded-2xl p-4">
+    <WorkspacePage>
+      <PageHeader icon={Search} title="Search" description="Find a file by name or search inside your indexed documents."
+                  stats={<SearchStats />} />
+      <GlassCard className="flex flex-col gap-3 rounded-2xl p-4">
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-accent-text" />
           <input
@@ -74,16 +79,16 @@ export function SearchPanel() {
           </div>
           <StatusLine mode={mode} />
         </div>
-      </div>
+      </GlassCard>
       {!text.trim() && (
         <Section title="Try a search">
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLES[mode].map((example) => (
-              <button key={example} type="button" className={cx(ui.button, ui.secondary)} onClick={() => changeText(example)}>
-                {example}
-              </button>
-            ))}
-          </div>
+          <EmptyState icon={mode === 'files' ? FileSearchIcon : FileText}
+                      title={mode === 'files' ? 'Type part of a name, or say what you mean' : 'Search what your documents say'}
+                      actions={EXAMPLES[mode].map((example) => (
+                        <button key={example} type="button" className={cx(ui.button, ui.secondary)} onClick={() => changeText(example)}>
+                          {example}
+                        </button>
+                      ))} />
         </Section>
       )}
       {open.error && <p className={ui.error}>{open.error.message}</p>}
@@ -91,7 +96,29 @@ export function SearchPanel() {
         ? <FileSearch text={settled} model={modelFor === settled} exact={exactFor === settled}
                       onExact={(on) => setExactFor(on ? settled : null)} onOpen={open.mutate} />
         : <ContentList text={settled} onOpen={open.mutate} />)}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+/** What the index holds; nothing while search is off (the status line explains why). */
+function SearchStats() {
+  const { data } = useSearchStatus()
+  if (!data?.available) return null
+  const { files, content } = data
+  return (
+    <>
+      {files && <StatTile label="Files indexed" value={files.files.toLocaleString()}
+                          hint={files.scanning ? 'still indexing…' : 'on every drive'} />}
+      {content && (
+        <>
+          <StatTile label="Documents" value={content.documents.toLocaleString()} hint="searchable inside" />
+          <StatTile label="Folders" value={content.folders.length} hint="chosen in Settings" />
+          <StatTile label="Meaning search" value={content.embeddings_available === false ? 'Off' : 'On'}
+                    hint={content.embeddings_available === false ? 'keywords only' : 'finds related words'}
+                    tone={content.embeddings_available === false ? 'warning' : 'good'} />
+        </>
+      )}
+    </>
   )
 }
 
@@ -188,7 +215,11 @@ function Results({ data, error, isFetching, children }: ResultsProps) {
   if (error) return <p className={ui.error}>{error.message}</p>
   if (!data) return null
   if (!data.available) return <p className={ui.hint}>{data.reason}</p>
-  if (data.results.length === 0) return isFetching ? null : <p className={ui.hint}>Nothing found.</p>
+  if (data.results.length === 0) return isFetching ? null : (
+    <Section title="Results">
+      <EmptyState icon={SearchX} title="Nothing found.">Try fewer words, or switch between Files and Contents.</EmptyState>
+    </Section>
+  )
   return (
     <Section title="Results">
       <ul className="grid gap-2" aria-label="Results">
@@ -209,7 +240,7 @@ interface RowProps {
 
 function ResultRow({ path, icon, title, subtitle, meta, onOpen }: RowProps) {
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-line bg-surface/60 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+    <li className="workspace-row grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded-lg border border-line bg-surface/60 p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
       <span className="rounded-lg bg-accent/10 p-2 text-accent-text">{icon}</span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="selectable truncate text-sm font-medium" title={path}>{title}</p>

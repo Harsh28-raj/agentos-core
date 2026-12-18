@@ -1,21 +1,24 @@
 /* System metrics, findings, and process review (SPEC-P2.5, SPEC-P1.10d). */
 import type { HealthFinding, HealthReport, HealthStatus } from 'api-client'
-import { Activity, AlertTriangle, CheckCircle2, CircleHelp, Info, OctagonAlert, RefreshCw } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { Activity, AlertTriangle, Info, OctagonAlert, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { formatBytes } from 'shared/format'
 
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { ProgressRing } from '../../components/ProgressRing'
 import { Section } from '../../components/Section'
+import { type StatTone, StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { useHealthReport } from './queries'
-import './health-workspace.css'
 
-const STATUS: Record<HealthStatus, { text: string; icon: ReactNode }> = {
-  ok: { text: 'All good', icon: <CheckCircle2 aria-hidden className="size-5 text-accent-text" /> },
-  info: { text: 'All good', icon: <CheckCircle2 aria-hidden className="size-5 text-accent-text" /> },
-  warning: { text: 'Needs attention', icon: <AlertTriangle aria-hidden className="size-5 text-danger" /> },
-  critical: { text: 'Needs attention now', icon: <OctagonAlert aria-hidden className="size-5 text-danger" /> },
-  unknown: { text: 'Not measured yet', icon: <CircleHelp aria-hidden className="size-5 text-fg-subtle" /> },
+const STATUS: Record<HealthStatus, { text: string; tone?: StatTone }> = {
+  ok: { text: 'All good', tone: 'good' },
+  info: { text: 'All good', tone: 'good' },
+  warning: { text: 'Needs attention', tone: 'danger' },
+  critical: { text: 'Needs attention now', tone: 'danger' },
+  unknown: { text: 'Not measured yet' },
 }
 
 const SEVERITY_ICON: Record<HealthFinding['severity'], ReactNode> = {
@@ -25,13 +28,15 @@ const SEVERITY_ICON: Record<HealthFinding['severity'], ReactNode> = {
 }
 
 const gb = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1)} GB`
+const HIGH_PERCENT = 90 // the disk/RAM rule threshold (SPEC-P2.5)
 
 /** Laptop health (SPEC-P2.5): status, live metrics, findings with a fix, top processes. */
 export function HealthPanel() {
   const { data, error, isPending, isFetching, refetch } = useHealthReport()
   return (
-    <div className="workspace-page">
-      <PageHeader icon={Activity} title="Health" description="System activity, resource use, and what needs attention.">
+    <WorkspacePage>
+      <PageHeader icon={Activity} title="Health" description="System activity, resource use, and what needs attention."
+                  stats={data && <HealthStats report={data} />}>
         {(data || error) && (
           <button type="button" disabled={isFetching} className={cx(ui.button, ui.secondary)} onClick={() => void refetch()}>
             <RefreshCw aria-hidden className={cx('size-4', isFetching && 'motion-safe:animate-spin')} />
@@ -42,21 +47,41 @@ export function HealthPanel() {
       {isPending && <Section title="System status"><p className={ui.hint}>Waiting for the assistant to start…</p></Section>}
       {error && <p className={ui.error}>{error.message}</p>}
       {data && <ReportView report={data} />}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+/** Status, CPU and memory up front; the status is the live region the page announces. */
+function HealthStats({ report }: { report: HealthReport }) {
+  const status = STATUS[report.status]
+  const metrics = report.metrics
+  const findings = report.findings.length
+  return (
+    <>
+      <StatTile label="System status" value={status.text} tone={status.tone} announce
+                hint={findings ? `${findings} ${findings === 1 ? 'finding' : 'findings'} below` : 'Nothing to fix'} />
+      {metrics && (
+        <>
+          <StatTile label="CPU" value={`${metrics.cpu_percent.toFixed(0)}%`} hint="right now"
+                    visual={<ProgressRing percent={metrics.cpu_percent} label="CPU" alarming={metrics.cpu_percent >= HIGH_PERCENT} />} />
+          <StatTile label="Memory" value={`${metrics.ram_percent.toFixed(0)}%`}
+                    hint={`${gb(metrics.ram_used_bytes)} of ${gb(metrics.ram_total_bytes)}`}
+                    visual={<ProgressRing percent={metrics.ram_percent} label="Memory" alarming={metrics.ram_percent >= HIGH_PERCENT} />} />
+        </>
+      )}
+    </>
   )
 }
 
 function ReportView({ report }: { report: HealthReport }) {
-  const status = STATUS[report.status]
   return (
     <>
-      <Section title="System status">
-        <p className="flex items-center gap-2 text-lg font-medium" role="status">
-          {status.icon}
-          {status.text}
-        </p>
-        {report.reason && <p className={ui.hint}>{report.reason}</p>}
-      </Section>
+      {!report.metrics && (
+        <Section title="Measurements">
+          <EmptyState icon={Activity} title="No measurements yet">{report.reason}</EmptyState>
+        </Section>
+      )}
+      {report.metrics && report.reason && <p className={ui.hint}>{report.reason}</p>}
       {report.metrics && <Metrics metrics={report.metrics} />}
       {report.findings.length > 0 && (
         <Section title="Findings">
@@ -103,9 +128,6 @@ function ReportView({ report }: { report: HealthReport }) {
 function Metrics({ metrics }: { metrics: NonNullable<HealthReport['metrics']> }) {
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
-      <Meter label="CPU" percent={metrics.cpu_percent} hint="right now" />
-      <Meter label="Memory" percent={metrics.ram_percent}
-             hint={`${gb(metrics.ram_used_bytes)} of ${gb(metrics.ram_total_bytes)}`} />
       {metrics.disks.map((disk) => (
         <Meter key={disk.mount} label={`Drive ${disk.mount}`} percent={disk.percent}
                hint={`${gb(disk.total_bytes - disk.used_bytes)} free`} />
@@ -119,19 +141,12 @@ function Metrics({ metrics }: { metrics: NonNullable<HealthReport['metrics']> })
   )
 }
 
-const HIGH_PERCENT = 90 // the disk/RAM rule threshold (SPEC-P2.5)
-
 function Meter({ label, percent, hint, invert = false }: { label: string; percent: number; hint: string; invert?: boolean }) {
   const alarming = invert ? percent <= 100 - HIGH_PERCENT : percent >= HIGH_PERCENT
-  const value = Math.min(100, Math.max(0, Math.round(percent)))
-  const style = { '--health-meter-fill': `${value}%` } as CSSProperties
   return (
-    <div className="glass-panel flex min-w-0 flex-col items-center gap-2 rounded-xl p-3 text-center">
+    <div className="glass-panel glass-tile flex min-w-0 flex-col items-center gap-2 rounded-xl p-3 text-center">
       <p className="text-sm font-medium text-fg">{label}</p>
-      <div className="health-meter" data-alarming={alarming} style={style}
-           role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-        <span aria-hidden className="font-display text-lg font-semibold tabular-nums">{percent.toFixed(0)}%</span>
-      </div>
+      <ProgressRing className="progress-ring-large" percent={percent} label={label} alarming={alarming} />
       <p className={ui.hint}>{hint}</p>
     </div>
   )

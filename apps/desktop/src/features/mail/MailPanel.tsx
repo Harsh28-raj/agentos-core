@@ -1,12 +1,14 @@
 /* Daily mail summary, message groups, and login-code placement (SPEC-P5.2a/b, SPEC-P1.10d). */
 import type { MailDigest, MailItem, MailTriage } from 'api-client'
 
-import { Mail, Settings2 } from 'lucide-react'
+import { Mail } from 'lucide-react'
 
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
-import { cx, ui } from '../../components/ui'
-import { useNavigate } from '../../lib/navigation/useNavigate'
+import { StatTile } from '../../components/StatTile'
+import { ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
+import { ConnectGoogleCard } from '../settings/ConnectGoogleCard'
 import { OtpCard } from './OtpCard'
 import { useMailDigest, useMailTriage } from './queries'
 
@@ -25,14 +27,28 @@ export function MailPanel() {
   const triage = useMailTriage()
   const shown = triage.data ?? data
   return (
-    <div className="workspace-page">
-      <PageHeader icon={Mail} title="Mail" description="Review recent messages by priority." />
+    <WorkspacePage>
+      <PageHeader icon={Mail} title="Mail" description="Review recent messages by priority."
+                  stats={shown?.connected && <MailStats digest={shown} sorted={Boolean(triage.data)} />} />
       <OtpCard />
       {isPending && !shown && <Section title="Recent mail"><p className={ui.hint}>Waiting for the assistant to start…</p></Section>}
       {error && !shown && <p className={ui.error}>{error.message}</p>}
       {shown?.connected && <SummaryView triage={triage.data} isPending={triage.isPending} />}
       {shown && <DigestView digest={shown} />}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+function MailStats({ digest, sorted }: { digest: MailDigest; sorted: boolean }) {
+  const important = digest.counts.important ?? 0
+  return (
+    <>
+      <StatTile label="Important" value={important} hint="need your eyes" tone={important > 0 ? 'warning' : 'good'} />
+      <StatTile label="Messages" value={digest.total} hint={`in the last ${digest.hours} hours`} />
+      <StatTile label="Promotions" value={digest.counts.promo ?? 0} hint="kept out of the way" />
+      <StatTile label="Sorted by" value={sorted ? 'Assistant' : 'Gmail labels'}
+                hint={sorted ? 'with a summary' : 'until the assistant reads them'} />
+    </>
   )
 }
 
@@ -44,15 +60,7 @@ function SummaryView({ triage, isPending }: { triage: MailTriage | undefined; is
 }
 
 function DigestView({ digest }: { digest: MailDigest }) {
-  const navigate = useNavigate()
-  if (!digest.connected) return (
-    <Section title="Google Mail">
-      <p className={ui.hint}>Google is not connected. Connect it in Settings → Google.</p>
-      <button type="button" className={cx(ui.button, ui.secondary, 'self-start')} onClick={() => navigate('settings')}>
-        <Settings2 aria-hidden className="size-4" /> Open Settings
-      </button>
-    </Section>
-  )
+  if (!digest.connected) return <ConnectGoogleCard service="Google Mail" icon={Mail} invitation="Connect your inbox" />
   const spam = digest.counts.spam ?? 0
   return (
     <>
@@ -84,7 +92,7 @@ function DigestView({ digest }: { digest: MailDigest }) {
 
 function MailRow({ item }: { item: MailItem }) {
   return (
-    <li className="flex flex-wrap items-start gap-2 rounded-lg border border-line bg-surface/55 p-3 text-sm">
+    <li className="workspace-row flex flex-wrap items-start gap-2 rounded-lg border border-line bg-surface/55 p-3 text-sm">
       <time dateTime={item.received} className="shrink-0 rounded-md bg-accent/10 px-2 py-0.5 font-mono text-xs tabular-nums text-accent-text">{time(item.received)}</time>
       <span className="selectable flex min-w-0 flex-1 flex-col">
         <span className="flex items-center gap-2">

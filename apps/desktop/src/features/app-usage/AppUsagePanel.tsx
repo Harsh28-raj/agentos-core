@@ -1,11 +1,14 @@
 import type { AppUsageSummary } from 'api-client'
-import { Hourglass } from 'lucide-react'
+import { AppWindow, Hourglass } from 'lucide-react'
 import { useState } from 'react'
 import { formatDuration } from 'shared/format'
 
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { useAppUsage } from './queries'
 
 const PERIODS = [
@@ -18,8 +21,9 @@ export function AppUsagePanel() {
   const [period, setPeriod] = useState<'day' | 'week'>('day')
   const { data, error, isPending } = useAppUsage(period)
   return (
-    <div className="workspace-page @container">
-      <PageHeader icon={Hourglass} title="Screen time" description="Which apps you used and for how long.">
+    <WorkspacePage className="@container">
+      <PageHeader icon={Hourglass} title="Screen time" description="Which apps you used and for how long."
+                  stats={data?.available && <ScreenStats summary={data} />}>
         <div role="tablist" aria-label="Period" className="flex flex-wrap gap-2">
           {PERIODS.map((option) => (
             <button key={option.id} type="button" role="tab" aria-selected={period === option.id}
@@ -34,28 +38,38 @@ export function AppUsagePanel() {
       {error && <p className={ui.error} role="alert">{error.message}</p>}
       {data && <SummaryView key={period} summary={data} />}
       <p className={ui.hint}>Only app names and times are kept on this computer, for 30 days. Window titles are never stored.</p>
-    </div>
+    </WorkspacePage>
+  )
+}
+
+const dayDate = (date: string) => new Date(`${date}T00:00:00`)
+const weekday = (date: string) => dayDate(date).toLocaleDateString(undefined, { weekday: 'long' })
+
+/** The total is the page's live figure; then the app count, the top app and, over a week, the busiest day. */
+function ScreenStats({ summary }: { summary: AppUsageSummary }) {
+  const [top] = summary.apps
+  const busiest = summary.days.length > 1
+    ? summary.days.reduce((most, day) => (day.seconds > most.seconds ? day : most))
+    : undefined
+  return (
+    <>
+      <StatTile label="Screen time" value={formatDuration(summary.screen_time_s)} announce
+                hint={summary.period === 'day' ? 'today' : 'last 7 days'} />
+      <StatTile label="Apps used" value={summary.apps.length} hint="with time recorded" />
+      <StatTile label="Top app" value={top?.app ?? '—'} hint={top ? `${Math.round(top.share * 100)}% of the time` : 'nothing yet'} />
+      {busiest && <StatTile label="Busiest day" value={weekday(busiest.date)} hint={formatDuration(busiest.seconds)} />}
+    </>
   )
 }
 
 function SummaryView({ summary }: { summary: AppUsageSummary }) {
-  if (!summary.available) return <p className={ui.hint}>{summary.reason}</p>
+  if (!summary.available) return (
+    <Section title="Screen time">
+      <EmptyState icon={Hourglass} title="Nothing is being recorded">{summary.reason}</EmptyState>
+    </Section>
+  )
   return (
     <>
-      <div className="glass-panel flex flex-wrap items-end justify-between gap-4 rounded-xl p-5">
-        <div>
-          <p className="text-sm text-fg-muted">Total screen time</p>
-          <p className="font-display text-4xl font-semibold tabular-nums" role="status" aria-label="Screen time">
-            {formatDuration(summary.screen_time_s)}
-          </p>
-        </div>
-        {summary.apps.length > 0 && (
-          <div className="flex shrink-0 flex-col gap-1">
-            <p className="text-sm text-fg-muted">Apps used</p>
-            <p className="font-display text-xl tabular-nums">{summary.apps.length}</p>
-          </div>
-        )}
-      </div>
       <div className={summary.days.length > 1 ? 'grid items-start gap-4 @3xl:grid-cols-2' : 'grid gap-4'}>
         <AppList apps={summary.apps} />
         {summary.days.length > 1 && <DayChart days={summary.days} />}
@@ -67,10 +81,10 @@ function SummaryView({ summary }: { summary: AppUsageSummary }) {
 function AppList({ apps }: { apps: AppUsageSummary['apps'] }) {
   return (
     <Section title="Apps">
-      {apps.length === 0 ? <p className={ui.hint}>Nothing recorded yet.</p> : (
+      {apps.length === 0 ? <EmptyState icon={AppWindow} title="Nothing recorded yet.">Use your computer for a while and check back.</EmptyState> : (
         <ul className="flex min-w-0 flex-col gap-3" aria-label="Apps">
           {apps.map((app) => (
-            <li key={app.app} className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-canvas/25 p-2.5">
+            <li key={app.app} className="workspace-row flex min-w-0 flex-col gap-1.5 rounded-lg border border-line bg-canvas/25 p-2.5">
               <div className="flex justify-between gap-2 text-sm">
                 <span className="selectable min-w-0 truncate font-medium" title={app.app}>{app.app}</span>
                 <span className="shrink-0 tabular-nums text-fg-muted">{formatDuration(app.seconds)}</span>
@@ -87,7 +101,6 @@ function AppList({ apps }: { apps: AppUsageSummary['apps'] }) {
   )
 }
 
-const dayDate = (date: string) => new Date(`${date}T00:00:00`)
 const fullDate = (date: string) => dayDate(date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
 function DayChart({ days }: { days: AppUsageSummary['days'] }) {

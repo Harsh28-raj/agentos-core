@@ -1,0 +1,158 @@
+/* Shared destination parts (SPEC-P1.10d): the hero band, stat tiles, progress rings, empty states and
+   the glass hover. Colours come from the page's scene hue (workspace.css) with accent fallbacks elsewhere.
+   Motion is transform/opacity only, runs only without reduced motion and pauses while the window is hidden. */
+.workspace-header, .stat-tile, .empty-state {
+  --part-light: var(--destination-light, rgb(var(--accent-text)));
+  --part-rim: var(--destination-rim, rgb(var(--accent) / .35));
+}
+
+/* Hero header: a slow light sweep behind the title. */
+.workspace-header { overflow: hidden; }
+.workspace-header-sweep {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 38%, hsl(var(--scene-hue, 190) 95% 70% / .12) 50%, transparent 62%);
+  transform: translateX(-70%);
+  pointer-events: none;
+}
+.workspace-header-icon { flex: none; color: var(--part-light); filter: drop-shadow(0 0 6px var(--part-rim)); }
+
+.workspace-hero-stats {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: .6rem;
+  min-width: 0;
+}
+
+/* Stat tile */
+.stat-tile {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-width: 0;
+  padding: .7rem .85rem;
+  border-radius: 14px;
+}
+.stat-tile-text { min-width: 0; flex: 1; }
+.stat-tile-label {
+  overflow: hidden;
+  color: rgb(var(--fg-subtle));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: .66rem var(--font-mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.stat-tile-value {
+  overflow: hidden;
+  margin-top: .15rem;
+  color: #fff;
+  font: 600 1.3rem/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 14px hsl(var(--scene-hue, 190) 95% 60% / .45);
+  white-space: nowrap;
+}
+.stat-tile-hint {
+  overflow: hidden;
+  color: rgb(var(--fg-muted));
+  font-size: .75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-tile[data-tone="good"] .stat-tile-value { color: #5dffc8; }
+.stat-tile[data-tone="warning"] .stat-tile-value { color: #ffc95c; }
+.stat-tile[data-tone="danger"] .stat-tile-value { color: rgb(var(--danger)); }
+
+/* Progress ring */
+.progress-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.5rem;
+  aspect-ratio: 1;
+}
+.progress-ring svg { position: absolute; inset: 0; overflow: visible; transform: rotate(-90deg); fill: none; }
+.progress-ring-track { stroke: hsl(var(--scene-secondary, 230) 40% 32% / .55); stroke-width: 8; }
+.progress-ring-value {
+  stroke: var(--destination-light, rgb(var(--accent)));
+  stroke-width: 9;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--destination-rim, rgb(var(--accent) / .5)));
+}
+.progress-ring[data-alarming="true"] .progress-ring-value { stroke: rgb(var(--danger)); }
+.progress-ring > span { font: 600 .74rem var(--font-display); font-variant-numeric: tabular-nums; }
+.progress-ring.progress-ring-large { width: 4.6rem; }
+.progress-ring.progress-ring-large > span { font-size: 1rem; }
+
+/* Empty state */
+.empty-state { display: grid; justify-items: center; gap: .5rem; padding: 1.1rem .5rem; text-align: center; }
+.empty-state-art { position: relative; display: grid; place-items: center; width: 6.25rem; aspect-ratio: 1; }
+.empty-state-art svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: none;
+  stroke: var(--part-light);
+  stroke-width: 1.2;
+  opacity: .55;
+}
+.empty-state-orbit { stroke-dasharray: 3 7; }
+.empty-state-satellite circle { fill: var(--part-light); stroke: none; }
+.empty-state-satellite { transform-box: view-box; transform-origin: 60px 60px; }
+.empty-state-core {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--part-rim);
+  border-radius: 50%;
+  background: radial-gradient(circle, hsl(var(--scene-hue, 190) 90% 50% / .35), hsl(var(--scene-secondary, 260) 60% 25% / .4));
+  color: var(--part-light);
+  box-shadow: 0 0 20px hsl(var(--scene-hue, 190) 95% 55% / .3);
+}
+.empty-state-core svg { width: 1.4rem; height: 1.4rem; }
+.empty-state-title { color: rgb(var(--fg)); font: 600 1rem var(--font-display); }
+.empty-state-text { max-width: 30rem; color: rgb(var(--fg-muted)); font-size: .875rem; }
+.empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: .3rem; }
+
+/* List rows inside cards light their border in the page colour on hover. */
+.workspace-destination .workspace-row:hover { border-color: var(--destination-rim); background-color: hsl(var(--scene-hue) 60% 40% / .1); }
+
+/* Glass hover: the edge brightens; small tiles also rise (`translate`, so it composes with Motion's inline
+   transform). */
+.glass-card:hover::after, .glass-tile:hover::after { opacity: .5; }
+.glass-tile:hover { translate: 0 -3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-header-sweep { animation: hero-sweep 9s ease-in-out infinite; }
+  .empty-state-satellite { animation: hero-orbit 9s linear infinite; }
+  .empty-state-core { animation: empty-pulse 3.2s ease-in-out infinite alternate; }
+  .glass-tile { transition: translate .2s ease-out; }
+  .glass-card::after, .glass-tile::after { transition: opacity .2s ease; }
+  .workspace-row { transition: border-color .18s ease, background-color .18s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-tile:hover { translate: none; }
+}
+/* Narrow windows: two tiles per row so the content stays near the top (Chat keeps its row of three). */
+@container workspace (max-width: 520px) {
+  .workspace-hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+  .stat-tile { gap: .5rem; padding: .55rem .65rem; }
+  .stat-tile-value { font-size: 1.05rem; }
+  .stat-tile-label { letter-spacing: .08em; }
+  .stat-tile .progress-ring { width: 2.6rem; }
+}
+
+@keyframes hero-sweep {
+  0%, 35% { transform: translateX(-70%); }
+  75%, 100% { transform: translateX(70%); }
+}
+@keyframes hero-orbit { to { rotate: 360deg; } }
+@keyframes empty-pulse {
+  from { transform: scale(.96); opacity: .82; }
+  to { transform: scale(1.04); opacity: 1; }
+}

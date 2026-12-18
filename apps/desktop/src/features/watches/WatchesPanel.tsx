@@ -2,9 +2,12 @@ import type { Watch, WatchEvent, WatchSuggestion } from 'api-client'
 import { Radar, Plus } from 'lucide-react'
 import { useState } from 'react'
 
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { setChatDraft } from '../../lib/chatDraft'
 import { useNavigate } from '../../lib/navigation/useNavigate'
 import { followupRequest } from './followup'
@@ -39,8 +42,10 @@ export function WatchesPanel() {
     navigate('chat')
   }
   return (
-    <div className="workspace-page @container">
-      <PageHeader icon={Radar} title="Watches" description="Track replies and keep follow-ups in view.">
+    <WorkspacePage className="@container">
+      <PageHeader icon={Radar} title="Watches" description="Track replies and keep follow-ups in view."
+                  stats={data && <WatchStats watching={watching.length} followups={followups.length}
+                                             replied={past.filter((w) => w.status === 'replied').length} />}>
         <button type="button" className={cx(ui.button, ui.primary)} onClick={openChat}>
           <Plus aria-hidden size={17} />
           New watch in Chat
@@ -53,8 +58,15 @@ export function WatchesPanel() {
           <Section title="Watching">
             <WatchFilters activeCount={watching.length} followupCount={followups.length}
                           followupsOnly={followupsOnly} onChange={setFollowupsOnly} />
-            {visible.length > 0 ? <WatchList watches={visible} /> : (
-              <p className={ui.hint}>{followupsOnly ? 'No follow-ups are due.' : 'Nothing watched yet.'}</p>
+            {visible.length > 0 && <WatchList watches={visible} />}
+            {visible.length === 0 && followupsOnly && <p className={ui.hint}>No follow-ups are due.</p>}
+            {visible.length === 0 && !followupsOnly && (
+              <EmptyState icon={Radar} title="Nothing watched yet."
+                          actions={<button type="button" className={cx(ui.button, ui.secondary)} onClick={openChat}>
+                            <Plus aria-hidden className="size-4" /> Start a watch
+                          </button>}>
+                Ask the assistant to tell you when someone replies, and it keeps an eye on your inbox.
+              </EmptyState>
             )}
           </Section>
         )}
@@ -65,7 +77,21 @@ export function WatchesPanel() {
           <WatchList watches={past} />
         </Section>
       )}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+function WatchStats({ watching, followups, replied }: { watching: number; followups: number; replied: number }) {
+  const { data } = useWatchSuggestions()
+  const suggestions = data?.connected ? data.suggestions.length : 0
+  return (
+    <>
+      <StatTile label="Replies due" value={followups} tone={followups > 0 ? 'warning' : 'good'}
+                hint={followups > 0 ? 'no reply in 7 days' : 'nothing overdue'} />
+      <StatTile label="Watching" value={watching} hint="waiting for a reply" />
+      <StatTile label="Replied" value={replied} hint="closed by a reply" />
+      <StatTile label="Suggested" value={suggestions} hint="from your sent mail" />
+    </>
   )
 }
 
@@ -108,7 +134,7 @@ function WatchRow({ watch }: { watch: Watch }) {
   }
   const isWatching = WATCHING.includes(watch.status)
   return (
-    <li className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
+    <li className="workspace-row flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate font-medium text-fg">{watch.label}</span>
         <span className={cx('max-w-1/2 rounded-full bg-subtle/70 px-2 py-0.5 text-right text-xs', watch.status === 'followup_due' ? 'text-warning' : 'text-fg-muted')}>
@@ -170,7 +196,7 @@ function SuggestionRow({ suggestion }: { suggestion: WatchSuggestion }) {
     })
   const busy = create.isPending || dismiss.isPending
   return (
-    <li className="grid grid-cols-[auto_auto] items-center justify-start gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
+    <li className="workspace-row grid grid-cols-[auto_auto] items-center justify-start gap-2 rounded-lg border border-line bg-canvas/25 p-3 text-sm">
       <span className="col-span-2 break-words font-medium">{suggestion.label}</span>
       <span className="col-span-2 text-xs text-fg-muted">{date(suggestion.sent_at)}</span>
       <button type="button" className={cx(ui.button, ui.primary)} disabled={busy} onClick={watch}

@@ -29,3 +29,13 @@
   .chat-body[data-history-open="true"] { grid-template-rows: minmax(0, 9rem) minmax(15rem, 1fr); }
   .chat-history { max-height: 9rem; }
 }
+
+/* The hero band stays compact here so the conversation keeps the height; very short windows drop it. */
+.workspace-chat .workspace-header { min-height: 0; padding-block: .75rem; }
+.workspace-chat .workspace-hero-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.workspace-chat .stat-tile { padding: .45rem .75rem; }
+.workspace-chat .stat-tile-value { font-size: 1.05rem; }
+.workspace-chat .stat-tile-hint { display: none; }
+@media (max-height: 600px) {
+  .workspace-chat .workspace-hero-stats { display: none; }
+}

@@ -1,0 +1,35 @@
+/* Motion inside each destination's scene artwork (SPEC-P1.10d, SceneArtwork.tsx): travelling dashes, breathing
+   dots, turning rings and a scan line. Only without reduced motion; .workspace-stage pauses it while hidden. */
+.scene-art .scene-trace { stroke-width: 2.6; stroke-dasharray: 70 930; stroke-dashoffset: 1000; opacity: 0; }
+.scene-art :is(.scene-pulse, .scene-spin) { transform-box: fill-box; transform-origin: center; }
+.scene-art .scene-radar-beam { fill: currentColor; stroke: none; opacity: .16; }
+.scene-art .scene-sweep { stroke-width: 2.2; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene-art .scene-trace { opacity: .95; animation: scene-trace 6s linear infinite; }
+  .scene-art .scene-pulse { animation: scene-pulse 2.8s ease-in-out infinite alternate; }
+  .scene-art .scene-spin { animation: scene-spin 40s linear infinite; }
+  .scene-art .scene-slow-spin { animation-duration: 7s; }
+  .scene-art .scene-reverse { animation-direction: reverse; animation-duration: 55s; }
+  .scene-art .scene-sweep { animation: scene-sweep 5.5s ease-in-out infinite alternate; }
+  .scene-art .scene-delay-1 { animation-delay: -1.6s; }
+  .scene-art .scene-delay-2 { animation-delay: -3.1s; }
+  .scene-art .scene-delay-3 { animation-delay: -4.4s; }
+  .workspace-scene[data-motif="clock"] .scene-spin:not(.scene-slow-spin) { animation-duration: 60s; }
+}
+
+@keyframes scene-trace { to { stroke-dashoffset: 0; } }
+@keyframes scene-pulse {
+  from { transform: scale(.82); opacity: .45; }
+  to { transform: scale(1.18); opacity: 1; }
+}
+@keyframes scene-spin { to { transform: rotate(360deg); } }
+@keyframes scene-sweep {
+  from { transform: translateY(-88px); opacity: .35; }
+  to { transform: translateY(58px); opacity: 1; }
+}
+
+/* Pause every decorative loop while the window is hidden (WorkspaceStage sets the flag). `!important` because the
+   per-motif rules above restate `animation` with more specific selectors, which resets the play state. */
+.workspace-stage[data-paused="true"] *, .workspace-stage[data-paused="true"] *::before,
+.workspace-stage[data-paused="true"] *::after { animation-play-state: paused !important; }

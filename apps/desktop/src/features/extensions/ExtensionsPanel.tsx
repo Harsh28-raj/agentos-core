@@ -2,9 +2,13 @@ import type { ExtensionState, ExtensionView, ExtensionsOverview } from 'api-clie
 import { Puzzle, Search } from 'lucide-react'
 import { useState } from 'react'
 
+import { EmptyState } from '../../components/EmptyState'
+import { GlassCard } from '../../components/GlassCard'
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { Available } from './Available'
 import { PermissionList } from './PermissionList'
 import {
@@ -32,12 +36,28 @@ const NEEDS_RESTART: ReadonlySet<ExtensionState> = new Set(['failed', 'crashed']
 export function ExtensionsPanel() {
   const { data, error, isPending } = useExtensions()
   return (
-    <div className="workspace-page @container">
-      <PageHeader icon={Puzzle} title="Extensions" description="Add tools to the assistant and see how each one is doing." />
+    <WorkspacePage className="@container">
+      <PageHeader icon={Puzzle} title="Extensions" description="Add tools to the assistant and see how each one is doing."
+                  stats={data?.available && <ExtensionStats overview={data} />} />
       {isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
       {error && <p className={ui.error} role="alert">{error.message}</p>}
       {data && <Overview overview={data} />}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+function ExtensionStats({ overview }: { overview: ExtensionsOverview }) {
+  const { extensions, problems } = overview
+  const running = extensions.filter((ext) => ext.enabled && ext.state === 'running').length
+  const failing = extensions.filter((ext) => ext.enabled && NEEDS_RESTART.has(ext.state)).length + problems.length
+  const tools = extensions.reduce((total, ext) => total + (ext.enabled ? ext.tools.length : 0), 0)
+  return (
+    <>
+      <StatTile label="Installed" value={extensions.length} hint={`${extensions.filter((ext) => ext.enabled).length} turned on`} />
+      <StatTile label="Running" value={running} hint="start when first needed" tone={running ? 'good' : undefined} />
+      <StatTile label="Tools" value={tools} hint="for the assistant" />
+      <StatTile label="Problems" value={failing} tone={failing ? 'danger' : 'good'} hint={failing ? 'see the cards below' : 'all healthy'} />
+    </>
   )
 }
 
@@ -83,7 +103,11 @@ function Installed({ extensions }: { extensions: ExtensionsOverview['extensions'
             </span>
           </label>
         )}
-        {extensions.length === 0 && <p className={ui.hint}>No extensions are installed.</p>}
+        {extensions.length === 0 && (
+          <EmptyState icon={Puzzle} title="No extensions are installed.">
+            Pick one from Available to give the assistant new tools.
+          </EmptyState>
+        )}
         {extensions.length > 0 && matches.length === 0 && <p className={ui.hint} role="status">No matching extensions.</p>}
       </Section>
       {matches.map((ext) => <ExtensionCard key={ext.id} ext={ext} />)}
@@ -97,7 +121,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
   const [showLog, setShowLog] = useState(false)
   const failure = toggle.error ?? restart.error
   return (
-    <section aria-label={ext.name} className="glass-panel flex min-w-0 flex-col gap-3 rounded-xl p-4">
+    <GlassCard aria-label={ext.name} className="flex min-w-0 flex-col gap-3 rounded-xl p-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <h2 className="flex flex-wrap items-center gap-2 font-display text-base font-semibold">
@@ -141,7 +165,7 @@ function ExtensionCard({ ext }: { ext: ExtensionView }) {
         {failure && <span className={ui.error}>{failure.message}</span>}
       </div>
       {showLog && <Log id={ext.id} />}
-    </section>
+    </GlassCard>
   )
 }
 
@@ -216,7 +240,7 @@ function SecretField({ ext, secret }: { ext: ExtensionView; secret: ExtensionVie
       save.mutate({ id: ext.id, name: secret.name, value }, { onSuccess: () => setValue('') })
     }}>
       <label className={ui.label}>
-        <span>
+        <span className="[overflow-wrap:anywhere]">
           {secret.name} {secret.set ? <span className="text-accent-text">· saved</span> : <span className="text-danger">· needed</span>}
         </span>
         {secret.description && <span className={ui.hint}>{secret.description}</span>}

@@ -1,9 +1,15 @@
+import type { KeyStatus, SettingValues } from 'api-client'
 import { SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 
+import { formatUsd } from 'shared/format'
+
 import { PageHeader } from '../../components/PageHeader'
+import { ProgressRing } from '../../components/ProgressRing'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { AppearanceSection } from '../appearance/AppearanceSection'
 import { OrbSection } from '../orb/OrbSection'
 import { GoogleSection } from './GoogleSection'
@@ -21,8 +27,9 @@ export function SettingsPanel() {
   const needRestart = () => setRestartNeeded(true)
 
   return (
-    <div className="workspace-page @container">
-      <PageHeader icon={SlidersHorizontal} title="Settings" description="Keys, accounts, and how the app behaves on this computer." />
+    <WorkspacePage className="@container">
+      <PageHeader icon={SlidersHorizontal} title="Settings" description="Keys, accounts, and how the app behaves on this computer."
+                  stats={data && <SettingsStats keys={data.keys} effective={data.effective} />} />
       {restartNeeded && <RestartBanner onRestarted={() => setRestartNeeded(false)} />}
       {isPending && <p className={ui.hint} role="status">Waiting for the assistant to start…</p>}
       {error && <p className={ui.error} role="alert">{error.message}</p>}
@@ -41,7 +48,22 @@ export function SettingsPanel() {
           {data && <Storage dataFolder={data.data_dir} configFile={data.config_file} />}
         </div>
       </div>
-    </div>
+    </WorkspacePage>
+  )
+}
+
+function SettingsStats({ keys, effective }: { keys: Record<string, KeyStatus>; effective: SettingValues }) {
+  const statuses = Object.values(keys)
+  const saved = statuses.filter((status) => status === 'set').length
+  const budget = effective.usage_budget_weekly_usd
+  return (
+    <>
+      <StatTile label="AI keys" value={`${saved} of ${statuses.length}`} hint="saved in the keychain" tone={saved ? 'good' : 'warning'}
+                visual={<ProgressRing percent={statuses.length ? (saved / statuses.length) * 100 : 0} />} />
+      <StatTile label="Model" value={effective.groq_model} hint="answers in Chat" />
+      <StatTile label="Time zone" value={effective.default_timezone} hint="for the brief and calendar" />
+      <StatTile label="Weekly budget" value={budget > 0 ? formatUsd(budget) : 'Off'} hint="AI spending warning" />
+    </>
   )
 }
 

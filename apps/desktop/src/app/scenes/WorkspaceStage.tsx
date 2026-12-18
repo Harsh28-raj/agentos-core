@@ -46,10 +46,11 @@ export function WorkspaceStage({ panelId, children }: WorkspaceStageProps) {
   return (
     <div
       className="workspace-stage min-w-0 flex-1"
+      data-paused={hidden}
       onPointerMove={scene && !reducedMotion ? moveLight : undefined}
       onPointerLeave={resetLight}
     >
-      <div ref={atmosphere} className="workspace-atmosphere" aria-hidden="true" data-paused={hidden}>
+      <div ref={atmosphere} className="workspace-atmosphere" aria-hidden="true">
         <AnimatePresence initial={false}>
           {scene && (
             <motion.div

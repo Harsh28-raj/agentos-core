@@ -1,12 +1,15 @@
 /* Desktop conversation layout and actions (SPEC-P1.7, SPEC-P1.10d). */
 import { Composer, ThreadSidebar, useChatSession } from 'chat-ui'
-import { CalendarDays, CloudSun, Mail, MessageSquare, PanelLeft, Search } from 'lucide-react'
+import { CalendarDays, CloudSun, Mail, MessageSquare, PanelLeft, Search, Sparkles } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { BRAND } from 'shared/brand'
 
+import { EmptyState } from '../../components/EmptyState'
 import { PageHeader } from '../../components/PageHeader'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { useApi } from '../../lib/api/useApi'
 import { onChatDraft, takeChatDraft } from '../../lib/chatDraft'
 import { confirmAction } from '../../lib/tauri'
@@ -52,20 +55,22 @@ export function ChatPanel() {
 
   if (!client) {
     return (
-      <div className="workspace-page">
+      <WorkspacePage>
         <ChatHeader />
         {status
           ? <BackendStatusCard status={status} />
           : <p className="glass-panel rounded-xl p-4 text-fg-muted">Chat works inside the desktop app.</p>}
-      </div>
+      </WorkspacePage>
     )
   }
 
   // An upload in a new conversation shows its reading status instead of the welcome.
   const empty = session.messages.length === 0 && !session.pending && !session.busy
   return (
-    <div className="workspace-page workspace-chat">
-      <ChatHeader historyOpen={historyOpen} historyId={historyId} onToggleHistory={() => setHistoryOpen((open) => !open)} />
+    <WorkspacePage className="workspace-chat">
+      <ChatHeader historyOpen={historyOpen} historyId={historyId} onToggleHistory={() => setHistoryOpen((open) => !open)}
+                  stats={<ChatStats conversations={threads.loaded ? threads.threads.length : undefined}
+                                    messages={session.messages.length} state={chatState(session)} />} />
       <div className="chat-body" data-history-open={historyOpen}>
         <aside id={historyId} aria-label="Chat history" hidden={!historyOpen} className="glass-panel chat-history">
           <ThreadSidebar
@@ -99,7 +104,38 @@ export function ChatPanel() {
           </div>
         </section>
       </div>
-    </div>
+    </WorkspacePage>
+  )
+}
+
+const CHAT_STATE = {
+  ready: { text: 'Ready', hint: 'Ask anything', tone: 'good' },
+  busy: { text: 'Working…', hint: 'Answering now', tone: undefined },
+  approval: { text: 'Needs you', hint: 'An action waits for approval', tone: 'warning' },
+} as const
+
+type ChatState = keyof typeof CHAT_STATE
+
+function chatState(session: { pending: unknown; busy: boolean }): ChatState {
+  if (session.pending) return 'approval'
+  return session.busy ? 'busy' : 'ready'
+}
+
+interface ChatStatsProps {
+  /** Undefined until the history has loaded. */
+  conversations: number | undefined
+  messages: number
+  state: ChatState
+}
+
+function ChatStats({ conversations, messages, state }: ChatStatsProps) {
+  const { text, hint, tone } = CHAT_STATE[state]
+  return (
+    <>
+      <StatTile label="Conversations" value={conversations ?? '—'} hint="Saved on this computer" />
+      <StatTile label="This chat" value={messages} hint={messages === 1 ? 'message' : 'messages'} />
+      <StatTile label="Assistant" value={text} hint={hint} tone={tone} />
+    </>
   )
 }
 
@@ -107,11 +143,12 @@ interface ChatHeaderProps {
   historyOpen?: boolean
   historyId?: string
   onToggleHistory?: () => void
+  stats?: ReactNode
 }
 
-function ChatHeader({ historyOpen, historyId, onToggleHistory }: ChatHeaderProps) {
+function ChatHeader({ historyOpen, historyId, onToggleHistory, stats }: ChatHeaderProps) {
   return (
-    <PageHeader icon={MessageSquare} title="Chat" description="Talk to your assistant and revisit your conversations.">
+    <PageHeader icon={MessageSquare} title="Chat" description="Talk to your assistant and revisit your conversations." stats={stats}>
       {onToggleHistory && (
         <button type="button" aria-expanded={historyOpen} aria-controls={historyId}
                 className={cx(ui.button, ui.secondary)} onClick={onToggleHistory}>
@@ -126,12 +163,13 @@ function ChatHeader({ historyOpen, historyId, onToggleHistory }: ChatHeaderProps
 function ChatWelcome({ onDraft }: { onDraft: (draft: string) => void }) {
   return (
     <div className="mx-auto flex min-h-full max-w-xl flex-col items-center justify-center text-center">
-      <h2 className="font-display text-2xl font-semibold">What can I do for you?</h2>
-      <p className="mt-1.5 text-sm text-fg-muted">Actions that require approval wait for you to review them.</p>
-      <div className="mt-5 grid w-full gap-2 sm:grid-cols-2">
+      <EmptyState icon={Sparkles} title="What can I do for you?">
+        Actions that require approval wait for you to review them.
+      </EmptyState>
+      <div className="mt-2 grid w-full gap-2 sm:grid-cols-2">
         {SUGGESTIONS.map(({ icon: Icon, text }) => (
           <button key={text} type="button" onClick={() => onDraft(text)}
-                  className="glass-panel chat-suggestion flex cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-3 text-left text-sm text-fg">
+                  className="glass-panel glass-tile chat-suggestion flex cursor-pointer items-center gap-2.5 rounded-xl px-3.5 py-3 text-left text-sm text-fg">
             <Icon aria-hidden size={15} className="shrink-0 text-accent-text" />
             {text}
           </button>

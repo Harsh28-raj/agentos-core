@@ -6,7 +6,9 @@ import { formatDuration, formatUsd } from 'shared/format'
 
 import { PageHeader } from '../../components/PageHeader'
 import { Section } from '../../components/Section'
+import { StatTile } from '../../components/StatTile'
 import { cx, ui } from '../../components/ui'
+import { WorkspacePage } from '../../components/WorkspacePage'
 import { useNavigate } from '../../lib/navigation/useNavigate'
 import { useBrief, useBriefSummary } from './queries'
 
@@ -26,8 +28,9 @@ export function BriefPanel() {
   const { data, error, isPending } = useBrief()
   const { text, state } = useBriefSummary(Boolean(data?.complete))
   return (
-    <div className="workspace-page">
-      <PageHeader icon={Sunrise} title="Brief" description="Your meetings, important mail, and follow-ups for the day." />
+    <WorkspacePage>
+      <PageHeader icon={Sunrise} title="Brief" description="Your meetings, important mail, and follow-ups for the day."
+                  stats={data && <BriefStats sections={data.sections} />} />
       {isPending && <Section title="Summary"><p className={ui.hint}>Waiting for the assistant to start…</p></Section>}
       {error && <p className={ui.error}>{error.message}</p>}
       {data && (
@@ -40,7 +43,26 @@ export function BriefPanel() {
           <CardSections sections={data.sections} />
         </>
       )}
-    </div>
+    </WorkspacePage>
+  )
+}
+
+/** The day in four numbers; a section that is not ready shows a dash. */
+function BriefStats({ sections }: { sections: Sections }) {
+  const { calendar, mail, watches, usage } = sections
+  const updates = watches.status === 'ok' ? watches.replies.length + watches.followup_due.length : undefined
+  return (
+    <>
+      <StatTile label="Meetings" value={calendar.status === 'ok' ? calendar.events.length : '—'}
+                hint={calendar.status === 'ok' && calendar.next_free ? `Free at ${clock(calendar.next_free.start)}` : 'today'} />
+      <StatTile label="Important" value={mail.status === 'ok' ? (mail.counts.important ?? 0) : '—'}
+                hint={mail.status === 'ok' ? `of ${mail.total} in the last day` : 'mail'} />
+      <StatTile label="Watch news" value={updates ?? '—'} hint="replies and follow-ups"
+                tone={updates ? 'warning' : undefined} />
+      <StatTile label="AI today" value={usage.status === 'ok' ? formatUsd(usage.today_usd) : '—'}
+                hint={usage.status === 'ok' ? `${usage.today_requests} requests` : 'spend'}
+                tone={usage.status === 'ok' && usage.budget_status === 'over' ? 'danger' : undefined} />
+    </>
   )
 }
 

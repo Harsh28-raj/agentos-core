@@ -87,7 +87,6 @@
   to { transform: translate(3%, -3%); }
 }
 
-.workspace-atmosphere[data-paused="true"] :is(.scene-drift, .scene-art, .scene-specks) { animation-play-state: paused; }
 
 .workspace-destination {
   --destination-light: hsl(var(--scene-hue) 95% 75%);
@@ -151,11 +150,10 @@
   letter-spacing: -.035em;
 }
 
-.workspace-header p { color: rgb(var(--fg-muted)); }
+.workspace-header-text p { color: rgb(var(--fg-muted)); }
 /* The text takes the free space (and at least 12rem) so the icon stays beside the title; actions wrap below. */
 .workspace-header-text { flex: 1 1 12rem; min-width: 0; }
 .workspace-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-:is(.workspace-header > svg, .workspace-header h1 > svg) { flex: none; color: var(--destination-light); filter: drop-shadow(0 0 6px var(--destination-rim)); }
 
 .workspace-destination .glass-panel {
   background: linear-gradient(150deg, #10233abe, #080f22c9 64%, hsl(var(--scene-secondary) 39% 19% / .76));
@@ -191,7 +189,7 @@
 
 @container workspace (max-width: 520px) {
   .workspace-header { min-height: 68px; }
-  :is(.workspace-header > svg, .workspace-header h1 > svg) { width: 20px; height: 20px; }
+  .workspace-header-icon { width: 20px; height: 20px; }
 }
 /* Each visual signature also has its own motion, with the common glow crossing between every scene. */
 @media (prefers-reduced-motion: no-preference) {
