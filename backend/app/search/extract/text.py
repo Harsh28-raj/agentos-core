@@ -52,7 +52,7 @@ def _pdf_text(data: bytes, limits: ExtractionLimits) -> str:
                 raise ExtractionError("Document contains too much text.")
             parts.append(part)
         return "\n".join(parts)
-    except ExtractionError:
+    except (ExtractionError, MemoryError):  # the worker replaces itself after a MemoryError
         raise
     except Exception:
         # Third-party parsers raise varied errors on malformed inputs; don't expose document data or parser details.

@@ -69,3 +69,14 @@ def test_input_output_and_page_limits_are_enforced():
 def test_invalid_limits_are_rejected(field):
     with pytest.raises(ValueError):
         ExtractionLimits(**{field: 0})
+
+
+@pytest.mark.parametrize("kind,parser", [("pdf", "pypdf.PdfReader"), ("docx", "app.search.extract.office.ZipFile")])
+def test_running_out_of_memory_reaches_the_worker(monkeypatch, kind, parser):
+    """The worker replaces itself after a MemoryError, so the extractors must not turn it into an ordinary error."""
+    def out_of_memory(*_args, **_kwargs):
+        raise MemoryError
+
+    monkeypatch.setattr(parser, out_of_memory)
+    with pytest.raises(MemoryError):
+        extract_text(b"data", kind)

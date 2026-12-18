@@ -205,7 +205,7 @@ def extract_office(data: bytes, kind: Literal["docx", "pptx", "xlsx"], limits: E
             output = _Output(limits)
             {"docx": _word, "pptx": _presentation, "xlsx": _spreadsheet}[kind](archive, output)
             return output.result()
-    except ExtractionError:
+    except (ExtractionError, MemoryError):  # the worker replaces itself after a MemoryError
         raise
     except Exception:
         # Untrusted parsers can raise varied exceptions; do not leak file content or parser details.
