@@ -127,6 +127,17 @@ def test_rejects_dtd_and_entity_declarations():
         extract_text(data, "docx")
 
 
+def test_rejects_entity_declarations_hidden_in_utf16():
+    """UTF-16 without a BOM is valid UTF-8 full of NULs: the text check misses it, but expat still detects it."""
+    xml = (f'<!DOCTYPE x [<!ENTITY a "expanded">]><w:document xmlns:w="{WORD}"><w:body><w:p><w:r><w:t>&a;</w:t>'
+           '</w:r></w:p></w:body></w:document>')
+    output = BytesIO()
+    with ZipFile(output, "w") as archive:
+        archive.writestr("word/document.xml", xml.encode("utf-16-le"))
+    with pytest.raises(ExtractionError, match="document XML"):
+        extract_text(output.getvalue(), "docx")
+
+
 def test_rejects_duplicate_archive_members():
     output = BytesIO()
     with ZipFile(output, "w") as archive:

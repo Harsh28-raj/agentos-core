@@ -61,7 +61,9 @@ def _preflight(archive: ZipFile, limits: ExtractionLimits) -> None:
 def _xml(archive: ZipFile, name: str) -> ET.Element:
     data = archive.read(name).decode("utf-8-sig")
     upper = data.upper()
-    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+    # NUL is never valid in UTF-8 XML. It means UTF-16 without a BOM: the checks below would miss its declarations,
+    # but expat detects the encoding by itself and would expand them.
+    if "\0" in data or "<!DOCTYPE" in upper or "<!ENTITY" in upper:
         raise ExtractionError("Cannot read the document XML.")
     return ET.fromstring(data)
 
