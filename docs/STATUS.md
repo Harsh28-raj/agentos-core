@@ -21,6 +21,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
+P1.10d: Every destination other than Home has its own animated scene (crossfades on navigation, still under reduced motion, paused while hidden), a shared hero header with live figures from the page's own queries, glass cards that arrive in a short stagger, and empty states with a next step (SPEC-P1.10d). Ctrl+Shift+Space opens the segmented glass shortcut wheel. Shared pieces are in `apps/desktop/src/components/` (DESKTOP.md). No icons on card titles or stat tiles (owner, 2026-12-18).
+
 P1.10c: Processor flyover intro and a glass Home with live, configurable cards that scales with the window (SPEC-P1.10c). The app always opens on Home, where a card previews the Brief. Visuals run at the display's refresh rate on the dedicated GPU when there is one (`src-tauri/src/gpu.rs`). A concept for a second Home ("Orbital day", a 24-hour dial around the core; mockup with sample data: [image](concepts/orbital-day.png), [animated page](concepts/orbital-day.html)) waits for the owner's decision.
 
 P1.10b: Skippable 2.5-second startup splash with a chime, and Settings → Appearance to turn either off. Autoplay policy may block the chime; reduced motion disables motion and sound.
@@ -162,6 +164,7 @@ Nothing without the owner: P7.4b needs the product name (and the final eval run,
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
+| 2026-12-18 | P1.10d | 485ecb6, 548fd11 | Glass destinations: a scene per page (signal, horizon, scan, orbit, packets, wave, controls, radar, bands, clock, network) with travelling dashes and pulses, the shortcut wheel, `PageHeader` with live StatTiles on all 11 pages, `WorkspacePage` / `GlassCard` / `StatTile` / `ProgressRing` / `EmptyState`, themed thin scrollbars; checked at 1072×720, 1340×900 and 390 px; e2e: long titles never spill out of the history or a header |
 | 2026-12-18 | P1.10c | 1917349, c2de703 | Processor flyover intro; Home with crisp glass (masked neon edge, no blur), one animated canvas (terrain, ribbons, particles), orbits passing behind and in front of the core, live cards with a saved layout; browser checks from 390 to 2560 px wide, 14 pass; dedicated GPU preferred, no frame cap |
 | 2026-12-07 | P7.4a | (next commit) | Launch prep: `scripts/brand_places.py` rename inventory + test (every file outside `backend/app` with the name, categorised; unlisted → test fails), shell `DISPLAY_NAME` (tray, window errors), v1.0 README (desktop first, eval markers), CONTRIBUTING desktop setup, SPEC-P7.4 (P7.4b = rename with the owner's name) |
 | 2026-12-07 | P4.4 | 8e75347 | Plain-language file search: `app/search/nlq.py` (rules → types / extensions / one time range / name words; `from_model` strict check), `app/core/search_understanding.py` (model on Enter only, `llm.ask_json`, 10 min cache, failure → rules), `query.py` `modified_before` + filters-only listing (covering name index, 0.25 s), `GET /search/understand`, `/search/files` `exts` / `after` / `before` / empty `q`; api-client `search.understand`, `search.files(text, options)`; Search panel chips, "AI", "Search the exact text" (D-55) |

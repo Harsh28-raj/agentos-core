@@ -1,6 +1,6 @@
 # SPEC-P1.10d: Glass destinations and shortcut wheel
 
-**Step:** P1.10d · **Status:** adopted · **FINAL_PLAN:** §1, §5, §11
+**Step:** P1.10d · **Status:** done · **FINAL_PLAN:** §1, §5, §11
 
 ## Goal and flows
 - The owner-approved Home remains the start view. Every other registered desktop panel gains a distinct animated scene themed to its work, plus glass surfaces and clear action groups. The shell crossfades scenes on navigation and carries a common color and motion language through the change.

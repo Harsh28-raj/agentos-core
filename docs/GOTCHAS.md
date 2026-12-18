@@ -276,3 +276,10 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
 - **Keep the shortcut wheel geometry in the window's logical pixels.** The SVG wedge and CSS hit area share the
   same path. If the native 320 px window changes size, update their shared coordinate mapping so the label,
   pointer and visible edge still agree on high-DPI monitors (SPEC-P1.10d).
+
+- **A grid with no `grid-cols-*` spills on long truncated text.** Without explicit columns, a grid gets one implicit
+  `auto` column, which grows to its widest unwrapped child; a long title with `truncate` (`white-space: nowrap`)
+  then pushes the column, and the whole card, past its panel instead of showing an ellipsis. Give the grid a
+  `minmax(0, 1fr)` column (`grid-cols-[minmax(0,1fr)]`, or `grid-template-columns` in CSS). Destination pages get
+  it from a base rule in `theme/workspace.css`; the chat history sets it in `chat-workspace.css`.
+  `e2e/workspace-overflow.spec.ts` fails if either goes (SPEC-P1.10d, 2026-12-18).

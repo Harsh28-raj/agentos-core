@@ -36,6 +36,7 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P1.10 | Desktop visual identity (owner request 2026-12-02): ui-ux-pro-max design pass, futuristic theme, animated AI-core orb at the centre of Home (three.js / React Three Fiber, lazy-loaded, paused when hidden, reduced-motion fallback), Motion transitions; restyle existing panels | P1.6 | `apps/desktop/src/`, `packages/shared/src/tokens.css` (desktop layer) | | | ✅ |
 | P1.10b | Glass desktop styling, Home shortcuts and startup splash with synthesized chime | P1.10 | `apps/desktop/src/`, `docs/` | | | ✅ 9eafc83 |
 | P1.10c | Animated circuit board flyover, glass Home with live widgets and responsive layout | P1.10b | `apps/desktop/`, `docs/` | | | ✅ 1917349 |
+| P1.10d | Glass destinations: an animated scene and a live hero header per page, glass cards, empty states, segmented shortcut wheel | P1.10c | `apps/desktop/`, `docs/` | | | ✅ 548fd11 |
 
 ## Phase 2: First extensions (built-ins only)
 
