@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,7 @@ from app.search.query import SearchResult
 from app.search.rank import ContentHit, ContentIndex, HybridSearch
 from app.search.rank.content_index import ChunkIn
 from app.search.results import content_hit_dict, file_result_dict
+from app.search.watch import IndexWatcher
 
 REPO = Path(__file__).resolve().parents[2]
 SHIPPED = REPO / "extensions"
@@ -132,6 +134,28 @@ def test_file_search_watcher_starts_and_stops_with_the_app(tmp_path):
                     break
                 await asyncio.sleep(0.1)
             assert [r.name for r in await search.search("fresh-report")] == ["fresh-report.docx"]
+
+    asyncio.run(scenario())
+
+
+def test_file_search_opens_without_waiting_for_a_slow_watcher_start(tmp_path, monkeypatch):
+    """Linux inotify registers every folder of a drive inside start(): the app must not wait for that (release CI)."""
+    drive = make_tree(tmp_path)
+    started, release = threading.Event(), threading.Event()
+
+    def slow_start(self):
+        started.set()
+        release.wait(5)
+
+    monkeypatch.setattr(IndexWatcher, "start", slow_start)
+
+    async def scenario():
+        async with asyncio.timeout(2):
+            async with open_file_search(TmpPlatform(tmp_path), list_roots=lambda: [str(drive)]) as search:
+                await search.first_scan
+                assert await search.search("invoice")  # searchable while the watcher is still starting
+                release.set()
+        assert started.is_set()
 
     asyncio.run(scenario())
 

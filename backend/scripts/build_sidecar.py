@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -42,7 +43,7 @@ HEALTH_POLL_S = 0.1
 IDLE_SETTLE_S = 10.0  # let the scheduler's first jobs run before measuring idle RAM
 EXIT_TIMEOUT_S = 10.0  # --exit-with-parent hard-exits after 5 s
 IDLE_RAM_BUDGET_MB = 200  # FINAL_PLAN §11
-STDERR_TAIL_LINES = 40
+STDERR_TAIL_LINES = 120  # room for the stack dump of a hung sidecar
 
 
 class SmokeTestError(RuntimeError):
@@ -130,6 +131,7 @@ def smoke_test(executable: Path) -> SmokeResult:
             idle_ram_mb = _tree_memory_mb(process.pid)
             exit_s = _close_stdin_and_wait(process)
         except SmokeTestError:
+            _dump_stacks(process)
             logger.error("sidecar stderr (tail):\n%s", "".join(stderr_tail))
             raise
         finally:
@@ -137,6 +139,13 @@ def smoke_test(executable: Path) -> SmokeResult:
                 process.kill()
                 process.wait()
     return SmokeResult(startup_s=startup_s, idle_ram_mb=idle_ram_mb, exit_s=exit_s)
+
+
+def _dump_stacks(process: subprocess.Popen[str]) -> None:
+    """A hung sidecar prints every thread's stack on SIGUSR1 (packaging/agentosd.py), so the log shows where."""
+    if process.poll() is None and hasattr(signal, "SIGUSR1"):
+        process.send_signal(signal.SIGUSR1)
+        time.sleep(2)  # let the dump reach the stderr reader
 
 
 def smoke_env(home: str) -> dict[str, str]:

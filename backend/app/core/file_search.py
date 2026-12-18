@@ -79,15 +79,21 @@ async def open_file_search(platform: Platform | None = None, *,
     index = await anyio.to_thread.run_sync(FileIndex, db_path)
     search = FileSearch(index, FullScanMarker(db_path.parent / MARKER_FILE))
     watcher = IndexWatcher(index) if watch else None
+    watcher_start: asyncio.Task[None] | None = None
     try:
         await anyio.to_thread.run_sync(_register_roots, index, list_roots)
         if watcher is not None:
-            await anyio.to_thread.run_sync(watcher.start)
+            # In the background: on Linux, inotify adds one watch per folder of the whole drive before start() returns,
+            # which can take minutes and would hold up the app's startup (the shell gives up after 60 s).
+            watcher_start = asyncio.create_task(anyio.to_thread.run_sync(watcher.start), name="search-watch-start")
         search.start_first_scan()
         yield search
     finally:
         await search.stop_first_scan()
         if watcher is not None:
+            if watcher_start is not None:
+                with contextlib.suppress(Exception):  # a failed start leaves nothing to stop but the observers
+                    await watcher_start
             await anyio.to_thread.run_sync(watcher.stop)
         await anyio.to_thread.run_sync(index.close)
 
