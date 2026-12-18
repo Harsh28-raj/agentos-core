@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbital day</title>
+<style>
+@font-face{font-family:Grotesk;font-weight:300 700;src:url("../../apps/desktop/node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2")}
+@font-face{font-family:Manrope;font-weight:200 800;src:url("../../apps/desktop/node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2")}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:#030714;color:#e8f2ff;font-family:Manrope,Segoe UI,sans-serif}
+body{background:radial-gradient(ellipse 55% 60% at 50% 45%,#0e2c66 0,#081433 45%,transparent 75%),radial-gradient(ellipse at 100% 100%,#2a1058 0,transparent 45%),radial-gradient(ellipse at 0 100%,#053a58 0,transparent 40%),#030714}
+canvas,svg.stage{position:fixed;inset:0;width:100%;height:100%}
+svg text{font-family:Manrope,Segoe UI,sans-serif;fill:#dcebff}
+.brand{position:fixed;top:26px;left:32px;display:flex;align-items:center;gap:12px;font:600 19px Grotesk}
+.mark{display:block;width:24px;aspect-ratio:1;background:linear-gradient(120deg,#4fe6ff 12%,#7aa8ff 48%,#c77dff 88%);clip-path:polygon(40% 8%,60% 8%,100% 88%,78% 88%,50% 40%,22% 88%,0 88%)}
+.state{position:fixed;top:30px;right:32px;font-size:14px;color:#b7cbe8}
+.state i{display:inline-block;width:7px;height:7px;border-radius:9px;background:#4dffc3;box-shadow:0 0 9px #4dffc3;margin:0 7px 1px 14px}
+.dock{position:fixed;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 40px));text-align:center}
+.dock p{font:500 17px Grotesk;color:#fff;margin-bottom:12px}
+.dock p b{font-weight:600;color:#74e6ff}.dock p b+b{color:#c39bff}
+.ask{position:relative;display:flex;align-items:center;height:46px;padding:0 10px 0 20px;border-radius:46px;background:#050d22d9;box-shadow:0 0 34px #3d7dff40}
+.ask:before{content:"";position:absolute;inset:0;padding:1.2px;border-radius:inherit;background:linear-gradient(95deg,#58e4ff,#3f62b8 45%,#c77dff);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.ask input{flex:1;min-width:0;border:0;outline:0;background:none;color:#fff;font:500 15px Manrope}
+.ask input::placeholder{color:#9fb6d6}
+.ask button{width:32px;height:32px;border:0;border-radius:50%;background:linear-gradient(130deg,#4fe0ff,#8d6bff);color:#04102a;display:grid;place-items:center}
+.spin{animation:spin linear infinite;transform-origin:var(--o)}
+.node{cursor:pointer}.node .name{font-family:Grotesk;font-weight:600;fill:#fff}
+.pulse{animation:pulse 2.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.comet{animation:comet linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+@keyframes comet{to{stroke-dashoffset:-100}}
+@media(max-width:700px){.brand{top:16px;left:18px;font-size:16px}.state{top:18px;right:18px;font-size:12px}.dock p{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<canvas id="c"></canvas>
+<svg class="stage" id="s"></svg>
+<div class="brand"><i class="mark"></i>AgentOS</div>
+<div class="state">Fri 18 Dec<i></i>Online</div>
+<div class="dock" id="d">
+  <p><b>Team Sync</b> is next. <b>5 emails</b> need you.</p>
+  <form class="ask"><input aria-label="Ask the assistant" placeholder="Ask, or say what to do next"><button type="button" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>
+</div>
+<script>
+const ICON={ // lucide-style strokes on a 24 grid
+Brief:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+Mail:'M3 6h18v12H3zM3 7l9 7 9-7',
+Watches:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 3',
+Calendar:'M4 6h16v15H4zM4 11h16M8 3v5M16 3v5',
+Search:'M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5',
+Usage:'M5 20v-7M12 20V5M19 20v-11',
+Health:'M3 12h4l3-7 4 14 3-7h4',
+Tools:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'}
+// lit = something there needs the user; the rest stay quiet
+const LEFT=[['Brief','Ready to read'],['Mail','5 important',1],['Watches','1 follow-up due',1],['Calendar','3 events today']]
+const RIGHT=[['Search','All drives'],['Usage','$0.42 today'],['Health','All good'],['Tools','Write, analyze, more']]
+const EVENTS=[[10,11.5,'10:00','Project Focus','#4fe0ff'],[14,14.5,'14:00','Team Sync','#b07bff'],[16,17,'16:00','Review & Plan','#5b93ff']]
+const GAUGES=[['CPU',27],['Memory',61],['Battery',94],['Drive',72]]
+const NOW=12.6, rad=h=>(h-12)/24*Math.PI*2 // noon on top, midnight below
+const s=document.getElementById('s'),d=document.getElementById('d'),c=document.getElementById('c'),g=c.getContext('2d')
+let L
+const pt=(r,a)=>[L.cx+r*Math.sin(a),L.cy-r*Math.cos(a)]
+const arc=(r,a,b,rev)=>{const[x1,y1]=pt(r,rev?b:a),[x2,y2]=pt(r,rev?a:b);return`M${x1} ${y1}A${r} ${r} 0 ${b-a>Math.PI?1:0} ${rev?0:1} ${x2} ${y2}`}
+function build(){
+  const W=innerWidth,H=innerHeight,narrow=W<700
+  const R=narrow?Math.min(W*.385,H*.2):Math.min(H*.325,W*.215)
+  L={W,H,narrow,R,cx:W/2,cy:narrow?R+92:H*.455,core:R*.43}
+  const{cx,cy}=L,f=Math.max(11.5,Math.min(16,R/19))
+  let o=`<defs>
+  <linearGradient id="lit" gradientUnits="userSpaceOnUse" x1="${cx-R}" y1="${cy}" x2="${cx+R}" y2="${cy}"><stop stop-color="#46dcff"/><stop offset="1" stop-color="#b86bff"/></linearGradient>
+  <radialGradient id="lens"><stop stop-color="#16356f"/><stop offset="1" stop-color="#071129"/></radialGradient>
+  <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".02" stop-color="#555"/><stop offset=".2" stop-color="#fff"/><stop offset=".78" stop-color="#fff"/><stop offset=".9" stop-color="#000"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="url(#fade)"/></mask>
+  <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
+  // the day: track, elapsed part, ticks, hours
+  o+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#4b78c4" stroke-opacity=".55"/>`
+  for(let i=0;i<96;i++){const h=i/4,big=i%12==0,mid=i%4==0,past=h<=NOW,[x1,y1]=pt(R-3,rad(h)),[x2,y2]=pt(R-(big?14:mid?9:6),rad(h))
+    o+=`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${past?'#62e6ff':'#7f9ad0'}" stroke-opacity="${big?1:mid?.7:.35}" stroke-width="${big?2:1}"/>`}
+  for(let h=0;h<24;h+=3){const[x,y]=pt(R-(narrow?23:28),rad(h));o+=`<text x="${x}" y="${y}" font-size="${f*.82}" text-anchor="middle" dominant-baseline="central" style="fill:#a9c1e4">${h}</text>`}
+  o+=`<path d="${arc(R,rad(0),rad(NOW))}" fill="none" stroke="url(#lit)" stroke-width="2.5" filter="url(#glow)"/>`
+  // events as arcs of the day, names following the curve
+  EVENTS.forEach(([a,b,t,n,col],i)=>{
+    const past=b<NOW,next=i==1,m=(rad(a)+rad(b))/2
+    o+=`<path d="${arc(R,rad(a),rad(b))}" fill="none" stroke="${col}" stroke-width="${next?13:10}" stroke-linecap="round" stroke-opacity="${past?.55:1}" ${next?'filter="url(#glow)"':''}/>
+    <path id="e${i}" d="${arc(R+(narrow?13:17),m-.6,m+.6)}" fill="none"/>
+    <text font-size="${f*(next?1.02:.94)}" text-anchor="middle" font-weight="${next?700:500}" style="fill:${past?'#a3b8d8':'#fff'}"><textPath href="#e${i}" startOffset="50%"><tspan style="fill:${past?'#a3b8d8':col}">${t}</tspan>${narrow&&!next?'':' '+n}</textPath></text>`})
+  // now: a hand from the core to the ring
+  {const[x1,y1]=pt(R*.6+9,rad(NOW)),[x2,y2]=pt(R+2,rad(NOW));o+=`<g filter="url(#glow)"><path d="M${x1} ${y1}L${x2} ${y2}" stroke="#fff" stroke-width="1.6"/><circle cx="${x2}" cy="${y2}" r="5" fill="#fff"/></g>`}
+  // the computer: four quarter gauges between core and day
+  const gr=R*.6,q=Math.PI/2,pad=.13
+  GAUGES.forEach(([n,v],i)=>{const a=i*q+pad,b=(i+1)*q-pad,low=i==1||i==2,len=b-a
+    o+=`<path d="${arc(gr,a,b)}" fill="none" stroke="#274a88" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="${arc(gr,a,a+len*v/100)}" fill="none" stroke="url(#lit)" stroke-width="3.5" stroke-linecap="round" filter="url(#glow)"/>
+    <path id="g${i}" d="${arc(gr+(low?f*1.35:f*.6),a,b,low)}" fill="none"/>
+    <text font-size="${f*.84}" text-anchor="middle" font-weight="600"><textPath href="#g${i}" startOffset="50%">${n} <tspan style="fill:#74e6ff">${v}%</tspan></textPath></text>`})
+  // features as satellites
+  const node=([n,sub,lit],x,y,r,side)=>{
+    const col=lit?'#c08bff':'#58dcff',k=r*1.02/24
+    o+=`<g class="node">${lit?`<circle class="pulse" cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${col}"/>`:''}
+    <circle cx="${x}" cy="${y}" r="${r}" fill="url(#lens)" stroke="${col}" stroke-width="${lit?2:1.1}" ${lit?'filter="url(#glow)"':''}/>
+    <path d="${ICON[n]}" transform="translate(${x-12*k} ${y-12*k}) scale(${k})" fill="none" stroke="${lit?'#f0e4ff':'#a5ecff'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`
+    if(side)o+=`<text class="name" x="${x+side*(r+13)}" y="${y-3}" font-size="${f*1.12}" text-anchor="${side<0?'end':'start'}">${n}</text><text x="${x+side*(r+13)}" y="${y+f*1.05}" font-size="${f*.88}" text-anchor="${side<0?'end':'start'}" style="fill:${lit?'#d0afff':'#a9c1e4'}">${sub}</text></g>`
+    else o+=`<text class="name" x="${x}" y="${y+r+17}" font-size="13" text-anchor="middle">${n}</text></g>`}
+  if(narrow){
+    const step=W/4,r=25,dock=Math.max(cy+R+250,H-140),top=cy+R+(dock-cy-R-150)/2+r,gap=94
+    ;[LEFT,RIGHT].forEach((row,j)=>row.forEach((n,i)=>node(n,step*(i+.5),top+j*gap+(i==0||i==3?0:16),r,0)))
+    L.orbit=null;d.style.top=dock+'px'
+  }else{
+    const rx=Math.min(W*.335,R*2.05),ry=H*.43
+    L.orbit={rx,ry}
+    o+=`<g fill="none" stroke="url(#lit)" mask="url(#m)"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" stroke-opacity=".28" stroke-dasharray="1 7" stroke-linecap="round" stroke-width="1.6"/>
+    <ellipse class="comet" style="animation-duration:26s" cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" pathLength="100" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="5 45" filter="url(#glow)"/></g>`
+    const ys=[-.68,-.24,.22,.66],r=Math.max(22,R*.092)
+    ;[[LEFT,-1],[RIGHT,1]].forEach(([list,side])=>list.forEach((n,i)=>{
+      const x=cx+side*rx*Math.sqrt(1-ys[i]**2),y=cy+ry*ys[i],t=Math.atan2(cy-y,cx-x),D=Math.hypot(cx-x,cy-y)
+      const ax=x+Math.cos(t)*(r+6),ay=y+Math.sin(t)*(r+6),bx=x+Math.cos(t)*(D-R-(i==0||side>0&&i==1?38:8)),by=y+Math.sin(t)*(D-R-(i==0||side>0&&i==1?38:8))
+      o+=`<path d="M${ax} ${ay}L${bx} ${by}" stroke="${n[2]?'#c08bff':'#58dcff'}" stroke-opacity="${n[2]?.75:.28}" stroke-width="1"/>`
+      node(n,x,y,r,side)}))
+    d.style.top=Math.max(cy+R+32,H-138)+'px'
+  }
+  s.innerHTML=o
+  const p=Math.min(devicePixelRatio,2);c.width=W*p;c.height=H*p;g.setTransform(p,0,0,p,0,0)
+}
+const N=1500,DOTS=Array.from({length:N},(_,i)=>{const y=1-2*(i+.5)/N,a=i*2.399963;return[Math.cos(a)*Math.sqrt(1-y*y),y,Math.sin(a)*Math.sqrt(1-y*y)]})
+const STARS=Array.from({length:200},(_,i)=>[(i*.61803)%1,(i*.75488)%1,i%9==0?1.7:.9,i*1.7])
+const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5453;return v-Math.floor(v)}
+const BELT=Array.from({length:1300},(_,i)=>[rnd(i)*6.283,1.28+rnd(i+.37)**1.6*1.5,i%3])
+function frame(ms){
+  const t=ms/1000,{W,H,cx,cy,R,core}=L
+  g.clearRect(0,0,W,H);g.globalCompositeOperation='lighter'
+  for(const[x,y,z,p]of STARS){g.globalAlpha=.25+.35*(1+Math.sin(t+p))/2;g.fillStyle='#9fd8ff';g.fillRect(x*W,y*H,z,z)}
+  // a tilted belt of dust turns around the dial
+  for(const[a,k,v]of BELT){const q=a+t*.05/k,x=Math.cos(q)*R*k*1.25,y=Math.sin(q)*R*k*.3
+    const X=cx+x*.96-y*.28,Y=cy+x*.28+y*.96;if(Math.hypot(X-cx,Y-cy)<R+30)continue
+    g.globalAlpha=.42*(2.9-k)/1.6;g.fillStyle=v?'#4fc8ff':'#a56bff';g.fillRect(X,Y,1.3,1.3)}
+  // core
+  const halo=g.createRadialGradient(cx,cy,core*.5,cx,cy,core*1.65);halo.addColorStop(0,'#2f7dff88');halo.addColorStop(.55,'#6a4bff40');halo.addColorStop(1,'#0000')
+  g.globalAlpha=1
+  g.globalCompositeOperation='source-over';g.fillStyle='#040b1f75';g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.globalCompositeOperation='lighter'
+  g.fillStyle=halo;g.beginPath();g.arc(cx,cy,core*1.65,0,7);g.fill()
+  g.globalCompositeOperation='source-over'
+  const ball=g.createRadialGradient(cx-core*.3,cy-core*.4,0,cx,cy,core);ball.addColorStop(0,'#2f74e6');ball.addColorStop(.6,'#123182');ball.addColorStop(1,'#1a1250')
+  g.fillStyle=ball;g.beginPath();g.arc(cx,cy,core,0,7);g.fill();g.globalCompositeOperation='lighter'
+  const co=Math.cos(t*.25),si=Math.sin(t*.25)
+  for(const[x,y,z]of DOTS){const X=x*co+z*si,Z=z*co-x*si;if(Z<0)continue
+    const w=.5+.5*Math.sin(y*6+X*3+t);g.globalAlpha=(.4+.6*(1-Z))*(.45+w*.8);g.fillStyle=X*.7+y*.6>.1?'#a98bff':'#63e6ff'
+    const q=core/110;g.fillRect(cx+X*core*.98,cy+y*core*.98,1.9*q,1.9*q)}
+  const rim=g.createLinearGradient(cx-core,cy-core,cx+core,cy+core);rim.addColorStop(0,'#7df0ff');rim.addColorStop(.5,'#4b7dff');rim.addColorStop(1,'#cf85ff')
+  g.strokeStyle=rim;for(const[w,a]of[[core*.14,.14],[core*.06,.3],[1.8,1]]){g.globalAlpha=a;g.lineWidth=w;g.beginPath();g.arc(cx,cy,core-w/3,0,7);g.stroke()}
+  // mark
+  g.globalCompositeOperation='source-over';g.globalAlpha=1
+  const m=core*.72,mx=cx-m/2,my=cy-m*.52,mk=g.createLinearGradient(mx,my,mx+m,my+m);mk.addColorStop(.15,'#fff');mk.addColorStop(.55,'#c9f3ff');mk.addColorStop(1,'#b79aff')
+  g.fillStyle=mk;g.shadowColor='#54d8ff';g.shadowBlur=22;g.beginPath()
+  ;[[.4,.08],[.6,.08],[1,.88],[.78,.88],[.5,.4],[.22,.88],[0,.88]].forEach(([x,y])=>g.lineTo(mx+x*m,my+y*m));g.fill();g.shadowBlur=0
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(frame)
+}
+build();addEventListener('resize',build);requestAnimationFrame(frame)
+</script>
+</html>

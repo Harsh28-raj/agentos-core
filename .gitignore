@@ -63,3 +63,9 @@ apps/desktop/src-tauri/binaries/
 # Playwright
 test-results/
 playwright-report/
+
+# Local only: personal notes and unfinished eval runs (`git add -f` a run once its numbers are final)
+AGENTOS_PROJECT_DESCRIPTION.md
+backend/evals/results/after*
+backend/evals/results/p05a.*
+backend/evals/results/p07*
