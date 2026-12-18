@@ -47,7 +47,8 @@ It reads body paragraphs and tables, slide paragraphs in presentation order, and
 binary formats are outside this substep. No external relationships, macros, file-system paths, or network are followed.
 
 Preflight rejects encrypted ZIP entries, duplicates, oversized archives, excess entries and excess uncompressed bytes;
-UTF-8 XML containing DTD/entity declarations is rejected. Output characters and document units are bounded. Relationship
+XML containing DTD/entity declarations or NUL (UTF-16 without a BOM) is rejected, as is any compression other than
+stored / deflate; a part is never unpacked past its declared size. Output characters and document units are bounded. Relationship
 targets must resolve to internal package paths. All parser errors become user-safe errors. Archive preflight does not
 replace worker time/memory caps: authorized file reads and hard worker isolation remain required before integration.
 

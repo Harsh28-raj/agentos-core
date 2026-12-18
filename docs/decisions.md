@@ -500,3 +500,47 @@ text instead. SPEC-P4.4.
 file-search text and cost quota. Alternatives rejected: the model on every keystroke (latency, cost, privacy), no
 model at all (misses "the slides I made for the board in March"), trusting the model's output as filters (it could
 invent words or dates and silently hide files).
+
+## D-56 License review before the merge: PyInstaller, pywin32, NSIS; notices ship with the sidecar (2026-12-18)
+**Status:** recommendation from a review by Claude at the owner's request. It becomes a decision when the owner
+confirms it. An engineering reading of the license texts, not legal advice.
+**Recommendation:**
+- **PyInstaller 6.22.3: accept, as a build tool only.** `COPYING.txt`: "unlimited permission to link or embed compiled
+  bootloader and related files into combinations with other programs, and to distribute those combinations without
+  any restriction coming from the use of those files". Run-time hooks are Apache-2.0. Never vendor or modify it.
+- **pywin32 312: accept.** `win32/License.txt` and `win32com/License.txt` are BSD-3-style; a binary copy must "reproduce
+  the above copyright notice". `adodbapi` (LGPL-2.1), `pythonwin` and `isapi` stay excluded in `agentosd.spec`.
+- **NSIS 3.13: accept.** zlib/libpng asks for no acknowledgement. The CPL-1.0 LZMA module "expressly permit[s] you to
+  statically or dynamically link your code [...] without subjecting your linked code to the terms of the Common Public
+  license". We use it unmodified. `NOTICE` names it and links to its source.
+- **Notices:** BSD, MIT, Apache-2.0 and MPL-2.0 want their texts with binary copies. The sidecar shipped only those
+  PyInstaller happened to copy. The build now collects them (`scripts/third_party_licenses.py`).
+**Still open before a public release:**
+- The installer has no notices for about 300 Rust crates, the npm packages or the three fonts (OFL-1.1). Vite's
+  `build.license` and a tool such as `cargo-about` can make them.
+- `langchain-community`, `sqlite-vec` and `tokenizers` publish no license file in their packages; add the upstream text.
+- RULEBOOK §6's list does not name licenses we already use: PSF-2.0 (Python itself), CNRI-Python, Unlicense, MIT-CMU,
+  Zlib, 0BSD, Unicode-3.0, OFL-1.1 (fonts), CPL-1.0 (NSIS). All are permissive or limited to their own files. The
+  owner should extend the list.
+- `psycopg` (LGPL-3.0) is in `requirements.txt` for server mode. It is not in the installer, but it breaks the list
+  as written; allow it for server mode or replace it.
+**For a lawyer, if the app is sold:** CPL-1.0 section 4 (indemnity by commercial distributors) for the LZMA module.
+
+## D-57 Pre-merge review: Office reader, D-43, D-45, D-52 to D-55, migration 0005 (2026-12-18)
+**Status:** recommendations from a review by Claude at the owner's request, not owner decisions.
+- **Office parsing (P4.2): keep the standard-library reader and the `lxml` refusal** (its 6.2.1 wheel lists "iconv: LGPL
+  2.1"). `et-xmlfile` was refused for the Python license, which we ship anyway, so that reason is weak, but nothing
+  needs it. The review fixed three defects: entities hidden in UTF-16 without a BOM were expanded, a false size in the
+  zip unpacked a bomb past the 50 MB limit, and running out of memory did not replace the worker.
+- **D-43: accept, and move the CI tests from 3.13 to 3.11**, the version we ship. The server `Dockerfile` uses 3.13, so
+  run 3.13 as well on manual runs while that stays.
+- **D-45: accept.** `gateway.needs_approval` does what it says. One sentence is out of date: since P5.2b an extension
+  with the `gmail` permission can cause a model call through `/ext-host/gmail/triage`, and its cost is not recorded
+  per extension.
+- **D-52: accept for v1.0.** The code does what D-52 says: every host write endpoint checks, and only an approved
+  gateway call opens the scope. Review the host API again before extensions from other publishers can be installed.
+- **D-53: accept.** Matches the code. **D-54: accept;** the quick chat started a new thread on every expand instead of
+  one per app session (fixed). **D-55: accept.** Matches the code. The radial menu and the orb still need the owner's
+  try by hand.
+- **Migration `0005`: accept.** Upgrade from `0004` and downgrade keep the other data, the models match, and every
+  query is scoped by `user_id`, which is indexed. Run on SQLite; for Postgres only the generated SQL was checked.
