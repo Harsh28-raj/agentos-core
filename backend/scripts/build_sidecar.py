@@ -53,7 +53,7 @@ class SmokeTestError(RuntimeError):
 @dataclass(frozen=True, slots=True)
 class SmokeResult:
     startup_s: float  # process start to the first 200 from /health
-    idle_ram_mb: float  # whole process tree after IDLE_SETTLE_S: private committed memory (Windows), else RSS
+    idle_ram_mb: float  # whole process tree after IDLE_SETTLE_S: private memory (Windows), else USS
     exit_s: float  # stdin closed to process exit
 
 
@@ -203,19 +203,29 @@ def _health_ok(port: int) -> bool:
 
 
 def _tree_memory_mb(pid: int) -> float:
-    """Memory the process tree owns. On Windows the working set (RSS) of an idle process can be trimmed to a few MB
-    under memory pressure, so the budget uses private committed memory there, which trimming does not change."""
+    """Memory the process tree owns, the same measure on every OS: Windows private committed memory (its working set
+    can be trimmed to a few MB when idle), elsewhere USS, the pages no other process shares (RSS on macOS also counts
+    system libraries every app maps). RSS only if USS cannot be read."""
     import psutil  # backend runtime dependency (collectors), so it is in the build venv
 
     root = psutil.Process(pid)
     total = 0
     for process in [root, *root.children(recursive=True)]:
         try:
-            info = process.memory_info()
+            total += _owned_bytes(process, psutil)
         except psutil.NoSuchProcess:
             continue
-        total += getattr(info, "private", info.rss)
     return total / 1_048_576
+
+
+def _owned_bytes(process, psutil) -> int:
+    info = process.memory_info()
+    if hasattr(info, "private"):  # Windows
+        return info.private
+    try:
+        return process.memory_full_info().uss
+    except (psutil.AccessDenied, AttributeError):
+        return info.rss
 
 
 def _close_stdin_and_wait(process: subprocess.Popen[str]) -> float:
