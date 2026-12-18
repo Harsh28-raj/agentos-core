@@ -1,12 +1,10 @@
-﻿/* Animated backdrop of Home (SPEC-P1.10c): one canvas, paused while the window is hidden, one still frame under
+﻿/* Animated backdrop of Home (SPEC-P1.10c): one canvas at the display's refresh rate, paused while the window is hidden, one still frame under
    reduced motion. */
 import { useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
 import { createAtmosphere } from './atmosphere'
 
-/** 30 fps, less a little slack for frames that arrive early. */
-const FRAME_MS = 1000 / 30 - 2
 const MAX_PIXEL_RATIO = 1.5
 /** A moment where the ribbons and hills are well spread: the first frame, and the still one. */
 const START_TIME = 12
@@ -27,10 +25,8 @@ export function DashboardAtmosphere() {
     const paint = () => draw(time, canvas.clientWidth, canvas.clientHeight)
     const frame = (now: number) => {
       request = requestAnimationFrame(frame)
-      const elapsed = now - last
-      if (elapsed < FRAME_MS) return
+      time += Math.min(now - last, 100) / 1000
       last = now
-      time += Math.min(elapsed, 100) / 1000
       paint()
     }
     const resize = () => {

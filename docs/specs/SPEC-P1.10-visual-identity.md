@@ -31,7 +31,7 @@ orb that shows what the assistant is doing, without ever making the app feel slo
 | Rule | How |
 |---|---|
 | UI paints before the orb | lazy chunk, CSS fallback first |
-| ≤ 30 fps for the orb at rest | frame skipping inside `setAnimationLoop` |
+| ≤ 30 fps for the orb at rest (removed by the owner in SPEC-P1.10c) | frame skipping inside `setAnimationLoop` |
 | Pixel ratio ≤ 1.5, `powerPreference: low-power` | renderer options |
 | Zero GPU work when not visible | pause on `visibilitychange`, on `IntersectionObserver` out of view, and when the panel unmounts |
 | Reduced motion | one static frame, no loop |

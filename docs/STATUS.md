@@ -21,7 +21,7 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
-P1.10c: Processor flyover intro and a glass Home with live, configurable cards that scales with the window (SPEC-P1.10c). The app always opens on Home, where a card previews the Brief.
+P1.10c: Processor flyover intro and a glass Home with live, configurable cards that scales with the window (SPEC-P1.10c). The app always opens on Home, where a card previews the Brief. Visuals run at the display's refresh rate on the dedicated GPU when there is one (`src-tauri/src/gpu.rs`). A concept for a second Home ("Orbital day", a 24-hour dial around the core) waits for the owner's decision.
 
 P1.10b: Skippable 2.5-second startup splash with a chime, and Settings → Appearance to turn either off. Autoplay policy may block the chime; reduced motion disables motion and sound.
 
@@ -162,7 +162,7 @@ Nothing without the owner: P7.4b needs the product name (and the final eval run,
 
 | Date | Step | Commit | Note |
 |---|---|---|---|
-| 2026-12-18 | P1.10c | this commit | Processor flyover intro; Home with crisp glass (masked neon edge, no blur), one animated canvas (terrain, ribbons, particles), orbits passing behind and in front of the core, live cards with a saved layout; browser checks from 390 to 2560 px wide, 14 pass |
+| 2026-12-18 | P1.10c | 1917349 + next commit | Processor flyover intro; Home with crisp glass (masked neon edge, no blur), one animated canvas (terrain, ribbons, particles), orbits passing behind and in front of the core, live cards with a saved layout; browser checks from 390 to 2560 px wide, 14 pass; dedicated GPU preferred, no frame cap |
 | 2026-12-07 | P7.4a | (next commit) | Launch prep: `scripts/brand_places.py` rename inventory + test (every file outside `backend/app` with the name, categorised; unlisted → test fails), shell `DISPLAY_NAME` (tray, window errors), v1.0 README (desktop first, eval markers), CONTRIBUTING desktop setup, SPEC-P7.4 (P7.4b = rename with the owner's name) |
 | 2026-12-07 | P4.4 | 8e75347 | Plain-language file search: `app/search/nlq.py` (rules → types / extensions / one time range / name words; `from_model` strict check), `app/core/search_understanding.py` (model on Enter only, `llm.ask_json`, 10 min cache, failure → rules), `query.py` `modified_before` + filters-only listing (covering name index, 0.25 s), `GET /search/understand`, `/search/files` `exts` / `after` / `before` / empty `q`; api-client `search.understand`, `search.files(text, options)`; Search panel chips, "AI", "Search the exact text" (D-55) |
 | 2026-12-07 | P6.2 | 2fb6201 | Orb + quick chat: `src-tauri/src/orb.rs` (one `orb` window: 88 px orb when main hides / minimizes, 400 × 560 quick chat growing toward the screen centre, remembers its dragged place, not focused when shown, built on first need), `geometry.rs` (shared placement maths), `orb_expand` / `orb_open_main` / `set_orb_enabled`, `capabilities/orb.json` (+ start-dragging only), `features/orb/` (CSS core + unread badge, click / double-click, QuickChat on `ChatTranscript`, Settings → Floating orb), `lib/useShellEvent`, chat-ui: late history load no longer wipes an early send (D-54). By-hand check: owner |

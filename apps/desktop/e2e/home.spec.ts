@@ -53,8 +53,7 @@ test('home renders the 3D core without errors and within the frame budget', asyn
   const fps = frames.length / 3
   console.log(`core frames: ${frames.length} in ~3 s (${fps.toFixed(1)} fps incl. warm-up), render p95 ${p95.toFixed(2)} ms, long tasks after load: ${longTasks.length}`)
 
-  expect(frames.length).toBeGreaterThan(30) // the loop runs (cap: 30 fps)
-  expect(fps).toBeLessThanOrEqual(32) // and stays capped
+  expect(frames.length).toBeGreaterThan(30) // the loop runs (uncapped: the display's refresh rate)
   expect(p95).toBeLessThan(RENDER_P95_MS)
   expect(longTasks.filter((d) => d > LONG_TASK_MS)).toEqual([])
   expect(errors).toEqual([])

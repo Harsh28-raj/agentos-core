@@ -14,8 +14,8 @@ Opening the main AgentOS window plays a 2.5-second processor flyover and reveals
 ## Design and performance
 - **Intro:** CSS perspective with bounded transform and opacity effects.
 - **Glass:** clear dark surfaces; the background stays sharp behind them (no `backdrop-filter`). The neon edge is a masked ring with a blurred copy as its glow, so the edge colours never tint the surface.
-- **Backdrop:** one 2D canvas draws the dotted terrain, light ribbons with travelling pulses, and particles at 30 fps. It pauses while the window is hidden and draws one still frame under reduced motion.
-- **Core:** the existing capped WebGL core. `CoreOrbits` draws the far half of each orbit behind it and the near half in front, with projector rings below.
+- **Backdrop:** one 2D canvas draws the dotted terrain, light ribbons with travelling pulses, and particles at the display's refresh rate. It pauses while the window is hidden and draws one still frame under reduced motion.
+- **Core:** the existing WebGL core, without its 30 fps cap (owner, 2026-12-18; movement follows the clock, so speed is the same on every display). `CoreOrbits` draws the far half of each orbit behind it and the near half in front, with projector rings below.
 - **Graphics card:** the shell asks WebView2 for the dedicated GPU when there is one (`src-tauri/src/gpu.rs`, one environment variable for all windows), and the core requests a high-performance context. This uses more battery on laptops with two GPUs.
 - **Scaling:** Home is sized in `em` and its font size follows the window's width and height. Three columns become two at 970 px and one at 515 px; the native window goes down to 390 px.
 

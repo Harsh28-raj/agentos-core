@@ -14,10 +14,6 @@ import {
 import type { CoreLook } from './look'
 import { CORE_FRAGMENT, CORE_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX } from './shaders'
 
-/** Frame cap at rest (SPEC-P1.10 no-lag budget). */
-const FPS = 30
-/** Frames arrive a little early or late; without this slack every early one is skipped and 30 fps drops to about 20. */
-const FRAME_SLACK_MS = 2
 const MAX_PIXEL_RATIO = 1.5
 /** How fast uniforms glide to a new look (per second, exponential). */
 const EASE_RATE = 3
@@ -72,8 +68,8 @@ export default function AiCoreCanvas({ look, size, reducedMotion }: Props) {
       }
     }
 
+    // Every display refresh, with no cap (owner, SPEC-P1.10c); movement follows the clock, not the frame count.
     const frame = (now: number) => {
-      if (last >= 0 && now - last < 1000 / FPS - FRAME_SLACK_MS) return
       const dt = last < 0 ? 0 : Math.min((now - last) / 1000, 0.1)
       last = now
       const look = target.current
