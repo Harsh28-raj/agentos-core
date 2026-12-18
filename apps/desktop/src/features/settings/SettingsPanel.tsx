@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { ui } from '../../components/ui'
+import { AppearanceSection } from '../appearance/AppearanceSection'
 import { OrbSection } from '../orb/OrbSection'
 import { GoogleSection } from './GoogleSection'
 import { KeysSection } from './KeysSection'
@@ -34,6 +35,7 @@ export function SettingsPanel() {
           </p>
         </>
       )}
+      <AppearanceSection />
       <OrbSection />
       <UpdatesSection />
     </div>

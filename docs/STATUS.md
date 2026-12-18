@@ -21,6 +21,8 @@ lessons: [GOTCHAS.md](GOTCHAS.md) · what we build: [FINAL_PLAN.md](FINAL_PLAN.m
 
 ## Hand-off (next session starts here)
 
+P1.10b: Glass desktop styling, customizable Home shortcuts, appearance settings and a skippable 2.5-second startup splash with a synthesized chime. Audio may be blocked by system autoplay policy; reduced motion disables splash motion and sound.
+
 State on 2026-12-07: **51 of 55 steps done** (P7.4a, P4.4, P6.2, P6.1, P0.6, P6.5, P7.1, P7.2b, P3.4, P3.5, P3.3, P5.3, P5.2b, P5.2a, P1.2b, P1.9, P2.4, P2.5, P4.3, P2.6, P4.5, P3.2, P3.1, P6.4, P7.3, P7.2, P4.6,
 P5.1, P6.3, P5.1b finished today; P7.2b, P5.1b and P7.4a/b split off). Pushes are batched to save CI minutes; check
 `git log origin/build/desktop-v1..` for unpushed commits. Codex and Claude both work on this repo: one agent per step,

@@ -13,6 +13,7 @@ import { OnboardingGate } from './features/onboarding/OnboardingGate'
 import { OrbRoot } from './features/orb/OrbRoot'
 import { applyOrbSetting } from './features/orb/orbSetting'
 import { RadialRoot } from './features/radial/RadialRoot'
+import { StartupGate } from './features/splash/StartupGate'
 import { ApiProvider } from './lib/api/ApiProvider'
 import { queryClient } from './lib/queryClient'
 import { windowView } from './lib/tauri'
@@ -26,9 +27,11 @@ if (view === 'main') void applyOrbSetting()
 
 const windows = {
   main: (
-    <OnboardingGate>
-      <App />
-    </OnboardingGate>
+    <StartupGate>
+      <OnboardingGate>
+        <App />
+      </OnboardingGate>
+    </StartupGate>
   ),
   radial: <RadialRoot panels={PANELS} />,
   orb: <OrbRoot />,

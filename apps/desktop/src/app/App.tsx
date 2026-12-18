@@ -29,8 +29,8 @@ export function App({ panels = PANELS }: AppProps) {
   return (
     <NavigationContext value={setActiveId}>
       <MotionConfig reducedMotion="user" transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}>
-        <div className="hud-backdrop flex h-full text-fg">
-          <nav aria-label="Main" className="flex w-56 shrink-0 flex-col gap-1 border-r border-line bg-surface/80 p-3">
+        <div className="hud-backdrop desktop-shell flex h-full text-fg">
+          <nav aria-label="Main" className="desktop-sidebar flex w-56 shrink-0 flex-col gap-1 overflow-y-auto p-3">
             <div className="flex items-center gap-2 px-2 pb-5 pt-1">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent shadow-[0_0_10px_rgb(var(--accent))]" />
               <span className="font-display text-sm font-semibold tracking-wide">{BRAND.name}</span>
@@ -50,7 +50,7 @@ export function App({ panels = PANELS }: AppProps) {
                     <motion.span
                       layoutId="nav-active"
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-md border border-accent/30 bg-accent/10"
+                      className="nav-glow absolute inset-0 rounded-md"
                     />
                   )}
                   <Icon aria-hidden size={16} className="relative" />

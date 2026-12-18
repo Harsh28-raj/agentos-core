@@ -18,6 +18,10 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 | `agentos wipe [--dry-run] [--yes]` | Deletes all local data (SPEC-P7.2): `~\.agentos`, the shell's WebView data (`%LOCALAPPDATA%\dev.agentos.desktop`) and every keychain entry the app wrote; shows the plan and asks for the word `wipe`; refuses while the app is running; also deletes the code sandbox profile (SPEC-P7.2b). Uninstalling keeps the data unless "Delete the application data" is ticked, which runs `agentosd wipe --yes` (`src-tauri/windows/hooks.nsh`) |
 | `cargo clippy --all-targets -- -D warnings` / `cargo test` | Rust checks, in `apps/desktop/src-tauri` (needs `dist/` built first) |
 
+## Startup and visual identity
+
+The main window displays a skippable 2.5-second startup screen with a synthesized chime before onboarding or the app. Audio playback depends on platform autoplay policy; reduced-motion mode disables the chime and decorative animation. The orb and radial windows do not show the splash. Settings ? Appearance controls the intro and sound independently. Home has shortcuts to Brief, Chat, Calendar and Health; Customize widgets changes their visibility and order, stored locally. Shared section cards and navigation use the glass desktop theme.
+
 ## File map
 
 | Path | Responsibility |

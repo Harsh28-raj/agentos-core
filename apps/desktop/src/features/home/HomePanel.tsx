@@ -7,6 +7,7 @@ import { getAppInfo } from '../../lib/tauri'
 import { BackendStatusCard } from '../backend/BackendStatusCard'
 import { AiCore } from '../core/AiCore'
 import { type CoreState, coreLook } from '../core/look'
+import { HomeWidgets } from './HomeWidgets'
 
 /** Home: the AI core at the centre, its state as a HUD line, details only when something needs attention. */
 export function HomePanel() {
@@ -16,7 +17,8 @@ export function HomePanel() {
   const endpoint = status?.state === 'ready' && status.baseUrl ? status.baseUrl.replace(/^https?:\/\//, '') : null
 
   return (
-    <section className="flex min-h-full flex-col items-center justify-center gap-6 p-8">
+    <section className="home-stage flex min-h-full flex-col items-center justify-center gap-6 p-8">
+      <div className="home-heading"><span className="hud-label text-accent-text">Your personal AI workspace</span><h1 className="font-display text-3xl font-semibold">Welcome to {BRAND.name}</h1></div>
       <HudFrame>
         <AiCore state={state} />
       </HudFrame>
@@ -36,6 +38,8 @@ export function HomePanel() {
           <BackendStatusCard status={status} />
         </div>
       )}
+
+      <HomeWidgets />
 
       <p className="hud-label text-fg-subtle" data-testid="app-info">
         {info ? `v${info.version} · ${info.os}` : 'Running outside the desktop shell'}
