@@ -151,8 +151,13 @@ def _dump_stacks(process: subprocess.Popen[str]) -> None:
 def smoke_env(home: str) -> dict[str, str]:
     # The data root is ~/.<name>/ (app.platform): a temporary home keeps the user's real database untouched.
     # The keychain is the real one; the local token it creates is the same one the desktop app uses.
-    return {**os.environ, brand.env_names("MODE")[0]: "desktop", "HOME": home, "USERPROFILE": home,
-            "PYTHONUNBUFFERED": "1"}
+    env = {**os.environ, brand.env_names("MODE")[0]: "desktop", "HOME": home, "USERPROFILE": home,
+           "PYTHONUNBUFFERED": "1"}
+    if sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true":
+        # macOS looks for keychains under $HOME: with a temporary one, saving the token waits forever on a
+        # "create a keychain" dialog. A CI runner is thrown away after the job, so its real home is safe to use.
+        env["HOME"] = os.environ["HOME"]
+    return env
 
 
 def _first_line(process: subprocess.Popen[str]) -> str:
