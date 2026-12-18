@@ -130,7 +130,10 @@ pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   #
 ```
 
 The smoke test starts it like the shell does (handshake, `/health`, 10 s idle, memory, close stdin, clean exit) with
-a temporary data root, and fails above 200 MB idle. CI job `sidecar` (windows-latest) builds it and uploads
+a temporary data root (on macOS CI the runner's real home, so the keychain is found), and checks idle memory
+against 200 MB: private memory on Windows, USS on macOS/Linux; over budget fails on Windows and only warns on macOS
+(~210 MB) and Linux until their memory is trimmed. A hung sidecar prints every thread's stack on `SIGUSR1`, which the
+smoke test sends before giving up. CI job `sidecar` (windows-latest) builds it and uploads
 `binaries/` as the artifact `agentosd-windows`. Output in `backend/build/` and `src-tauri/binaries/` is never
 committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-sidecar-freeze.md).
 

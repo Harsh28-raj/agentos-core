@@ -44,7 +44,9 @@ git push origin HEAD v0.2.0               # the tag starts the release build
    | `ubuntu-22.04` | `AgentOS_<v>_amd64.deb`, `AgentOS_<v>_amd64.AppImage` |
 
    The smoke test runs the backend in desktop mode, which needs the OS keychain: the workflow gives macOS a throwaway
-   unlocked keychain and Ubuntu a private D-Bus session with an unlocked `gnome-keyring`.
+   unlocked keychain (and keeps the runner's real `HOME`, where macOS looks for keychains) and Ubuntu a private D-Bus
+   session with an unlocked `gnome-keyring`. Idle memory over 200 MB fails the Windows build and only warns on macOS
+   (~210 MB measured) and Ubuntu (~170–190 MB). If the backend hangs, the log shows every thread's stack.
 3. **Publish** the draft as the latest release, then **delete every older release and its tag**, keeping two.
    If any build fails, nothing is published and the draft stays for a look; delete it before tagging again.
 
