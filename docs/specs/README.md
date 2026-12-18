@@ -20,6 +20,8 @@ silently contradicted: if the code must differ, change the spec in the same comm
 | [SPEC-P1.7-desktop-chat.md](SPEC-P1.7-desktop-chat.md) | P1.7 | done |
 | [SPEC-P1.9-windows-installer.md](SPEC-P1.9-windows-installer.md) | P1.9 | draft |
 | [SPEC-P1.10-visual-identity.md](SPEC-P1.10-visual-identity.md) | P1.10 | done |
+| [SPEC-P1.10b-glass-startup.md](SPEC-P1.10b-glass-startup.md) | P1.10b | done |
+| [SPEC-P1.10c-cinematic-dashboard.md](SPEC-P1.10c-cinematic-dashboard.md) | P1.10c | done |
 | [SPEC-P2.1-extension-manifest.md](SPEC-P2.1-extension-manifest.md) | P2.1 | done |
 | [SPEC-P1.8-scheduler-collector.md](SPEC-P1.8-scheduler-collector.md) | P1.8 | done |
 | [SPEC-P4.1b-search-live-updates.md](SPEC-P4.1b-search-live-updates.md) | P4.1b | done |

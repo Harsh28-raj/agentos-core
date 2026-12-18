@@ -16,6 +16,8 @@ import { CORE_FRAGMENT, CORE_VERTEX, GLOW_FRAGMENT, GLOW_VERTEX } from './shader
 
 /** Frame cap at rest (SPEC-P1.10 no-lag budget). */
 const FPS = 30
+/** Frames arrive a little early or late; without this slack every early one is skipped and 30 fps drops to about 20. */
+const FRAME_SLACK_MS = 2
 const MAX_PIXEL_RATIO = 1.5
 /** How fast uniforms glide to a new look (per second, exponential). */
 const EASE_RATE = 3
@@ -48,7 +50,7 @@ export default function AiCoreCanvas({ look, size, reducedMotion }: Props) {
     const element = host.current
     if (!element) return
     const scene = createScene()
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+    const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
     renderer.setSize(size, size)
     element.appendChild(renderer.domElement)
@@ -71,7 +73,7 @@ export default function AiCoreCanvas({ look, size, reducedMotion }: Props) {
     }
 
     const frame = (now: number) => {
-      if (last >= 0 && now - last < 1000 / FPS) return
+      if (last >= 0 && now - last < 1000 / FPS - FRAME_SLACK_MS) return
       const dt = last < 0 ? 0 : Math.min((now - last) / 1000, 0.1)
       last = now
       const look = target.current

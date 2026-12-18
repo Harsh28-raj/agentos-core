@@ -20,7 +20,21 @@ root (`pnpm-workspace.yaml`: `apps/*`, `packages/*`; `frontend/` joins in P1.2).
 
 ## Startup and visual identity
 
-The main window displays a skippable 2.5-second startup screen with a synthesized chime before onboarding or the app. Audio playback depends on platform autoplay policy; reduced-motion mode disables the chime and decorative animation. The orb and radial windows do not show the splash. Settings ? Appearance controls the intro and sound independently. Home has shortcuts to Brief, Chat, Calendar and Health; Customize widgets changes their visibility and order, stored locally. Shared section cards and navigation use the glass desktop theme.
+The main window plays a skippable 2.5-second circuit board flyover with a synthesized chime (`features/splash/`). The
+camera changes angle while the processor and six holograms light up, then Home appears. Settings → Appearance controls
+the intro and the chime. Reduced motion keeps the scene still and silent. The chime depends on the platform's autoplay
+policy.
+
+Home (`features/home/`, SPEC-P1.10c):
+- **Layout:** the welcome text and AI core, the Assistant card, live Brief, Calendar and Health cards and a Tools strip.
+  Customize widgets hides and reorders the four cards. Sizes are in `em` and the font size follows the window, so the
+  composition scales as a whole; it goes from three to two to one column as the window narrows (`theme/dashboard.css`).
+- **Backdrop:** `DashboardAtmosphere` runs one canvas (`atmosphere.ts`: dotted terrain, light ribbons, particles) at 30
+  fps, paused while the window is hidden, one still frame under reduced motion.
+- **Core:** `CoreOrbits` draws each orbit behind and in front of the core. The core keeps its colours in every state;
+  the status line reports the real one, and the status card appears above the cards when the backend failed or stopped.
+- **Assistant:** the greeting is built from the Brief's data; prompts go to Chat as unsent drafts.
+- **Glass (`theme/desktop.css`):** clear dark surfaces with a masked neon edge and no backdrop blur.
 
 ## File map
 
@@ -51,7 +65,7 @@ The main window displays a skippable 2.5-second startup screen with a synthesize
 | `src/features/calendar/` | Calendar panel (SPEC-P5.4a): Today / Tomorrow tabs, events (time range or "All day", title, location) and free slots from `/calendar/agenda`; times shown as sent (the backend's timezone); `useAgenda(day)` refetches every 5 min; points to Settings → Google when not connected |
 | `src/features/mail/` | Mail panel (SPEC-P5.2a): `OtpCard` on top (`useMailCodes` polls `/mail/codes` every 15 s while open, `gcTime 0`; Copy per code; each code hidden at `expires_at` by a timer to the next expiry), then a Summary section and the past day's counts and Important / FYI / Promotions lists: `/mail/digest` first, replaced by `/mail/triage` when the model answers ("Summarising…" meanwhile, "Summary unavailable" when no model answered; mail the model classed carries an "AI" mark) (spam only counted); points to Settings → Google when not connected |
 | `src/features/watches/` | Watches panel (SPEC-P5.3): Watching (status, last reply with its category, Stop, "Draft follow-up" when 7 days passed → `setChatDraft(followupRequest)` + open Chat), Suggested (Watch = thread-only watch from the sent date, Dismiss), Done; `useWatches` every 60 s, suggestions every 10 min |
-| `src/features/brief/` | Brief panel (SPEC-P6.5): Summary on top (streams in once the card is `complete`; "Writing your summary…", plain error hint) then Today / Mail / Watches / AI spend / Computer cards, each saying why when not ok; `useBrief` re-polls every 3 s while sections are `pending`, else every 5 min; `firstOfDay.ts`: the shell starts on the Brief on the day's first open (date in localStorage, marked when the panel mounts) |
+| `src/features/brief/` | Brief panel (SPEC-P6.5): Summary on top (streams in once the card is `complete`; "Writing your summary…", plain error hint) then Today / Mail / Watches / AI spend / Computer cards, each saying why when not ok. Home reuses `useBrief`, which re-polls every 3 s while sections are `pending`, else every 5 min |
 | `src/features/notifications/` | `NotificationToasts` in the shell: unread `/notifications` every 60 s, up to 3 toasts, high priority first and marked (a newer routine notice never hides it); Open = mark read + open `link` panel, × = mark read (in-app only; OS toasts need `tauri-plugin-notification`, later) |
 | `src/lib/navigation/` | `NavigationContext` (shell provides `setActiveId`) + `useNavigate()`: a panel opens another panel |
 | `src/features/app-usage/` | Screen time panel (SPEC-P6.4): Today / This week toggle, total screen time, top apps with a share bar and sessions, per-day totals for the week; `useAppUsage(period)` refetches every 60 s (key `appUsageKeys.summary`); explains when collection is off |
@@ -66,6 +80,7 @@ The main window displays a skippable 2.5-second startup screen with a synthesize
 | `src-tauri/src/commands.rs` | `app_info()`, `backend_status()`, `restart_backend()`, `update_check()`, `update_install()` |
 | `src-tauri/src/shortcut.rs` | Global `Ctrl+Shift+Space` registration and replacement (SPEC-P1.5); the shortcut opens the radial menu (SPEC-P6.1); show/hide/focus helpers for the main window |
 | `src-tauri/src/geometry.rs` | Pure placement maths (SPEC-P6.1/6.2): `Area` (`Area::of(monitor)` = work area), `keep_inside`, `centered_at`, `corner`, `expanded_origin` (grow toward the screen centre) |
+| `src-tauri/src/gpu.rs` | Asks WebView2 for the dedicated graphics card (any brand) before the first window is created; no effect with a single GPU (SPEC-P1.10c) |
 | `src-tauri/src/orb.rs` | The orb window (SPEC-P6.2): label `orb`, 88 px orb / 400 × 560 quick chat, transparent, always on top, not in the taskbar, not focused when shown; built on first need; `on_main_hidden` (hide or minimize) / `on_main_shown`, `expand`, `set_enabled`; remembers where it was dragged (per session); emits `orb://collapsed` |
 | `src-tauri/src/overlay.rs` | Radial menu window (SPEC-P6.1): label `radial`, transparent, always on top, not in the taskbar; built on the first press, then shown at the pointer (`centered_at`, inside the monitor's work area, DPI-aware) or hidden; hides on focus loss / close; `choose` validates a `RadialTarget`, shows `main` and emits `radial://open` to it; failure → toggles the main window |
 | `src-tauri/src/tray.rs` | System tray: Show, backend state, launch-at-login, Quit; native autostart state (SPEC-P1.5) |

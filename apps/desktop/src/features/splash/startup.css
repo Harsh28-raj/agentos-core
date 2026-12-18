@@ -1,0 +1,183 @@
+/* Processor flyover: camera orbit, changing pitch, circuit activation and rising holograms. */
+.startup-splash {
+  --boot-cyan: 53 220 255;
+  --boot-violet: 151 97 255;
+  --boot-base: #040a19;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at 49% 43%, #142e61, #070c20 55%, var(--boot-base) 81%);
+  color: #edfaff;
+}
+.boot-stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 950px;
+  pointer-events: none;
+  animation: boot-exit 2.5s ease both;
+}
+.boot-world {
+  position: relative;
+  width: min(89vw, 900px);
+  aspect-ratio: 1.57;
+  transform-style: preserve-3d;
+  transform: translateY(-8%) rotateX(53deg) rotateZ(-25deg);
+  animation: boot-camera 2.5s cubic-bezier(.24, .52, .3, 1) both;
+}
+.boot-board {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(var(--boot-cyan) / .35);
+  border-radius: 8%;
+  background:
+    radial-gradient(ellipse at center, rgb(var(--boot-cyan) / .34), transparent 48%),
+    repeating-linear-gradient(0deg, #5ec9ff24 0 1px, transparent 1px 17px),
+    repeating-linear-gradient(90deg, #5ec9ff22 0 1px, transparent 1px 17px),
+    linear-gradient(135deg, #201641, #082337 52%, #1b1239);
+  box-shadow: inset 0 0 90px #050b25, 0 5px 0 #143d60, 0 13px 0 #091123, 0 0 80px #154c8b99;
+}
+.boot-traces {
+  position: absolute;
+  inset: 42% 12% 42% 12%;
+  background:
+    linear-gradient(90deg, transparent 2%, rgb(var(--boot-violet)) 20%, #d1faff 50%, rgb(var(--boot-cyan)) 78%, transparent 98%);
+  mask-image: repeating-linear-gradient(0deg, transparent 0 7px, black 7px 9px, transparent 9px 13px);
+  filter: drop-shadow(0 0 5px rgb(var(--boot-cyan)));
+  transform: translateZ(2px);
+  opacity: .75;
+  animation: boot-activate 2.5s both;
+}
+.boot-traces-east { rotate: 90deg; scale: .73 .85; }
+.boot-traces-south { rotate: 29deg; scale: 1 .46; animation-delay: 120ms; }
+.boot-traces-west { rotate: -29deg; scale: 1 .46; animation-delay: 210ms; }
+.boot-processor, .boot-module {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transform-style: preserve-3d;
+}
+.boot-processor { width: 33%; aspect-ratio: 1; }
+.boot-socket, .boot-chip, .boot-chip-grid, .boot-module-pad {
+  position: absolute;
+  inset: 0;
+  border-radius: 10%;
+}
+.boot-socket {
+  background: repeating-linear-gradient(90deg, #c5ac79 0 2.5%, #162539 3% 5.4%);
+  box-shadow: 0 0 0 3px #071529, 0 7px 0 #101e38, 0 0 45px #23b7e88c;
+}
+.boot-chip {
+  inset: 8%;
+  transform: translateZ(16px);
+  transform-style: preserve-3d;
+  border: 2px solid #adf4ff;
+  background: radial-gradient(circle, #2266bbc9, #132247 53%, #071529);
+  box-shadow: 0 10px 0 #14284d, 0 0 19px #5adfff, inset 0 0 25px #665bff;
+}
+.boot-chip-grid {
+  inset: 8%;
+  background:
+    repeating-radial-gradient(circle, #5ee8ff6b 0 1px, transparent 2px 15%),
+    linear-gradient(90deg, transparent 49.5%, #8cf5ff8a 50%, transparent 50.5%),
+    linear-gradient(transparent 49.5%, #8cf5ff8a 50%, transparent 50.5%);
+}
+.boot-module {
+  top: var(--module-y);
+  left: var(--module-x);
+  width: 9%;
+  aspect-ratio: 1;
+}
+.boot-module-pad {
+  background: radial-gradient(circle, #e4fbff 2%, hsl(var(--module-hue) 100% 70%) 18%, #261b55 54%, #07172e 55%);
+  transform-style: preserve-3d;
+  box-shadow: 0 0 0 1px #84ddffac, 0 4px 0 #112344, 0 0 26px hsl(var(--module-hue) 95% 55% / .65);
+}
+.boot-module-pad::after {
+  content: "";
+  position: absolute;
+  inset: auto 19% 43%;
+  height: min(10vw, 84px);
+  transform: rotateX(-90deg);
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, hsl(var(--module-hue) 100% 71% / .5), transparent);
+  clip-path: polygon(0 100%, 100% 100%, 77% 0, 23% 0);
+  animation: boot-activate 2.5s both;
+}
+.boot-projection {
+  --module-hue: 192;
+  --projection-height: 73px;
+  position: absolute;
+  inset: -4%;
+  display: grid;
+  place-items: center;
+  color: hsl(var(--module-hue) 100% 83%);
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  background: radial-gradient(circle, hsl(var(--module-hue) 90% 67% / .4), #181c4700 66%);
+  box-shadow: 0 0 15px currentColor, inset 0 0 10px hsl(var(--module-hue) 95% 60% / .46);
+  transform: translateZ(var(--projection-height)) rotateX(-45deg);
+  animation: boot-projection 1.45s cubic-bezier(.14, .72, .3, 1) var(--module-delay, 140ms) both;
+}
+.boot-module .boot-projection { --module-hue: inherit; }
+.boot-projection svg { width: 54%; height: 54%; filter: drop-shadow(0 0 8px currentColor); }
+.boot-brain { --projection-height: 105px; inset: 6%; color: #cff8ff; }
+.boot-brain svg { width: 78%; height: 78%; }
+.boot-caption {
+  position: absolute;
+  bottom: clamp(2.1rem, 7vh, 4.5rem);
+  text-align: center;
+  animation: boot-title 2.5s ease both;
+}
+.startup-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  text-shadow: 0 0 28px rgb(var(--boot-cyan) / .72);
+}
+.startup-caption { font-size: .84rem; color: #c3d7ee; letter-spacing: .04em; }
+.startup-skip {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  border: 1px solid #76dfff48;
+  border-radius: .65rem;
+  padding: .45rem .8rem;
+  background: #07162dcf;
+  color: #daefff;
+  cursor: pointer;
+}
+@keyframes boot-camera {
+  0% { transform: translate(8%, -2%) rotateX(68deg) rotateZ(-51deg) scale(1.38); }
+  35% { transform: translate(-5%, -12%) rotateX(42deg) rotateZ(-15deg) scale(.93); }
+  73% { transform: translateY(-10%) rotateX(51deg) rotateZ(19deg) scale(.98); }
+  100% { transform: translateY(-4%) rotateX(30deg) rotateZ(6deg) scale(1.23); }
+}
+@keyframes boot-projection {
+  0% { transform: translateZ(0) rotateX(-24deg) scale(.3); opacity: 0; }
+  52% { transform: translateZ(var(--projection-height)) rotateX(-45deg) scale(1.07); opacity: 1; }
+  100% { transform: translateZ(var(--projection-height)) rotateX(-45deg); opacity: 1; }
+}
+@keyframes boot-activate {
+  0% { opacity: .15; scale: .33 1; }
+  59% { opacity: .95; scale: 1 1; }
+  100% { opacity: .7; }
+}
+@keyframes boot-exit {
+  0% { opacity: .65; }
+  18%, 82% { opacity: 1; }
+  100% { opacity: .22; }
+}
+@keyframes boot-title {
+  0%, 26% { opacity: 0; transform: translateY(10px); }
+  52%, 86% { opacity: 1; transform: translateY(0); }
+  100% { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .startup-splash * { animation: none; }
+}

@@ -4,6 +4,7 @@ Each file is self-contained. **Load only the file your task needs** — this is 
 
 | File | Read it when you need to… |
 |---|---|
+| [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) | Get the whole project on one page: what it is, architecture, progress (51/55 steps) and everything left for v1.0 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Understand the whole system in 2 minutes: components, request lifecycle, diagrams |
 | [BACKEND.md](BACKEND.md) | Find which backend file does what (one line per file) and backend conventions |
 | [API.md](API.md) | Call or change an HTTP endpoint: paths, auth, request/response shapes, SSE events |

@@ -1,4 +1,4 @@
-﻿/* Main window startup gate; floating windows never mount it (SPEC-P1.10b). */
+/* Main window startup gate; floating windows never mount it (SPEC-P1.10b). */
 import { useCallback, useState, type ReactNode } from 'react'
 
 import { readAppearance } from '../appearance/preferences'

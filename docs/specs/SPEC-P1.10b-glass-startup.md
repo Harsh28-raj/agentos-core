@@ -1,6 +1,8 @@
-﻿# SPEC-P1.10b: Glass desktop and startup
+# SPEC-P1.10b: Glass desktop and startup
 
 **Step:** P1.10b · **Status:** done · **FINAL_PLAN:** §1, §11
+
+The cinematic intro and live Home widget layout supersede this initial implementation in [SPEC-P1.10c](SPEC-P1.10c-cinematic-dashboard.md).
 
 ## Goal and flows
 The main desktop window opens with a 2.5 second animated AI startup screen and a short synthesized chime, then presents a luminous glass interface. Audio failures or autoplay restrictions never prevent startup. Reduced-motion users see a still splash without sound. The radial and orb windows do not show it.

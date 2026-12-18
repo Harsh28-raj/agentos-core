@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "shared/tokens.css";
 @import "./theme/desktop.css";
+@import "./theme/dashboard.css";
 
 /* Classes that only appear in the shared packages: Tailwind skips node_modules, where the workspace links them,
    so without these the chat-ui thread rows lose `absolute` / `group-hover:` and the icons spill out (2026-12-13) */

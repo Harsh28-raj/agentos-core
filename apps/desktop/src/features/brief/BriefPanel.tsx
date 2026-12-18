@@ -1,11 +1,9 @@
 import type { MorningBrief } from 'api-client'
 import type { ReactNode } from 'react'
-import { useEffect } from 'react'
 import { formatDuration, formatUsd } from 'shared/format'
 
 import { Section } from '../../components/Section'
 import { cx, ui } from '../../components/ui'
-import { markBriefOpened } from './firstOfDay'
 import { useBrief, useBriefSummary } from './queries'
 
 type Sections = MorningBrief['sections']
@@ -23,7 +21,6 @@ const clock = (iso: string) => iso.slice(11, 16)
 export function BriefPanel() {
   const { data, error, isPending } = useBrief()
   const { text, state } = useBriefSummary(Boolean(data?.complete))
-  useEffect(() => markBriefOpened(), [])
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
       <h1 className="font-display text-2xl font-semibold">Brief</h1>

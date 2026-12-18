@@ -190,6 +190,9 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   on Windows. Inspect `requires_dist` before adding.
 
 ## Frontend
+- **A semi-transparent card looked milky and blurred** → its neon border was a `border-box` gradient layer under the
+  `padding-box` surface, and the gradient shows through any surface that is not opaque. Draw the edge as a masked ring
+  (`::before` with `mask: … exclude`, `.glass-panel` in `apps/desktop/src/theme/desktop.css`), never as a layer below.
 - **pnpm 12 adds packages newer than its minimum release age to `minimumReleaseAgeExclude` in
   `pnpm-workspace.yaml` when they are installed.** Commit that file together with `pnpm-lock.yaml`, or a frozen
   install in CI can refuse the lockfile.
@@ -208,6 +211,10 @@ cause → fix/rule**. Newest at the top of each section. Never delete an entry; 
   `never` in the else branch. Use a plain boolean when the else branch still reads the value.
 
 ## Windows dev machine
+- **Debug desktop app: "backend exited before the handshake (exit code: 1)"** → debug builds run `python -m app.cli`
+  with the first `python` on PATH; started from a tool with its own PATH, that can be a Python without the backend's
+  packages (seen: no `keyring`). Read "Technical details" on the status card, then start the app from a normal terminal
+  or set `AGENTOS_SIDECAR`.
 - **Windows paths in PYTHONPATH tests break on POSIX**: `C:/repo` split on `os.pathsep` (`:` there) becomes two
   entries. Use a real absolute path (`Path(__file__).resolve()...`) in tests that join or split path lists.
 - **The owner's locale groups digits the Indian way** (`toLocaleString()` → `1,20,000`): never assert a

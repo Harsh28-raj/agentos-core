@@ -2,7 +2,6 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { Cog, House } from 'lucide-react'
 import { vi } from 'vitest'
 
-import { markBriefOpened } from '../features/brief/firstOfDay'
 import { takeChatDraft } from '../lib/chatDraft'
 import type { RadialTarget } from '../lib/tauri'
 import { renderWithQuery } from '../test/render'
@@ -27,8 +26,6 @@ const panels: Panel[] = [
 ]
 
 describe('App and the radial menu (SPEC-P6.1)', () => {
-  beforeEach(() => markBriefOpened())
-
   it('opens the chosen panel and hands the draft to Chat', async () => {
     renderWithQuery(<App panels={panels} />)
     await waitFor(() => expect(radial.open).not.toBeNull())

@@ -53,6 +53,7 @@ uniform float uTime;
 uniform float uEnergy;
 varying vec3 vNormal;
 varying vec3 vView;
+varying vec3 vSurface;
 varying float vNoise;
 ${SIMPLEX_NOISE}
 void main() {
@@ -61,10 +62,11 @@ void main() {
   float detail = snoise(normal * 4.0 + vec3(uTime * 0.6));
   float n = swell * 0.6 + detail * 0.4;
   vNoise = n;
-  vec3 displaced = position + normal * (swell * (0.015 + 0.04 * uEnergy) + detail * (0.01 + 0.03 * uEnergy));
+  vec3 displaced = position + normal * (swell * (0.003 + 0.007 * uEnergy) + detail * (0.002 + 0.004 * uEnergy));
   vec4 mv = modelViewMatrix * vec4(displaced, 1.0);
   vView = normalize(-mv.xyz);
   vNormal = normalize(normalMatrix * normal);
+  vSurface = normal;
   gl_Position = projectionMatrix * mv;
 }
 `
@@ -76,16 +78,49 @@ uniform float uEnergy;
 uniform float uTime;
 varying vec3 vNormal;
 varying vec3 vView;
+varying vec3 vSurface;
 varying float vNoise;
+
+// A tilted latitude/longitude lattice follows the mesh when the core rotates.
+// Fade dense dots near each pole and soften their edges using the screen-space footprint.
+float surfaceLattice(vec2 angles, float poleDistance) {
+  const vec2 GRID_DENSITY = vec2(56.0, 27.0);
+  vec2 tile = angles * GRID_DENSITY;
+  vec2 cell = fract(tile) - 0.5;
+  float footprint = clamp(max(fwidth(tile.x), fwidth(tile.y)), 0.035, 0.22);
+  float dotIntensity = 1.0 - smoothstep(0.08, 0.12 + footprint, length(cell));
+  float latitudeLine = 1.0 - smoothstep(0.008, 0.035 + footprint, abs(cell.y));
+  return (dotIntensity + latitudeLine * 0.09) * smoothstep(0.16, 0.52, poleDistance);
+}
+
 void main() {
-  float fresnel = pow(1.0 - max(dot(vNormal, vView), 0.0), 2.4);
-  vec3 body = mix(uSecondary, uPrimary, smoothstep(-0.6, 0.9, vNoise));
-  float rings = 0.5 + 0.5 * sin(vNoise * 16.0 + uTime * 2.0);
-  // dark heart, bright edge: the light seems to come from the surface, not a solid ball
-  vec3 color = body * (0.2 + 0.25 * uEnergy) * (0.6 + 0.4 * fresnel)
-    + uPrimary * fresnel * (1.3 + 1.0 * uEnergy)
-    + uPrimary * rings * (0.05 + 0.12 * uEnergy) * (0.4 + fresnel);
-  gl_FragColor = vec4(color, 0.95);
+  const float PI = 3.14159265;
+  const mat2 AXIS_TILT = mat2(0.94, 0.342, -0.342, 0.94);
+  vec3 axis = normalize(vSurface);
+  axis.xy = AXIS_TILT * axis.xy;
+  float safeX = axis.x < 0.0 ? min(axis.x, -0.0001) : max(axis.x, 0.0001);
+  float longitude = atan(axis.z, safeX);
+  float latitude = asin(clamp(axis.y, -1.0, 1.0));
+  vec2 angles = vec2(longitude / (2.0 * PI), latitude / PI) + 0.5;
+
+  float fresnel = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vView)), 0.0, 1.0), 2.4);
+  float tint = smoothstep(-0.58, 0.64, axis.x * 0.65 + axis.y * 0.55 + vNoise * 0.5);
+  vec3 body = mix(uSecondary, uPrimary, tint);
+  vec3 light = mix(body, uPrimary, 0.28);
+  // The rim is lit in the primary colour from the upper left and in the secondary one from the lower right.
+  vec3 facing = normalize(vNormal);
+  vec3 rim = mix(uPrimary, uSecondary, smoothstep(-0.55, 0.75, facing.x * 0.75 - facing.y * 0.65));
+  // The two broad waves use integer longitude frequencies so they join at the seam.
+  float wave = sin(latitude * 7.0 + longitude * 2.0 + sin(longitude * 2.0 + uTime) * 0.55);
+  float ribbon = smoothstep(0.76, 0.98, wave);
+  float ribbonEdge = smoothstep(0.94, 0.999, wave);
+  float lattice = surfaceLattice(angles, length(axis.xz));
+  float edgeLight = min(1.0, fresnel * 1.35);
+  vec3 color = body * (0.045 + 0.09 * uEnergy) + light * lattice * (0.42 + 0.26 * uEnergy)
+    + body * ribbon * (0.15 + 0.22 * uEnergy) + light * ribbonEdge * 0.23
+    + mix(rim, vec3(0.72, 0.88, 1.0), 0.22) * edgeLight * (0.95 + 0.6 * uEnergy);
+  gl_FragColor = vec4(color, 0.93);
+  #include <colorspace_fragment>
 }
 `
 

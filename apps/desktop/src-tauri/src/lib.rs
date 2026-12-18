@@ -4,6 +4,7 @@
 mod brand;
 mod commands;
 mod geometry;
+mod gpu;
 mod orb;
 mod overlay;
 mod shortcut;
@@ -22,6 +23,7 @@ pub const BACKEND_STATUS_EVENT: &str = "backend://status";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    gpu::prefer_dedicated();
     let context = tauri::generate_context!();
     // Only release builds merged with tauri.updater.conf.json and the owner's key can update (SPEC-P7.1).
     let updates_enabled = updater::is_configured(context.config().plugins.0.get("updater"));

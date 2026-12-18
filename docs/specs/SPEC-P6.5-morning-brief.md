@@ -8,14 +8,12 @@ One screen at the start of the day: today's meetings, what came in by mail, AI s
 Watches. The card paints from cached data in under 3 seconds; a short written summary streams in after it.
 
 ## Non-goals
-OS-level "unlock" detection (the desktop opens the Brief on the first app open of the day); a new data source;
+OS-level "unlock" detection; a new data source;
 storing the brief on disk (memory cache only); server mode (desktop only).
 
 ## User flows
-1. First app open of the day → the shell opens the Brief panel → the card (cached by a background job) shows at
-   once → "Writing your summary…" → the summary streams in word by word.
-2. Later opens: the Brief is a normal panel; the card and summary come from the cache (no second model call for an
-   unchanged card).
+1. The desktop opens Home, where Today's Brief shows a preview of the cached card (SPEC-P1.10c).
+2. Open Brief for all sections and the streamed summary. The card and summary can come from cache without another model call.
 3. A section whose source is slow or failing shows "loading" / "not connected" / "unavailable"; the rest still shows.
 
 ## Contract
@@ -69,13 +67,13 @@ frame, auth 401, server mode 404; desktop: sections render, summary streams, pen
 ## Acceptance criteria
 - [x] The Brief card shows meetings, mail, usage, health and pending Watches, from cache, in < 3 s.
 - [x] A written summary streams in after the card and is cached.
-- [x] The app opens on the Brief at the first open of the day.
+- [x] Home shows Today's Brief and opens the full Brief panel on demand (SPEC-P1.10c).
 
 ## Results
 - Backend: `tests/test_morning_brief.py` 14 tests (cache, budget with a slow source, failing sources retried, refresh,
   per-user cards, summary stream + cache + no codes in the prompt, adapters, `stream_text`, API card < 3 s, SSE frames,
   plain error frame, auth / server mode / no background jobs).
-- Desktop: Brief panel 3 tests + first-of-day 2; App test now marks the day as opened. api-client 16.
+- Desktop: Brief panel 3 tests. api-client 16.
 - Found while building: the health adapter returned its own `status` key, which overwrote the section's `ok` (the
   card showed health as unknown). Renamed to `level`.
 - Not yet seen with a real Google account (owner: connect Google, open the app the next morning).

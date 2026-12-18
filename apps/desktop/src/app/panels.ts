@@ -23,4 +23,7 @@ export interface Panel {
   Component: ComponentType
 }
 
-export const PANELS: readonly Panel[] = [homePanel, briefPanel, chatPanel, searchPanel, mailPanel, watchesPanel, calendarPanel, usagePanel, healthPanel, appUsagePanel, extensionsPanel, settingsPanel]
+export const PANELS: readonly Panel[] = [
+  homePanel, chatPanel, briefPanel, searchPanel, calendarPanel, mailPanel, healthPanel, settingsPanel,
+  watchesPanel, usagePanel, appUsagePanel, extensionsPanel,
+]

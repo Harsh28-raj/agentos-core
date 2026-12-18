@@ -13,7 +13,7 @@ export interface CoreLook {
 }
 
 const LOOKS: Record<CoreState, CoreLook> = {
-  offline: { primary: '#7DD3FC', secondary: '#1E293B', energy: 0.2, speed: 0.25, label: 'Core offline' },
+  offline: { primary: '#7DD3FC', secondary: '#4B43B8', energy: 0.2, speed: 0.25, label: 'Core offline' },
   stopped: { primary: '#94A3B8', secondary: '#1E293B', energy: 0.15, speed: 0.2, label: 'Core stopped' },
   starting: { primary: '#FBBF24', secondary: '#8B5CF6', energy: 0.45, speed: 0.6, label: 'Core starting' },
   ready: { primary: '#22D3EE', secondary: '#8B5CF6', energy: 0.6, speed: 0.45, label: 'Core online' },

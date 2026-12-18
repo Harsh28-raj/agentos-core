@@ -69,6 +69,8 @@ PLACES: tuple[Place, ...] = (
     Place("frontend/src/pages/DashboardPage.tsx", STORED, "browser key `agentos_thread_<user>`"),
     Place("frontend/src/lib/api.ts", STORED, "in-page event name `agentos:logout`"),
     Place("apps/desktop/src-tauri/src/tray.rs", STORED, "tray id `agentos-tray` (internal; the menu text uses DISPLAY_NAME)"),
+    Place("apps/desktop/src/features/appearance/preferences.ts", STORED, "localStorage key `agentos.appearance`"),
+    Place("apps/desktop/src/features/home/HomeWidgets.tsx", STORED, "localStorage key `agentos.home.widgets`"),
     Place("apps/desktop/src/test/api.tsx", STORED, "test fixture paths"),
     # the repository URL
     Place(".github/ISSUE_TEMPLATE/config.yml", REPO_URL, "links to the repository"),

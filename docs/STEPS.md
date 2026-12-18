@@ -34,7 +34,8 @@ progress · ✅ done (commit) · ⏸ blocked. *Mig*: adds an Alembic revision (o
 | P1.8 | Core scheduler (asyncio, job registry, jitter, overlap guard, lifespan start/stop) + `collectors/system` self-contained package (psutil every 30 s, batched writes, 30-day retention) + boundary test | P0.3 | `backend/app/scheduler/`, `backend/app/collectors/`, `backend/app/main.py` (lifespan, minimal), `requirements.txt` (psutil), tests | ∥ with P1.7 | | ✅ |
 | P1.9 | Installer: `tauri build` NSIS `setup.exe` with the sidecar; local smoke-test checklist (CI artifact deferred at owner's request) | P1.4, P1.5, P1.6, P1.7 | `apps/desktop/src-tauri/`, `.github/workflows/` | | | ✅ 53be0c3 + ef23ef6 |
 | P1.10 | Desktop visual identity (owner request 2026-12-02): ui-ux-pro-max design pass, futuristic theme, animated AI-core orb at the centre of Home (three.js / React Three Fiber, lazy-loaded, paused when hidden, reduced-motion fallback), Motion transitions; restyle existing panels | P1.6 | `apps/desktop/src/`, `packages/shared/src/tokens.css` (desktop layer) | | | ✅ |
-| P1.10b | Glass desktop styling, Home shortcuts and startup splash with synthesized chime | P1.10 | `apps/desktop/src/`, `docs/` | | | ? |
+| P1.10b | Glass desktop styling, Home shortcuts and startup splash with synthesized chime | P1.10 | `apps/desktop/src/`, `docs/` | | | ✅ 9eafc83 |
+| P1.10c | Animated circuit board flyover, glass Home with live widgets and responsive layout | P1.10b | `apps/desktop/`, `docs/` | | | ✅ |
 
 ## Phase 2: First extensions (built-ins only)
 
