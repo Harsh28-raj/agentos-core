@@ -1,4 +1,4 @@
-import { Composer, newThreadId, useChatSession } from 'chat-ui'
+import { Composer, useChatSession } from 'chat-ui'
 import { Maximize2, Minimize2, SquarePen } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { BRAND } from 'shared/brand'
@@ -8,6 +8,8 @@ import { BackendStatusCard } from '../backend/BackendStatusCard'
 import { ChatTranscript } from '../chat/ChatTranscript'
 
 interface QuickChatProps {
+  threadId: string
+  onNewChat: () => void
   onCollapse: () => void
   onOpenMain: () => void
 }
@@ -15,11 +17,10 @@ interface QuickChatProps {
 const headerButton =
   'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-fg-muted transition-colors hover:bg-subtle hover:text-fg'
 
-/** The orb's compact chat (SPEC-P6.2): the same agent, approvals and threads as the Chat panel, one thread per app
- *  session ("New chat" starts another). Esc collapses back to the orb. */
-export function QuickChat({ onCollapse, onOpenMain }: QuickChatProps) {
+/** The orb's compact chat (SPEC-P6.2): the same agent, approvals and threads as the Chat panel. The orb
+ *  window owns the thread: one per app session, until "New chat". Esc collapses back to the orb. */
+export function QuickChat({ threadId, onNewChat, onCollapse, onOpenMain }: QuickChatProps) {
   const { client, status } = useApi()
-  const [threadId, setThreadId] = useState(newThreadId)
   const session = useChatSession({ chat: client?.chat ?? null, threadId })
   const [draft, setDraft] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
@@ -47,7 +48,7 @@ export function QuickChat({ onCollapse, onOpenMain }: QuickChatProps) {
       <header data-tauri-drag-region className="flex cursor-grab items-center gap-1 border-b border-line px-3 py-2">
         <span className="pointer-events-none flex-1 font-display text-sm font-semibold">{BRAND.name}</span>
         <button type="button" aria-label="New chat" title="New chat" className={headerButton} disabled={session.busy}
-          onClick={() => setThreadId(newThreadId())}>
+          onClick={onNewChat}>
           <SquarePen aria-hidden size={15} />
         </button>
         <button type="button" aria-label="Open app" title="Open app" className={headerButton} onClick={onOpenMain}>
