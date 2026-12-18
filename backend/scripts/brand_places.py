@@ -58,6 +58,7 @@ PLACES: tuple[Place, ...] = (
     Place("backend/packaging/*", BUILD, "PyInstaller spec, entry script, build requirements"),
     Place("backend/scripts/build_sidecar.py", BUILD, "sidecar build"),
     Place(".github/workflows/ci.yml", BUILD, "sidecar build and artifact names"),
+    Place(".github/workflows/release.yml", BUILD, "release title `<name> v<version>`"),
     Place(".gitignore", BUILD, "built sidecar folder"),
     Place("backend/Dockerfile", BUILD, "image user and labels"),
     Place("frontend/Dockerfile", BUILD, "image label"),
@@ -72,15 +73,19 @@ PLACES: tuple[Place, ...] = (
     Place("apps/desktop/src/features/appearance/preferences.ts", STORED, "localStorage key `agentos.appearance`"),
     Place("apps/desktop/src/features/home/HomeWidgets.tsx", STORED, "localStorage key `agentos.home.widgets`"),
     Place("apps/desktop/src/test/api.tsx", STORED, "test fixture paths"),
+    Place("apps/desktop/e2e/*", STORED, "localStorage key `agentos.appearance`; the expected welcome heading"),
     # the repository URL
     Place(".github/ISSUE_TEMPLATE/config.yml", REPO_URL, "links to the repository"),
     Place("apps/desktop/src-tauri/tauri.updater.conf.json", REPO_URL, "update feed URL (installed apps keep the old one)"),
     Place("frontend/src/env.ts", REPO_URL, "install link default"),
     Place("frontend/.env.example", REPO_URL, "install link, product name"),
+    Place("site/app.js", REPO_URL, "`REPO`: the releases the download page lists"),
     # prose
     Place(".github/ISSUE_TEMPLATE/bug_report.yml", PROSE, "questions and placeholders"),
     Place("backend/scripts/migrate_token.py", PROSE, "help text"),
     Place("frontend/src/components/insights/UsageSection.tsx", PROSE, "comment"),
+    Place("apps/desktop/src/app/scenes/themes.ts", PROSE, "comment"),
+    Place("site/index.html", PROSE, "download page: title, headings, help text, icon alt"),
     Place("backend/scripts/brand_places.py", PROSE, "this inventory"),
 )
 
