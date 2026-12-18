@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import asyncio
+import struct
+import tracemalloc
 from io import BytesIO
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZIP_LZMA, ZipFile
 
 import pytest
 
@@ -135,6 +137,40 @@ def test_rejects_entity_declarations_hidden_in_utf16():
     with ZipFile(output, "w") as archive:
         archive.writestr("word/document.xml", xml.encode("utf-16-le"))
     with pytest.raises(ExtractionError, match="document XML"):
+        extract_text(output.getvalue(), "docx")
+
+
+def _bomb_with_a_false_size(unpacked_bytes: int) -> bytes:
+    output = BytesIO()
+    with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", b" " * unpacked_bytes)
+    data = bytearray(output.getvalue())
+    claimed = struct.pack("<I", 100)
+    data[22:26] = claimed  # uncompressed size in the local header...
+    central = data.index(b"PK\x01\x02")
+    data[central + 24:central + 28] = claimed  # ...and in the central directory
+    return bytes(data)
+
+
+def test_a_false_size_in_the_archive_does_not_unpack_a_bomb():
+    data = _bomb_with_a_false_size(60_000_000)
+    tracemalloc.start()
+    try:
+        with pytest.raises(ExtractionError, match="document"):
+            extract_text(data, "docx")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 5_000_000
+
+
+@pytest.mark.parametrize("method", [ZIP_BZIP2, ZIP_LZMA])
+def test_rejects_compression_that_cannot_be_unpacked_in_bounded_steps(method):
+    """Office files only use stored / deflate; zipfile unpacks the other methods without an output limit."""
+    output = BytesIO()
+    with ZipFile(output, "w", compression=method) as archive:
+        archive.writestr("word/document.xml", "<x/>")
+    with pytest.raises(ExtractionError, match="archive"):
         extract_text(output.getvalue(), "docx")
 
 
