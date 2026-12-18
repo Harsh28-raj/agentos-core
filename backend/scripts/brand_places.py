@@ -60,6 +60,7 @@ PLACES: tuple[Place, ...] = (
     Place("apps/desktop/src-tauri/windows/hooks.nsh", BUILD, "installer: sidecar process name, data folder"),
     Place("backend/packaging/*", BUILD, "PyInstaller spec, entry script, build requirements"),
     Place("backend/scripts/build_sidecar.py", BUILD, "sidecar build"),
+    Place("backend/scripts/third_party_licenses.py", BUILD, "docstring: the sidecar and its spec"),
     Place(".github/workflows/ci.yml", BUILD, "sidecar build and artifact names"),
     Place(".gitignore", BUILD, "built sidecar folder"),
     Place("backend/Dockerfile", BUILD, "image user and labels"),
