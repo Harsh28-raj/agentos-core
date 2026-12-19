@@ -100,6 +100,12 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
 
+      # Licence notices of every bundled Python, npm and Rust dependency (PRIVACY.md, NOTICE); the same Python that
+      # froze the sidecar, so the list matches what ships. tauri.sidecar.conf.json bundles the file.
+      - name: Third-party licence notices
+        shell: bash
+        run: python scripts/third_party_licenses.py
+
       # Signed updater files only when the owner has added the signing key as a secret (docs/DESKTOP.md)
       - name: Bundle arguments
         id: args

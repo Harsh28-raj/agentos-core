@@ -20,7 +20,7 @@ def test_sidecar_name_matches_the_shell():
 
 def test_tauri_bundles_the_one_dir_build_where_the_shell_looks():
     config = json.loads((DESKTOP / "tauri.sidecar.conf.json").read_text(encoding="utf-8"))
-    assert config["bundle"]["resources"] == {"binaries/agentosd": "agentosd"}
+    assert config["bundle"]["resources"]["binaries/agentosd"] == "agentosd"
     assert build.BUNDLED_DIR == DESKTOP / "binaries" / "agentosd"
     command_rs = (DESKTOP / "src" / "sidecar" / "command.rs").read_text(encoding="utf-8")
     assert ".join(brand::SIDECAR_NAME)" in command_rs  # <shell folder>/agentosd/agentosd.exe

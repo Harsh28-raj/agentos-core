@@ -36,6 +36,7 @@ describe('HealthPanel', () => {
     expect(screen.getByText('health 76%')).toBeInTheDocument()
     expect(screen.getByText('Drive C:\\ is 93% full')).toBeInTheDocument()
     expect(screen.getByText('Run Disk Cleanup.')).toBeInTheDocument()
+    expect(screen.getByText(/automatic suggestions/)).toBeInTheDocument()
     expect(screen.getByText('miner.exe')).toBeInTheDocument()
     expect(screen.getByText('1.0 GB')).toBeInTheDocument()
     expect(screen.getByText('90 MB')).toBeInTheDocument() // small processes are not rounded to 0.0 GB

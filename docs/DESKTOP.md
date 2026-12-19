@@ -106,7 +106,9 @@ The eleven destinations beyond Home have animated backgrounds with different mot
 
 ## Packaging the backend sidecar (`agentosd`)
 
-For an NSIS installer, build the sidecar as below, then run
+For an NSIS installer, build the sidecar as below, write the licence notices with
+`backend\.venv-sidecar\Scripts\python scripts/third_party_licenses.py` (the same Python, so the list matches what
+ships; it needs pnpm and cargo), then run
 `pnpm --filter desktop tauri build --bundles nsis --config src-tauri/tauri.sidecar.conf.json` from the repository
 root. The resulting installer is under `apps/desktop/src-tauri/target/release/bundle/nsis/`.
 
@@ -126,6 +128,7 @@ py -3.11 -m venv .venv-sidecar                       # Python 3.11 (D-43); gitig
 .venv-sidecar\Scripts\python -m pip install --no-deps -e .   # package metadata for `agentosd --version`
 .venv-sidecar\Scripts\python scripts/build_sidecar.py         # freeze (~3-5 min) + copy + smoke test
 .venv-sidecar\Scripts\python scripts/build_sidecar.py --no-build   # smoke-test the last build again
+.venv-sidecar\Scripts\python ../scripts/third_party_licenses.py  # THIRD_PARTY_LICENSES.txt for the bundle (~2 min)
 pnpm --filter desktop tauri build --config src-tauri/tauri.sidecar.conf.json   # release bundle with the sidecar
 ```
 
@@ -142,7 +145,7 @@ committed. Numbers (one-dir vs one-file): [specs/SPEC-P1.4](specs/SPEC-P1.4-side
 | `backend/packaging/agentosd.py` | Frozen entry point (`freeze_support()` → `app.cli.main`) |
 | `backend/packaging/agentosd.spec` | What goes in: all `app.*` modules, migrations as source, `pricing.json`, dist metadata; what stays out: dev tools, pywin32 LGPL parts, Postgres/Redis, unused Google discovery documents |
 | `backend/packaging/requirements-build.txt` | Runtime pins + PyInstaller (build tool only) |
-| `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd`, merged with `--config` for release builds only |
+| `src-tauri/tauri.sidecar.conf.json` | `bundle.resources`: `binaries/agentosd` → `agentosd` and `binaries/THIRD_PARTY_LICENSES.txt` (written by `scripts/third_party_licenses.py`: every bundled Python, npm and Rust dependency with its licence text), merged with `--config` for release builds only |
 | `src-tauri/tauri.updater.conf.json` | SPEC-P7.1: `createUpdaterArtifacts`, `plugins.updater` (`pubkey`: the owner's public key, empty in the repo; GitHub Releases endpoint; `requireSignedVersion`; passive install), merged with `--config` for releases only |
 | `src-tauri/windows/hooks.nsh` | NSIS `installerHooks` (SPEC-P7.2b): `NSIS_HOOK_PREUNINSTALL` runs `agentosd wipe --yes` when "Delete the application data" is ticked and it is not an update, after `CheckIfAppIsRunning` |
 

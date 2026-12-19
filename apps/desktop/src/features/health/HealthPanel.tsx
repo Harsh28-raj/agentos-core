@@ -29,6 +29,9 @@ const SEVERITY_ICON: Record<HealthFinding['severity'], ReactNode> = {
 
 const gb = (bytes: number) => `${(bytes / 2 ** 30).toFixed(1)} GB`
 const HIGH_PERCENT = 90 // the disk/RAM rule threshold (SPEC-P2.5)
+/** Fixes are rule-based suggestions; the user decides (README "Disclaimer"). */
+const FINDINGS_DISCLAIMER =
+  'Fixes are automatic suggestions based on these readings. Check before you close an app or delete files.'
 
 /** Laptop health (SPEC-P2.5): status, live metrics, findings with a fix, top processes. */
 export function HealthPanel() {
@@ -99,6 +102,7 @@ function ReportView({ report }: { report: HealthReport }) {
           </ul>
         </Section>
       )}
+      {report.findings.length > 0 && <p className={ui.hint}>{FINDINGS_DISCLAIMER}</p>}
       {report.top_processes.length > 0 && (
         <Section title="Top processes" description="By CPU, as a share of the whole machine">
           <table className="w-full table-fixed text-sm">

@@ -132,11 +132,26 @@ Groq key with daily limits; don't reuse a real password).
 
 Open issues and audits: [docs/BUG_AUDIT.md](docs/BUG_AUDIT.md).
 
+## Disclaimer
+
+- **AI answers can be wrong.** Summaries, triage, drafts and chat replies come from a language model: check anything
+  that matters before you rely on it or send it. They are not professional (medical, legal or financial) advice.
+- **You approve every action.** Sending mail, creating events, running code and other side effects wait for your
+  approval with a full preview; what you approve is your decision.
+- **Health fixes are suggestions.** The Health page's findings come from rules over your computer's readings. Check
+  before you close an app or delete files, and keep backups of anything important.
+- **Your own keys and accounts.** AI providers, Google and search services are used with your own keys and sign-in;
+  their terms and limits apply, and any charges are yours.
+- The software is provided "as is", without warranty of any kind, as stated in the [MIT License](LICENSE).
+
+What leaves your computer, and when: [PRIVACY.md](PRIVACY.md).
+
 ## Contributing and license
 
 Contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has the setup, the rules every change follows and the
 PR checklist. Report security problems privately as described in [SECURITY.md](SECURITY.md). Third-party notices:
-[NOTICE](NOTICE).
+[NOTICE](NOTICE) for code copied into this repository; the installers also ship `THIRD_PARTY_LICENSES.txt` with the
+licence of every bundled dependency (`scripts/third_party_licenses.py`). Privacy: [PRIVACY.md](PRIVACY.md).
 
 Released under the [MIT License](LICENSE).
 
